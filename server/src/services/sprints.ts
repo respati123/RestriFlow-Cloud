@@ -94,10 +94,10 @@ export async function addSprintItem(
   const issue = await loadVisible(db, scope, actor, roles, issueRef)
   if (!isBacklogItem(issue.type) || !issue.publishedAt || (issue.status && statusCategory(issue.status) === 'done')) throw invalid()
 
-  // A ticket enters a sprint only when it is Ready. Nobody overrides that.
+  // A ticket enters a sprint only when it is Ready or has an explicit tech-lead readiness override.
   if (isTicket(issue)) {
     const readiness = await readinessOf(db, issue)
-    if (!readiness.ready) throw new AppError('SPRINT_ITEM_NOT_READY', { details: { issue: issue.key, failing: readiness.failing } })
+    if (!readiness.startable) throw new AppError('SPRINT_ITEM_NOT_READY', { details: { issue: issue.key, failing: readiness.failing } })
   }
   const missing = isTicket(issue) ? [] : gateMisses(issue)
   const reason = options.overrideReason?.trim() ?? ''
@@ -141,13 +141,13 @@ export async function startSprint(db: SQL, scope: IssueScope, actor: Actor, spri
   const sprint = await sprintOf(db, scope, sprintId)
   if (sprint.status !== 'planned') throw new AppError('SPRINT_NOT_EDITABLE')
   if (await hasActiveSprint(db, scope.projectId)) throw new AppError('SPRINT_ALREADY_ACTIVE')
-  // A sprint does not start while it holds a ticket that is not Ready.
+  // A sprint does not start while it holds a ticket that is neither Ready nor overridden.
   const notReady = []
   for (const item of await listSprintItems(db, sprint.id)) {
     const issue = await findIssue(db, scope.projectId, item.id)
     if (!issue || !isTicket(issue)) continue
     const readiness = await readinessOf(db, issue)
-    if (!readiness.ready) notReady.push({ issue: issue.key, failing: readiness.failing })
+    if (!readiness.startable) notReady.push({ issue: issue.key, failing: readiness.failing })
   }
   if (notReady.length > 0) throw new AppError('SPRINT_ITEM_NOT_READY', { details: { issues: notReady } })
   await db.begin(async (tx) => {

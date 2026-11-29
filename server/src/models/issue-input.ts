@@ -16,6 +16,7 @@ export const createIssueBody = z.strictObject({
   priority: z.string().max(20).optional(),
   role: z.string().max(20).nullable().optional(),
   assigneeId: nullableId,
+  startDate: z.string().max(10).nullable().optional(),
   dueDate: z.string().max(10).nullable().optional(),
   sourceDocumentId: nullableId,
   sourceVersion: z.number().int().min(1).nullable().optional(),
@@ -32,6 +33,8 @@ export const updateIssueBody = z.strictObject({
   priority: z.string().max(20).optional(),
   parentId: nullableId,
   assigneeId: nullableId,
+  releaseId: nullableId,
+  startDate: z.string().max(10).nullable().optional(),
   dueDate: z.string().max(10).nullable().optional(),
   featurePrefix: z.string().max(20).optional(),
 })
@@ -79,6 +82,8 @@ export const ticketBody = z.strictObject({
   usesApi: z.boolean().optional(),
   openQuestions: z.string().max(10_000).optional(),
 })
+export const readinessOverrideBody = z.strictObject({ reason: z.string().max(500) })
+export const ticketDependenciesBody = z.strictObject({ refs: z.array(id).max(30) })
 
 export const rankBody = z.strictObject({ afterId: nullableId, beforeId: nullableId })
 export const checklistAddBody = z.strictObject({ title: z.string().max(1000) })

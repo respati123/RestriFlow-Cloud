@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
 import { insertMembership } from '@/repositories/memberships.repository'
-import { createIssue, getIssue, listProjectIssues, updateIssue } from '@/services/issues'
+import { createIssue, getIssue, listIssueActivity, listProjectIssues, updateIssue } from '@/services/issues'
 import { databaseEnabled, openTestDatabase, seedUser, seedWorkspace } from '@/testing/database'
 
 describe.skipIf(!databaseEnabled)('issues service', () => {
@@ -224,6 +224,45 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       })
       await rejectsWith(() => updateIssue(db, scope(), as('plain'), task.id, { title: 'Hijack' }), 'ROLE_NOT_ALLOWED')
       await rejectsWith(() => updateIssue(db, scope(), as('viewer'), task.id, { points: 3 }), 'ROLE_NOT_ALLOWED')
+    })
+
+    test('a start date is stored and must not fall after the due date', async () => {
+      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Dated', startDate: '2026-03-02', dueDate: '2026-03-06' })
+      expect(task).toMatchObject({ startDate: '2026-03-02', dueDate: '2026-03-06' })
+      expect((await updateIssue(db, scope(), as('pm'), task.id, { startDate: '2026-03-06' })).startDate).toBe('2026-03-06')
+      await rejectsWith(() => updateIssue(db, scope(), as('pm'), task.id, { startDate: '2026-03-07' }), 'ISSUE_INPUT_INVALID')
+      await rejectsWith(() => updateIssue(db, scope(), as('pm'), task.id, { dueDate: '2026-03-05' }), 'ISSUE_INPUT_INVALID')
+      await rejectsWith(() => updateIssue(db, scope(), as('pm'), task.id, { startDate: '2026-02-30' }), 'ISSUE_INPUT_INVALID')
+      const moved = await updateIssue(db, scope(), as('pm'), task.id, { startDate: '2026-03-09', dueDate: '2026-03-13' })
+      expect(moved).toMatchObject({ startDate: '2026-03-09', dueDate: '2026-03-13' })
+      expect((await updateIssue(db, scope(), as('pm'), task.id, { startDate: null })).startDate).toBeNull()
+      await rejectsWith(() => updateIssue(db, scope(), as('plain'), task.id, { startDate: '2026-03-10' }), 'ROLE_NOT_ALLOWED')
+      await rejectsWith(() => createIssue(db, scope(), as('pm'), { type: 'task', title: 'Backwards', startDate: '2026-03-06', dueDate: '2026-03-02' }), 'ISSUE_INPUT_INVALID')
+    })
+
+    test('the activity of an issue records who changed what, with the values before and after', async () => {
+      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Audited' })
+      const other = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Elsewhere' })
+      await updateIssue(db, scope(), as('pm'), task.id, { title: 'Audited twice', priority: 'high', description: 'x'.repeat(500) })
+      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress', dueDate: '2026-03-06' })
+      await updateIssue(db, scope(), as('pm'), other.id, { title: 'Not here' })
+
+      const events = await listIssueActivity(db, scope(), as('plain'), task.key)
+      expect(events.map((event) => event.action)).toEqual(['issue.updated', 'issue.updated', 'issue.created'])
+      expect(events[0].actor.id).toBe(people.lead)
+      expect(events[0].details.changes).toEqual({ status: { from: 'todo', to: 'in_progress' }, dueDate: { from: null, to: '2026-03-06' } })
+      expect(events[1].details.changes).toEqual({
+        title: { from: 'Audited', to: 'Audited twice' },
+        priority: { from: 'medium', to: 'high' },
+        description: { changed: true },
+      })
+      expect(events[2].agentKeyName).toBeNull()
+    })
+
+    test('the activity of a draft is hidden from members who cannot open the draft', async () => {
+      const story = await createIssue(db, scope(), as('pm'), { type: 'story', title: 'Draft story' })
+      expect((await listIssueActivity(db, scope(), as('lead'), story.id)).length).toBe(1)
+      await rejectsWith(() => listIssueActivity(db, scope(), as('plain'), story.id), 'ISSUE_NOT_FOUND')
     })
 
     test('the person who filed a bug can edit it', async () => {

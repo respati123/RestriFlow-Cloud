@@ -34,9 +34,10 @@ import {
   nextFeatureNumber,
   updateIssueFields,
 } from '@/repositories/issues.repository'
-import { insertPlanningEvent } from '@/repositories/planning-events.repository'
+import { insertPlanningEvent, listTargetEventRows } from '@/repositories/planning-events.repository'
 import { keyOwner } from '@/repositories/project-settings.repository'
 import { ensureAssigneeInProject } from '@/repositories/projects.repository'
+import { findReleaseRow } from '@/repositories/releases.repository'
 import { findSprint, insertScopeEvent } from '@/repositories/sprints.repository'
 import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
 
@@ -61,6 +62,7 @@ export interface CreateIssueInput {
   priority?: string
   role?: string | null
   assigneeId?: string | null
+  startDate?: string | null
   dueDate?: string | null
   sourceDocumentId?: string | null
   sourceVersion?: number | null
@@ -78,6 +80,8 @@ export interface UpdateIssueInput {
   priority?: string
   parentId?: string | null
   assigneeId?: string | null
+  releaseId?: string | null
+  startDate?: string | null
   dueDate?: string | null
   // Epics only. A new prefix gives the epic the next free number for it.
   featurePrefix?: string
@@ -132,6 +136,7 @@ export async function insertNewIssue(tx: SQL, scope: IssueScope, actor: Actor, i
     rank,
     role: fields.role,
     assigneeId: fields.assigneeId,
+    startDate: fields.startDate,
     dueDate: fields.dueDate,
     sourceDocumentId: source.documentId,
     sourceVersion: source.version,
@@ -218,9 +223,43 @@ export async function updateIssue(db: SQL, scope: IssueScope, actor: Actor, ref:
       await recordStatus(tx, actor, issue.id, issue.status, patch.status)
       await startParentStory(tx, scope, actor, issue, patch.status)
     }
-    await logEvent(tx, scope, actor, issue.id, 'issue.updated', { fields: Object.keys(patch) })
+    await logEvent(tx, scope, actor, issue.id, 'issue.updated', { fields: Object.keys(patch), changes: changesOf(issue, fields) })
   })
   return (await findIssue(db, scope.projectId, issue.id)) as IssueRow
+}
+
+// The value each field had before and after an update, for the activity of the issue. Long text only says it changed.
+const TRACKED_FIELDS = ['title', 'status', 'points', 'priority', 'parentId', 'assigneeId', 'startDate', 'dueDate'] as const
+const TEXT_FIELDS = ['description', 'acceptanceCriteria'] as const
+
+function changesOf(issue: IssueRow, fields: IssuePatch): Record<string, { from: unknown; to: unknown } | { changed: true }> {
+  const changes: Record<string, { from: unknown; to: unknown } | { changed: true }> = {}
+  for (const key of TRACKED_FIELDS) {
+    const next = fields[key]
+    if (next === undefined || next === issue[key]) continue
+    changes[key] = { from: issue[key] ?? null, to: next ?? null }
+  }
+  for (const key of TEXT_FIELDS) {
+    if (fields[key] !== undefined && fields[key] !== issue[key]) changes[key] = { changed: true }
+  }
+  return changes
+}
+
+const ACTIVITY_LIMIT = 200
+
+// What happened to an issue, newest first. Whoever may open the issue may read it.
+export async function listIssueActivity(db: SQL, scope: IssueScope, actor: Actor, ref: string) {
+  const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
+  const issue = await loadVisible(db, scope, actor, roles, ref)
+  const rows = await listTargetEventRows(db, scope.workspaceId, 'issue', issue.id, ACTIVITY_LIMIT)
+  return rows.map((row) => ({
+    id: row.id,
+    action: row.action,
+    details: row.details,
+    createdAt: row.createdAt,
+    actor: { id: row.actorId, email: row.actorEmail, name: row.actorName },
+    agentKeyName: row.apiKeyName,
+  }))
 }
 
 // An issue is found by its id or by its key, such as PARI-12. A draft is hidden from members who may not see it.
@@ -249,7 +288,9 @@ async function validatedFields(db: SQL, scope: IssueScope, input: CreateIssueInp
   const priority = priorityOf(input.priority ?? 'medium')
   const points = input.points ?? null
   if (points !== null && (!isBacklogItem(input.type) || !isPoints(points))) throw invalid()
+  const startDate = dueDateOf(input.startDate ?? null)
   const dueDate = dueDateOf(input.dueDate ?? null)
+  checkDateOrder(startDate, dueDate)
   const assigneeId = input.assigneeId ?? null
   if (!(await ensureAssigneeInProject(db, scope.workspaceId, scope.projectId, assigneeId))) throw invalid()
 
@@ -261,7 +302,7 @@ async function validatedFields(db: SQL, scope: IssueScope, input: CreateIssueInp
   if (roleRule === 'required' ? !isWorkRole(role) : roleRule === 'optional' ? role !== null && !isWorkRole(role) : role !== null) throw invalid()
   const featurePrefix = input.featurePrefix ?? null
   if (featurePrefix !== null && (input.type !== 'epic' || !isFeaturePrefix(featurePrefix))) throw invalid()
-  return { title, description, acceptanceCriteria, priority, points, dueDate, assigneeId, role, parentId, featurePrefix, parentType: parent?.type ?? null }
+  return { title, description, acceptanceCriteria, priority, points, startDate, dueDate, assigneeId, role, parentId, featurePrefix, parentType: parent?.type ?? null }
 }
 
 // Story, task, and bug hang under an epic or stand alone. A sub-task needs a story, task, or bug. An epic has no parent.
@@ -285,7 +326,22 @@ async function validatedPatch(db: SQL, scope: IssueScope, issue: IssueRow, patch
     await checkParent(db, scope, issue.type, patch.parentId)
   }
   if (patch.assigneeId && !(await ensureAssigneeInProject(db, scope.workspaceId, scope.projectId, patch.assigneeId))) throw invalid()
+  if (patch.releaseId !== undefined) {
+    if (!isBacklogItem(issue.type)) throw invalid()
+    if (issue.releaseId && patch.releaseId !== issue.releaseId) {
+      const currentRel = await findReleaseRow(db, scope.projectId, issue.releaseId)
+      if (currentRel?.status === 'released') throw new AppError('RELEASE_NOT_EDITABLE')
+    }
+    if (patch.releaseId !== null) {
+      const nextRel = await findReleaseRow(db, scope.projectId, patch.releaseId)
+      if (!nextRel) throw new AppError('RELEASE_NOT_FOUND')
+      if (nextRel.status !== 'planned') throw new AppError('RELEASE_NOT_EDITABLE')
+    }
+  }
   if (patch.featurePrefix !== undefined && (issue.type !== 'epic' || !isFeaturePrefix(patch.featurePrefix))) throw invalid()
+  const startDate = patch.startDate === undefined ? undefined : dueDateOf(patch.startDate)
+  const dueDate = patch.dueDate === undefined ? undefined : dueDateOf(patch.dueDate)
+  checkDateOrder(startDate === undefined ? issue.startDate : startDate, dueDate === undefined ? issue.dueDate : dueDate)
   return {
     title: patch.title === undefined ? undefined : text(patch.title, 1, 180),
     description: patch.description === undefined ? undefined : text(patch.description, 0, 8000),
@@ -295,7 +351,9 @@ async function validatedPatch(db: SQL, scope: IssueScope, issue: IssueRow, patch
     priority: patch.priority === undefined ? undefined : priorityOf(patch.priority),
     parentId: patch.parentId,
     assigneeId: patch.assigneeId,
-    dueDate: patch.dueDate === undefined ? undefined : dueDateOf(patch.dueDate),
+    releaseId: patch.releaseId,
+    startDate,
+    dueDate,
   }
 }
 
@@ -306,6 +364,7 @@ function checkPermissions(issue: IssueRow, roles: ProjectRoles, actor: Actor, pa
 
   // The PM owns the product areas, so only the PM renames the code of a feature.
   if (patch.featurePrefix !== undefined && (!roles.isPm || isAgent(actor))) throw new AppError('ROLE_NOT_ALLOWED')
+  if (patch.releaseId !== undefined && !roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
   if (patch.status !== undefined) {
     // An agent key moves only a sub-task assigned to its owner.
     if (isAgent(actor) && !(issue.type === 'subtask' && mine)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
@@ -313,7 +372,7 @@ function checkPermissions(issue: IssueRow, roles: ProjectRoles, actor: Actor, pa
     const allowed = issue.type === 'story' ? (roles.isApprover || qa) && (patch.status !== 'done' || roles.isPm || qa) : roles.isApprover || mine || matchingSubtask
     if (!allowed) throw new AppError('ROLE_NOT_ALLOWED')
   }
-  const content = [patch.title, patch.description, patch.acceptanceCriteria, patch.priority, patch.parentId, patch.dueDate]
+  const content = [patch.title, patch.description, patch.acceptanceCriteria, patch.priority, patch.parentId, patch.startDate, patch.dueDate]
   if (content.some((value) => value !== undefined) && !editsContent) throw new AppError('ROLE_NOT_ALLOWED')
   // A member may take an issue for themselves or hand their own back.
   const selfAssign = patch.assigneeId === actor.userId || (patch.assigneeId === null && mine)
@@ -349,13 +408,15 @@ async function recordPointsChange(tx: SQL, scope: IssueScope, actor: Actor, issu
   })
 }
 
-// The first sub-task to leave todo moves a Ready story to In Progress.
+// The first sub-task to leave todo moves a Ready story or a To Do task to In Progress.
 async function startParentStory(tx: SQL, scope: IssueScope, actor: Actor, issue: IssueRow, nextStatus: string): Promise<void> {
   if (issue.type !== 'subtask' || issue.status !== 'todo' || nextStatus === 'todo' || !issue.parentId) return
   const parent = await findIssue(tx, scope.projectId, issue.parentId)
-  if (parent?.type !== 'story' || parent.status !== 'ready') return
+  if (!parent) return
+  const shouldStart = (parent.type === 'story' && parent.status === 'ready') || (parent.type === 'task' && parent.status === 'todo')
+  if (!shouldStart) return
   await updateIssueFields(tx, scope.projectId, parent.id, { status: 'in_progress' })
-  await recordStatus(tx, actor, parent.id, 'ready', 'in_progress')
+  await recordStatus(tx, actor, parent.id, parent.status, 'in_progress')
 }
 
 const recordStatus = (tx: SQL, actor: Actor, issueId: string, from: string | null, to: string) =>
@@ -374,6 +435,10 @@ function text(value: unknown, min: number, max: number): string {
 function priorityOf(value: unknown): IssuePriority {
   if (!(ISSUE_PRIORITIES as readonly unknown[]).includes(value)) throw invalid()
   return value as IssuePriority
+}
+
+function checkDateOrder(startDate: string | null, dueDate: string | null): void {
+  if (startDate !== null && dueDate !== null && startDate > dueDate) throw invalid()
 }
 
 function dueDateOf(value: string | null): string | null {

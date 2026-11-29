@@ -88,9 +88,12 @@ export interface IssueRow {
   priority: IssuePriority
   rank: number | null
   sprintId: string | null
+  releaseId: string | null
+  releaseName: string | null
   role: string | null
   assigneeId: string | null
   assigneeEmail: string | null
+  startDate: string | null
   dueDate: string | null
   sourceDocumentId: string | null
   sourceVersion: number | null

@@ -46,6 +46,26 @@ export const MCP_TOOLS = [
   'ticket_draft',
   'ticket_update',
   'subtask_add',
+  'product_flows_list',
+  'product_flow_read',
+  'product_flow_save',
+  'product_flow_delete',
+  'project_read',
+  'epic_tickets_list',
+  'sprints_list',
+  'wip_limits_list',
+  'kanban_flow_metrics',
+  'sprint_burndown',
+  'sprint_report',
+  'velocity_report',
+  'issue_update',
+  'checklist_delete',
+  'releases_list',
+  'release_read',
+  'release_save',
+  'release_assign_issues',
+  'release_publish',
+  'release_delete',
 ] as const
 export type McpTool = (typeof MCP_TOOLS)[number]
 
@@ -69,6 +89,18 @@ export const MCP_READ_TOOLS: readonly McpTool[] = [
   'acceptance_criteria_list',
   'ticket_read',
   'ticket_readiness',
+  'product_flows_list',
+  'product_flow_read',
+  'project_read',
+  'epic_tickets_list',
+  'sprints_list',
+  'wip_limits_list',
+  'kanban_flow_metrics',
+  'sprint_burndown',
+  'sprint_report',
+  'velocity_report',
+  'releases_list',
+  'release_read',
 ]
 
 export function isReadTool(tool: McpTool): boolean {
@@ -101,6 +133,20 @@ const memberTools: McpTool[] = [
   'ticket_read',
   'ticket_readiness',
   'subtask_add',
+  'product_flows_list',
+  'product_flow_read',
+  'project_read',
+  'epic_tickets_list',
+  'sprints_list',
+  'wip_limits_list',
+  'kanban_flow_metrics',
+  'sprint_burndown',
+  'sprint_report',
+  'velocity_report',
+  'issue_update',
+  'checklist_delete',
+  'releases_list',
+  'release_read',
 ]
 
 // Documents the role may read: the PM and tech lead read all of them, backend the BRD and approved PRDs.
@@ -111,8 +157,8 @@ const storyDetailTools: McpTool[] = ['story_write_details']
 
 // The team standard: the PM writes the spec and its acceptance criteria, the tech lead writes the design and contract
 // and splits the epic into tickets, QA writes a test case per criterion. Splitting work into tasks is no longer the PM's.
-const pmStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write']
-const techLeadStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update']
+const pmStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
+const techLeadStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
 
 const roleTools: Record<McpKeyRole, McpTool[]> = {
   pm: [...memberTools, ...PLANNING_TOOLS.filter((tool) => tool !== 'planning_draft_task'), 'planning_upload_brd', ...documentTools, ...artifactTools, ...storyDetailTools, ...pmStandardTools],

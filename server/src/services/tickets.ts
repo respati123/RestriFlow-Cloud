@@ -6,13 +6,21 @@ import { EMPTY_DETAILS, isTicketRole, mergeDetails, READINESS_ITEMS, type Readin
 import { listIssueCriteria, lockEpic } from '@/repositories/acceptance-criteria.repository'
 import { blocksReach, findIssue, insertLinkRow, listIssuesByNumber, updateIssueFields } from '@/repositories/issues.repository'
 import { listEpicDocumentRows } from '@/repositories/planning-documents.repository'
-import { deleteBlockersOf, findTicketDetails, listBlockerIds, nextTicketSeq, openPointsByAssignee, saveTicketDetails } from '@/repositories/ticket-details.repository'
-import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
+import { clearTicketReadinessOverride, deleteBlockersOf, findTicketDetails, listBlockerIds, nextTicketSeq, openPointsByAssignee, saveTicketDetails, setTicketReadinessOverride } from '@/repositories/ticket-details.repository'
+import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { resolveProjectRoles } from '@/services/project-roles'
+
+export interface ReadinessOverride {
+  by: string
+  at: Date
+  reason: string
+}
 
 export interface Readiness {
   ready: boolean
   failing: Array<{ item: ReadinessItem; rule: string; reason: string }>
+  override: ReadinessOverride | null
+  startable: boolean
 }
 
 export interface Ticket {
@@ -40,7 +48,17 @@ export async function readinessOf(db: SQL, issue: IssueRow): Promise<Readiness> 
     contractApproved: documentOf('contract')?.status === 'approved',
     hasDependencyCycle: await blocksReach(db, issue.id, issue.id),
   })
-  return { ready: misses.length === 0, failing: misses.map((miss) => ({ ...miss, rule: READINESS_ITEMS[miss.item] })) }
+  const ready = misses.length === 0
+  const override: ReadinessOverride | null =
+    stored?.readinessOverrideAt && stored.readinessOverrideReason
+      ? { by: stored.readinessOverrideBy ?? '', at: stored.readinessOverrideAt, reason: stored.readinessOverrideReason }
+      : null
+  return {
+    ready,
+    failing: misses.map((miss) => ({ ...miss, rule: READINESS_ITEMS[miss.item] })),
+    override,
+    startable: ready || override !== null,
+  }
 }
 
 async function ticketOf(db: SQL, issue: IssueRow): Promise<Ticket> {
@@ -82,11 +100,46 @@ export async function saveTicket(db: SQL, scope: IssueScope, actor: Actor, ref: 
     await updateIssueFields(tx, scope.projectId, issue.id, { role: nextRole, points: details.size ? SIZE_POINTS[details.size] : null })
     await logEvent(tx, scope, actor, issue.id, 'issue.ticket_saved', { fields: Object.keys(input) })
   })
-  return ticketOf(db, issue)
+  const current = await ticketOf(db, issue)
+  // Once every readiness rule passes on its own, drop any old override so it cannot mask a later regression.
+  if (current.readiness.ready && current.readiness.override) {
+    await clearTicketReadinessOverride(db, issue.id)
+    return ticketOf(db, issue)
+  }
+  return current
 }
 
 export async function getReadiness(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<Readiness> {
   return (await getTicket(db, scope, actor, ref)).readiness
+}
+
+// A human tech lead may allow a ticket to start before every readiness rule passes, with a recorded reason.
+export async function setReadinessOverride(db: SQL, scope: IssueScope, actor: Actor, ref: string, reasonInput: unknown): Promise<Ticket> {
+  const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
+  if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
+  const issue = await loadVisible(db, scope, actor, roles, ref)
+  if (issue.type !== 'task' || !issue.isTicket) throw invalid()
+  const reason = typeof reasonInput === 'string' ? reasonInput.trim() : ''
+  if (reason.length === 0 || reason.length > 500) throw invalid()
+  await db.begin(async (tx) => {
+    await setTicketReadinessOverride(tx, issue.id, actor.userId, reason)
+    await logEvent(tx, scope, actor, issue.id, 'issue.readiness_override_set', { reason })
+  })
+  return ticketOf(db, issue)
+}
+
+export async function clearReadinessOverride(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<Ticket> {
+  const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
+  if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
+  const issue = await loadVisible(db, scope, actor, roles, ref)
+  if (issue.type !== 'task' || !issue.isTicket) throw invalid()
+  await db.begin(async (tx) => {
+    await clearTicketReadinessOverride(tx, issue.id)
+    await logEvent(tx, scope, actor, issue.id, 'issue.readiness_override_cleared', {})
+  })
+  return ticketOf(db, issue)
 }
 
 // What a ticket depends on: the work that must finish first, as blocks links into it. The tech lead sets them, and an

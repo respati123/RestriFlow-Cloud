@@ -19,6 +19,8 @@ import { createIssueBody } from '@/models/issue-input'
 import { addChecklistItem, listChecklist, listLinks, setChecklistItemDone } from '@/services/issue-details'
 import { readBacklog } from '@/services/issue-backlog'
 import { createIssue, getIssue, listIssuePage, updateIssue } from '@/services/issues'
+import { readinessOf } from '@/services/tickets'
+import { findIssue } from '@/repositories/issues.repository'
 import { searchCollectionRequests } from '@/services/collection-search'
 import { listNotificationsPage } from '@/services/notifications'
 import { countUnreadNotifications, listUnreadNotifications, markAllNotificationsRead, markNotificationRead } from '@/repositories/notifications.repository'
@@ -348,6 +350,16 @@ export async function updateMcpSubtaskStatus(db: SQL, principal: McpPrincipal, w
   const scope = await issueScope(db, id)
   const subtask = await getIssue(db, scope, asAgent(principal), issueRef(subtaskId))
   if (subtask.type !== 'subtask' || typeof status !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
+  // An agent cannot start a sub-task (leave todo) while its parent ticket is neither Ready nor overridden by a human tech lead.
+  if (subtask.status === 'todo' && status !== 'todo' && subtask.parentId) {
+    const parent = await findIssue(db, scope.projectId, subtask.parentId)
+    if (parent?.isTicket) {
+      const readiness = await readinessOf(db, parent)
+      if (!readiness.startable) {
+        throw new AppError('TICKET_NOT_READY', { details: { issue: parent.key, failing: readiness.failing } })
+      }
+    }
+  }
   return updateIssue(db, scope, asAgent(principal), subtask.id, { status })
 }
 
@@ -372,7 +384,14 @@ export async function listMcpIssues(db: SQL, principal: McpPrincipal, workspaceI
     const work = await listTasks(db, scope.projectId)
     const done = new Set(work.filter((task) => task.status === 'done').map((task) => task.id))
     const startable = work.filter((task) => task.assigneeId === principal.userId && task.status !== 'done' && task.dependsOn.every((blocker) => done.has(blocker)))
-    const issues = await Promise.all(startable.map(async (task) => ({ ...(await getIssue(db, scope, actor, task.id)), locked: task.locked })))
+    const issues = await Promise.all(startable.map(async (task) => {
+      const issue = await getIssue(db, scope, actor, task.id)
+      if (!issue.isTicket) return { ...issue, locked: task.locked }
+      const readiness = await readinessOf(db, issue)
+      return readiness.startable
+        ? { ...issue, locked: task.locked }
+        : { ...issue, locked: task.locked, notReady: true, failingRules: readiness.failing.map((miss) => miss.item) }
+    }))
     return { issues: issues.filter((issue) => (type === undefined || issue.type === type) && (args.parentId === undefined || issue.parentId === args.parentId)), nextCursor: null }
   }
   const page = await listIssuePage(

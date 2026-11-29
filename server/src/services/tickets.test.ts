@@ -75,7 +75,7 @@ describe.skipIf(!databaseEnabled)('tickets', () => {
   test('AC12: a complete ticket is Ready, and size L always fails item 8', async () => {
     const epic = await approvedEpic('READY')
     const ticket = await readyTicket(epic.id)
-    expect(ticket.readiness).toEqual({ ready: true, failing: [] })
+    expect(ticket.readiness).toEqual({ ready: true, failing: [], override: null, startable: true })
     const split = await saveTicket(world.db, world.scope, world.as('lead'), ticket.issue.id, { size: 'L' })
     expect(split.readiness.failing).toEqual([{ item: 8, rule: expect.any(String), reason: 'size L, split the ticket' }])
   })
@@ -155,7 +155,8 @@ describe.skipIf(!databaseEnabled)('tickets', () => {
     const step = await createIssue(world.db, world.scope, world.as('dev'), { type: 'subtask', title: 'Refresh token rotation', parentId: ticket.issue.id })
     expect(step).toMatchObject({ role: null, assigneeId: world.people.dev, status: 'todo' })
     await updateIssue(world.db, world.scope, world.as('dev'), step.id, { status: 'done' })
-    expect((await getTicket(world.db, world.scope, world.as('lead'), ticket.issue.id)).issue.status).toBe('todo')
+    // The first sub-task to leave To do starts the ticket, but finishing it does not finish the ticket.
+    expect((await getTicket(world.db, world.scope, world.as('lead'), ticket.issue.id)).issue.status).toBe('in_progress')
     // QA has no say on a backend ticket it is not assigned to.
     await world.rejectsWith(() => createIssue(world.db, world.scope, world.as('qa'), { type: 'subtask', title: 'Not mine', parentId: ticket.issue.id }), 'ROLE_NOT_ALLOWED')
   })

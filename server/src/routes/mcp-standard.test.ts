@@ -105,7 +105,7 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
     }
     const first = await call(keys.lead, 'ticket_draft', { epicId: 'AUTH-001', title: 'Register endpoint', role: 'backend', acNumbers: [1], ...ticketFields, clientRequestId: 'ticket-1' })
     expect(first.value.issue.ticketCode).toBe('AUTH-001-BE-1')
-    expect(first.value.readiness).toEqual({ ready: true, failing: [] })
+    expect(first.value.readiness).toEqual({ ready: true, failing: [], override: null, startable: true })
     const second = await call(keys.lead, 'ticket_draft', { epicId: 'AUTH-001', title: 'Login endpoint', role: 'backend', acNumbers: [2], dependsOn: ['AUTH-001-BE-1'], ...ticketFields })
     expect(second.value.issue.ticketCode).toBe('AUTH-001-BE-2')
     // A dependency back the other way would close a loop.
@@ -151,6 +151,94 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
     for (const tool of ['ticket_read', 'ticket_readiness', 'subtask_add', 'epic_documents_read', 'acceptance_criteria_list']) expect(devTools).toContain(tool)
     expect(devTools).not.toContain('ticket_draft')
     expect(await names(keys.lead)).toContain('ticket_draft')
+  })
+
+  test('PM & tech lead create, auto-layout, partially update, list, read, and delete flowchart & sequence product flows; dev is read-only', async () => {
+    const seq = await call(keys.pm, 'product_flow_save', {
+      name: 'Payment Sequence',
+      diagramKind: 'sequence',
+      sequence: {
+        actors: [
+          { id: 'buyer', name: 'Buyer' },
+          { id: 'api', name: 'API' },
+        ],
+        steps: [
+          { id: 's1', kind: 'note', label: '1. Checkout', fromActorId: 'buyer', toActorId: 'api', style: 'solid' },
+          { id: 's2', kind: 'message', label: 'POST /pay', fromActorId: 'buyer', toActorId: 'api', style: 'solid' },
+          { id: 's3', kind: 'message', label: '200 Paid', fromActorId: 'api', toActorId: 'buyer', style: 'dashed' },
+        ],
+      },
+    })
+    expect(seq.isError).toBe(false)
+    expect(seq.value.flow.diagramKind).toBe('sequence')
+
+    const flow = await call(keys.lead, 'product_flow_save', {
+      name: 'E2E Journey',
+      diagramKind: 'flowchart',
+      autoLayout: 'TB',
+      nodes: [
+        { id: 'n1', kind: 'start', label: 'Open app' },
+        { id: 'n2', kind: 'subflow', label: 'Payment', targetFlowId: seq.value.flow.id },
+      ],
+      edges: [{ id: 'e1', from: 'n1', to: 'n2', label: 'Pay' }],
+    })
+    expect(flow.isError).toBe(false)
+    expect(flow.value.flow.nodes.map((n: Body) => n.y)).toEqual([0, 128])
+    expect(flow.value.flow.nodes[1].links.targetFlow).toMatchObject({ id: seq.value.flow.id, diagramKind: 'sequence' })
+
+    // Partial update of name keeps existing nodes/edges intact.
+    const renamed = await call(keys.pm, 'product_flow_save', { flowId: flow.value.flow.id, version: 1, name: 'E2E Journey v2' })
+    expect(renamed.isError).toBe(false)
+    expect(renamed.value.flow.nodes).toHaveLength(2)
+    expect(renamed.value.flow.edges).toHaveLength(1)
+
+    const listed = await call(keys.dev, 'product_flows_list')
+    expect(listed.isError).toBe(false)
+    expect(listed.value.flows.length).toBeGreaterThanOrEqual(2)
+
+    expect((await call(keys.dev, 'product_flow_read', { flowId: flow.value.flow.id })).isError).toBe(false)
+    expect((await call(keys.dev, 'product_flow_save', { name: 'Blocked' })).value.code).toBe('MCP_PERMISSION_DENIED')
+    expect((await call(keys.dev, 'product_flow_delete', { flowId: flow.value.flow.id })).value.code).toBe('MCP_PERMISSION_DENIED')
+
+    const deleted = await call(keys.pm, 'product_flow_delete', { flowId: flow.value.flow.id })
+    expect(deleted.isError).toBe(false)
+    expect(deleted.value).toEqual({ deleted: true, flowId: flow.value.flow.id })
+    expect((await call(keys.lead, 'product_flow_delete', { flowId: seq.value.flow.id })).isError).toBe(false)
+  })
+
+  test('PM & tech lead create, assign issues, generate notes, publish, and delete releases; dev is read-only', async () => {
+    const bug = await call(keys.pm, 'issue_draft', { type: 'bug', title: 'Fix redirect', priority: 'high' })
+    expect(bug.isError).toBe(false)
+
+    const rel1 = await call(keys.pm, 'release_save', { name: 'v1.0.0', targetDate: '2026-12-01' })
+    expect(rel1.isError).toBe(false)
+    expect(rel1.value.release.status).toBe('planned')
+    expect(rel1.value.release.checklist).toHaveLength(3)
+
+    const assigned = await call(keys.lead, 'release_assign_issues', {
+      releaseId: rel1.value.release.id,
+      addIssueIds: [bug.value.id],
+    })
+    expect(assigned.isError).toBe(false)
+    expect(assigned.value.release.totalIssues).toBe(1)
+
+    const devList = await call(keys.dev, 'releases_list')
+    expect(devList.isError).toBe(false)
+    expect((await call(keys.dev, 'release_read', { releaseId: rel1.value.release.id })).isError).toBe(false)
+    expect((await call(keys.dev, 'release_save', { name: 'v2.0.0' })).value.code).toBe('MCP_PERMISSION_DENIED')
+    expect((await call(keys.dev, 'release_delete', { releaseId: rel1.value.release.id })).value.code).toBe('MCP_PERMISSION_DENIED')
+
+    const published = await call(keys.pm, 'release_publish', {
+      releaseId: rel1.value.release.id,
+      incompleteAction: 'unassign',
+    })
+    expect(published.isError).toBe(false)
+    expect(published.value.release.status).toBe('released')
+    expect(published.value.release.totalIssues).toBe(0)
+
+    const removed = await call(keys.pm, 'release_delete', { releaseId: rel1.value.release.id })
+    expect(removed.isError).toBe(false)
+    expect(removed.value).toEqual({ deleted: true, releaseId: rel1.value.release.id })
   })
 
   test('CLOUD-001 AC18: a key that read an older guide must read the new one before it writes', async () => {

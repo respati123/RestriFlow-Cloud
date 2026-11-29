@@ -96,11 +96,27 @@ describe('the team standard in the playbooks', () => {
   })
 })
 
+describe('product flow & release playbooks & prompts', () => {
+  test('pm and tech_lead guides explain flowchart, sequence, autoLayout, subflow, product_flow_delete, and releases', () => {
+    for (const role of ['pm', 'tech_lead'] as const) {
+      const guide = guideFor([role])
+      expect(guide).toContain('## Product flows')
+      expect(guide).toContain('autoLayout')
+      expect(guide).toContain('targetFlowId')
+      expect(guide).toContain('product_flow_delete')
+      expect(guide).toContain('## Releases & release notes')
+      expect(guide).toContain('release_publish')
+    }
+  })
+})
+
 describe('prompts', () => {
-  test('the PM gets the spec prompt and no task prompt; the tech lead gets design and ticket prompts', () => {
+  test('the PM gets spec, flow & release prompts and no task prompt; the tech lead gets design, ticket, flow & release prompts', () => {
     const pmNames = promptsFor(['pm']).map((prompt) => prompt.name)
     expect(pmNames).toContain('pm_spec_to_epic')
+    expect(pmNames).toContain('map_product_flow')
+    expect(pmNames).toContain('prepare_release')
     expect(pmNames).not.toContain('pm_story_to_tasks')
-    expect(promptsFor(['tech_lead']).map((prompt) => prompt.name)).toEqual(['tl_design_epic', 'tl_split_tickets', 'pm_story_to_tasks'])
+    expect(promptsFor(['tech_lead']).map((prompt) => prompt.name)).toEqual(['tl_design_epic', 'tl_split_tickets', 'map_product_flow', 'prepare_release', 'pm_story_to_tasks'])
   })
 })
