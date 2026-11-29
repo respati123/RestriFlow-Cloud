@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter } from '@/components/ui/card'
@@ -16,19 +16,16 @@ export function WorkspaceSettingsView({
   workspaceName: string
 }) {
   const { t } = useTranslation()
-  const [name, setName] = useState(workspaceName)
+  const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [confirmName, setConfirmName] = useState('')
+  const name = nameDraft ?? workspaceName
   const trimmedName = name.trim()
   const canRename = trimmedName.length > 0 && trimmedName.length <= 100 && trimmedName !== workspaceName
   const canDelete = confirmName.trim() === workspaceName
 
-  useEffect(() => {
-    setName(workspaceName)
-  }, [workspaceName])
-
   const saveName = () => {
     if (!canRename) return
-    vm.settings.rename.mutate(trimmedName)
+    vm.settings.rename.mutate(trimmedName, { onSuccess: () => setNameDraft(null) })
   }
   const deleteWorkspace = () => {
     if (!canDelete) return
@@ -55,7 +52,7 @@ export function WorkspaceSettingsView({
                 value={name}
                 onChange={event => {
                   vm.settings.rename.reset()
-                  setName(event.target.value)
+                  setNameDraft(event.target.value)
                 }}
                 onKeyDown={event => {
                   if (event.key === 'Enter') {

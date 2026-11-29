@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { WorkspaceSection } from '../models/portal.model'
+import { buildProjectBreadcrumbs, type ProjectBreadcrumbAction } from '../utils/project-url.utils'
 import { AuthView } from './auth.view'
 import { PortalSidebar, PortalSidebarTrigger } from './portal-sidebar.view'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
@@ -81,6 +83,45 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
         ? (vm.tab === 'admin-users' || vm.tab === 'admin-workspaces' ? t('group.admin') : t('group.account'))
       : null
   const selectedRequest = vm.tab === 'collections' ? vm.selected : null
+  const selectedCommit = vm.tab === 'history' && vm.selectedCommitId ? vm.selectedCommitId : null
+  const isProjectsTab = Boolean(vm.workspaceId) && vm.tab === 'projects'
+  const pvm = vm.projects
+  const activeEpic = isProjectsTab ? pvm.epicList.find(epic => epic.id === pvm.selectedEpicId) ?? null : null
+  const activeFlow = isProjectsTab
+    ? pvm.selectedProductFlow.data ?? pvm.productFlowList.find(flow => flow.id === pvm.selectedFlowId) ?? null
+    : null
+  const activeRelease = isProjectsTab
+    ? pvm.selectedRelease.data ?? pvm.releaseList.find(release => release.id === pvm.selectedReleaseId) ?? null
+    : null
+  const activeReportSprint = isProjectsTab
+    ? pvm.reportSprints.find(sprint => sprint.id === pvm.reportSprintId) ?? null
+    : null
+  const projectBreadcrumbs = isProjectsTab
+    ? buildProjectBreadcrumbs({
+        hasActiveProject: Boolean(pvm.activeProject),
+        projectMode: pvm.activeProject?.mode ?? 'scrum',
+        subTab: pvm.subTab,
+        t,
+        activeSprintName: pvm.activeSprint?.name ?? null,
+        epicViewMode: pvm.epicViewMode,
+        activeEpicLabel: activeEpic ? `${activeEpic.key} · ${activeEpic.title}` : null,
+        epicDetailTab: pvm.epicDetailTab,
+        activeReleaseName: activeRelease?.name ?? null,
+        flowBreadcrumbs: pvm.flowBreadcrumbs,
+        activeFlowName: activeFlow?.name ?? null,
+        reportTab: pvm.reportTab,
+        reportSprintName: activeReportSprint?.name ?? null,
+      })
+    : []
+  const hasDetailCrumb = Boolean(selectedRequest || selectedCommit || projectBreadcrumbs.length > 0)
+
+  const handleProjectBreadcrumbAction = (action: ProjectBreadcrumbAction) => {
+    if (action.type === 'epicList') pvm.setEpicViewMode('list')
+    else if (action.type === 'epicTab') pvm.setEpicDetailTab(action.tab)
+    else if (action.type === 'releaseList') pvm.setSelectedReleaseId(null)
+    else if (action.type === 'popFlow') pvm.popFlowBreadcrumb(action.index)
+    else if (action.type === 'reportTab') pvm.setReportTab(action.tab)
+  }
 
   return (
     <>
@@ -141,15 +182,29 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
                     </>
                   )}
                   <BreadcrumbItem>
-                    {selectedRequest ? (
+                    {hasDetailCrumb ? (
                       <BreadcrumbLink asChild>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           className="h-8 justify-start px-2 font-normal"
-                          onClick={() => vm.setSelected(null)}
-                          data-testid="breadcrumb-collections-link"
+                          onClick={() => {
+                            if (selectedRequest) vm.setSelected(null)
+                            if (selectedCommit) vm.setSelectedCommitId(null)
+                            if (isProjectsTab) {
+                              pvm.setEpicViewMode('list')
+                              pvm.setSelectedReleaseId(null)
+                              pvm.setSubTab('issues')
+                            }
+                          }}
+                          data-testid={
+                            selectedCommit
+                              ? 'breadcrumb-history-link'
+                              : isProjectsTab
+                                ? 'breadcrumb-projects-link'
+                                : 'breadcrumb-collections-link'
+                          }
                         >
                           {section.title}
                         </Button>
@@ -158,10 +213,49 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
                       <BreadcrumbPage>{section.title}</BreadcrumbPage>
                     )}
                   </BreadcrumbItem>
+                  {projectBreadcrumbs.map((crumb, index) => {
+                    const isLast = index === projectBreadcrumbs.length - 1
+                    const action = crumb.action
+                    return (
+                      <Fragment key={crumb.id}>
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem>
+                          {isLast ? (
+                            <BreadcrumbPage className="max-w-56 truncate">{crumb.label}</BreadcrumbPage>
+                          ) : action ? (
+                            <BreadcrumbLink asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 max-w-52 justify-start truncate px-2 font-normal"
+                                onClick={() => handleProjectBreadcrumbAction(action)}
+                                data-testid={crumb.testId}
+                              >
+                                {crumb.label}
+                              </Button>
+                            </BreadcrumbLink>
+                          ) : (
+                            <FieldDescription className="max-w-52 truncate">{crumb.label}</FieldDescription>
+                          )}
+                        </BreadcrumbItem>
+                      </Fragment>
+                    )
+                  })}
                   {selectedRequest && (
                     <>
                       <BreadcrumbSeparator />
                       <BreadcrumbItem><BreadcrumbPage>{selectedRequest.name}</BreadcrumbPage></BreadcrumbItem>
+                    </>
+                  )}
+                  {selectedCommit && (
+                    <>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem>
+                        <BreadcrumbPage className="max-w-56 truncate">
+                          {vm.selectedCommitDetail.data?.message ?? selectedCommit.slice(0, 7)}
+                        </BreadcrumbPage>
+                      </BreadcrumbItem>
                     </>
                   )}
                 </>
@@ -170,17 +264,19 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
           </Breadcrumb>
         </FieldGroup>
 
-        <FieldGroup role="main" className="min-w-0 gap-6 bg-background p-4 md:p-7 xl:p-8">
-          <FieldGroup className="gap-3">
-            <FieldTitle role="heading" aria-level={1} className="text-2xl leading-tight tracking-tight">
-              {vm.workspaceId || globalSection ? section.title : t('shell.workspaces')}
-            </FieldTitle>
-            <FieldDescription className="max-w-2xl text-base leading-relaxed">
-              {vm.workspaceId || globalSection ? section.description : t('shell.openWorkspaceDescription')}
-            </FieldDescription>
-          </FieldGroup>
+        <FieldGroup role="main" className={isProjectsTab ? 'min-w-0 flex-1 bg-background' : 'min-w-0 gap-6 bg-background p-4 md:p-7 xl:p-8'}>
+          {!isProjectsTab && (
+            <FieldGroup className="gap-3">
+              <FieldTitle role="heading" aria-level={1} className="text-2xl leading-tight tracking-tight">
+                {vm.workspaceId || globalSection ? section.title : t('shell.workspaces')}
+              </FieldTitle>
+              <FieldDescription className="max-w-2xl text-base leading-relaxed">
+                {vm.workspaceId || globalSection ? section.description : t('shell.openWorkspaceDescription')}
+              </FieldDescription>
+            </FieldGroup>
+          )}
 
-          <FieldGroup className="gap-6">
+          <FieldGroup className={isProjectsTab ? 'min-w-0 flex-1' : 'gap-6'}>
             {(showWorkspaceSearch || (!vm.workspaceId && !globalSection)) && (
               <FieldGroup className="flex-row flex-wrap items-end justify-between gap-3">
                 {(showWorkspaceSearch || (isMobile && !vm.workspaceId)) && (

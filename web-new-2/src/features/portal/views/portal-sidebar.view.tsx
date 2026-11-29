@@ -254,7 +254,6 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                 active={vm.tab === 'projects'}
                 onSelect={selectSection}
                 testId="workspace-projects-nav"
-                comingSoon
               />
               <WorkspaceSectionItem
                 section="team"

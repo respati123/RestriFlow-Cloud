@@ -27,6 +27,7 @@ export function useDesktopLoginViewModel() {
     approve: () => approve.mutate(),
     cancel: () => {
       window.history.replaceState({}, '', '/')
+      window.dispatchEvent(new Event('portal-locationchange'))
       setRequest(null)
     },
   }

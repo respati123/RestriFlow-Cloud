@@ -17,6 +17,8 @@ import { WorkspaceSettingsView } from './workspace-settings.view'
 import { AdminMcpKeysView, MyMcpKeysView } from './mcp-keys.view'
 import { AdminUsersView } from './admin-users.view'
 import { AdminWorkspacesView } from './admin-workspaces.view'
+import { CommitDiffDetailView } from './commit-diff.view'
+import { ProjectsView } from './projects.view'
 
 function summarizeTree(nodes: ApiNode[]) {
   let folders = 0
@@ -58,6 +60,19 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
   const dateValue = workspace?.updatedAt ? formatDate(workspace.updatedAt) : t('workspace.notSynced')
   const dateDetail = workspace?.updatedAt ? t('workspace.latestChange') : t('workspace.noSavedChanges')
   const roleValue = workspace?.role ? t(`roleTitle.${workspace.role}`) : t('common.unknown')
+
+  if (vm.tab === 'projects') {
+    return (
+      <>
+        {snapshot?.adminView && (
+          <Alert role="status" className="m-4" data-testid="workspace-admin-view-notice">
+            <AlertDescription>{t('admin.readOnlyNotice')}</AlertDescription>
+          </Alert>
+        )}
+        <ProjectsView vm={vm} />
+      </>
+    )
+  }
 
   return (
     <FieldGroup className="gap-5" data-testid="workspace-view-container">
@@ -127,6 +142,9 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
         : <EmptyView title={t('workspace.ownerRequired')} description={t('workspace.ownerRequiredDescription')} />)}
 
       {vm.tab === 'history' && (
+        vm.selectedCommitId ? (
+          <CommitDiffDetailView vm={vm} />
+        ) : (
         <Card className="rounded-lg py-0 shadow-none">
           <CardContent className="space-y-4 px-0 py-4">
             {snapshot?.usesBranches ? (
@@ -172,7 +190,12 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
                         </TableHeader>
                         <TableBody>
                           {branchCommits.map(commit => (
-                            <TableRow key={commit.id} data-testid={`branch-commit-${commit.id}`}>
+                            <TableRow
+                              key={commit.id}
+                              className="cursor-pointer"
+                              onClick={() => vm.setSelectedCommitId(commit.id)}
+                              data-testid={`branch-commit-${commit.id}`}
+                            >
                               <TableCell>{commit.message}</TableCell>
                               <TableCell>{commit.authorEmail}</TableCell>
                               <TableCell>{formatDate(commit.createdAt)}</TableCell>
@@ -218,7 +241,12 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
                   </TableHeader>
                   <TableBody>
                     {commits.map(commit => (
-                      <TableRow key={commit.id} data-testid={`workspace-commit-${commit.id}`}>
+                      <TableRow
+                        key={commit.id}
+                        className="cursor-pointer"
+                        onClick={() => vm.setSelectedCommitId(commit.id)}
+                        data-testid={`workspace-commit-${commit.id}`}
+                      >
                         <TableCell>{commit.message}</TableCell>
                         <TableCell>{commit.authorEmail}</TableCell>
                         <TableCell>{formatDate(commit.createdAt)}</TableCell>
@@ -241,9 +269,10 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
             )}
           </CardContent>
         </Card>
+        )
       )}
 
-      {(vm.tab === 'design-ui' || vm.tab === 'design-database' || vm.tab === 'projects') && (
+      {(vm.tab === 'design-ui' || vm.tab === 'design-database') && (
         <FieldDescription data-testid={`workspace-${vm.tab}-coming-soon`}>
           {t('workspace.notAvailable')}
         </FieldDescription>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -91,10 +91,6 @@ export function DataTable<T>({
   const pageIds = pageRows.map(getRowId)
   const allOnPageSelected = pageIds.length > 0 && pageIds.every(id => selectedIds.includes(id))
   const someSelected = pageIds.some(id => selectedIds.includes(id))
-
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount)
-  }, [page, pageCount])
 
   const windowPages = useMemo(() => {
     const first = Math.max(1, Math.min(currentPage - 2, pageCount - 4))

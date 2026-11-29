@@ -4,9 +4,15 @@ import type { AdminMcpKey, McpKey, McpKeyValidDays } from '../models/portal.mode
 import { portalService } from '../services/portal.service'
 import { portalKeys } from './portal.keys'
 
-export function useMcpKeysViewModel({ authenticated, isAdmin, active }: { authenticated: boolean; isAdmin: boolean; active: boolean }) {
+export function useMcpKeysViewModel({ authenticated, isAdmin, active, onKeyPage }: { authenticated: boolean; isAdmin: boolean; active: boolean; onKeyPage: boolean }) {
   const queryClient = useQueryClient()
   const [createdSecret, setCreatedSecret] = useState<{ name: string; secret: string } | null>(null)
+  // A new key's secret is shown once. Leaving the page by any route, browser Back included, forgets it.
+  const [wasOnKeyPage, setWasOnKeyPage] = useState(onKeyPage)
+  if (wasOnKeyPage !== onKeyPage) {
+    setWasOnKeyPage(onKeyPage)
+    if (!onKeyPage) setCreatedSecret(null)
+  }
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
   const [validDays, setValidDays] = useState<McpKeyValidDays>(90)

@@ -8,6 +8,7 @@ import type {
   ApiNode,
   CollectionBranch,
   Commit,
+  CommitDetail,
   Member,
   MemberOption,
   MemberRole,
@@ -135,6 +136,11 @@ export const portalService = {
       cursor,
     ),
 
+  commitDetail: async (id: string, commitId: string) =>
+    data<{ commit: CommitDetail }>(
+      await request(`/api/workspaces/${encodeURIComponent(id)}/sync/history/${encodeURIComponent(commitId)}`),
+    ).commit,
+
   myMcpKeys: async () => data<{ keys: McpKey[]; limit: number }>(await request('/api/me/mcp-keys')),
 
   createMcpKey: async (input: { name: string; validDays: McpKeyValidDays }) =>
@@ -173,4 +179,7 @@ export const portalService = {
   // The desktop's public key seals the session, so only that desktop app can open the returned box.
   approveDesktopLogin: async (publicKey: string) =>
     data<{ box: string }>(await request('/api/desktop-login/approve', 'POST', { publicKey })).box,
+
+  syncEventsTicket: async () =>
+    data<{ ticket: string }>(await request('/api/sync/events-ticket', 'POST')).ticket,
 }

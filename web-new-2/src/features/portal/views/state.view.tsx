@@ -2,11 +2,41 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { ProjectRow, ProjectStack } from '@/components/ui/project-layout'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function LoadingView() {
   const { t } = useTranslation()
   return <Skeleton data-testid="portal-loading-state" className="h-32 w-full" aria-label={t('common.loading')} />
+}
+
+// Skeletons shaped like the content they stand for, shown in the data region while the rest of the view stays usable.
+export function RowsSkeleton({ rows = 6, testId = 'portal-loading-state' }: { rows?: number; testId?: string }) {
+  const { t } = useTranslation()
+  return (
+    <ProjectStack className="gap-2" role="status" aria-label={t('common.loading')} data-testid={testId}>
+      {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}
+    </ProjectStack>
+  )
+}
+
+export function BoardSkeleton({ columns = 4, testId = 'portal-loading-state' }: { columns?: number; testId?: string }) {
+  const { t } = useTranslation()
+  return (
+    <ProjectRow className="items-start gap-3" role="status" aria-label={t('common.loading')} data-testid={testId}>
+      {Array.from({ length: columns }, (_, column) => (
+        <ProjectStack key={column} className="min-w-56 flex-1 gap-2">
+          <Skeleton className="h-6 w-24" />
+          {Array.from({ length: 3 }, (_, card) => <Skeleton key={card} className="h-20 w-full rounded-lg" />)}
+        </ProjectStack>
+      ))}
+    </ProjectRow>
+  )
+}
+
+export function ChartSkeleton({ testId = 'portal-loading-state' }: { testId?: string }) {
+  const { t } = useTranslation()
+  return <Skeleton role="status" aria-label={t('common.loading')} data-testid={testId} className="h-72 w-full rounded-lg" />
 }
 
 export function ErrorView({

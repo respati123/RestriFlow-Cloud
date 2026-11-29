@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
 import type { ApiNode, WorkspaceSection } from '../models/portal.model'
@@ -11,6 +11,22 @@ import { useMcpKeysViewModel } from './use-mcp-keys.viewmodel'
 import { useNotificationsViewModel } from './use-notifications.viewmodel'
 import { useAdminUsersViewModel } from './use-admin-users.viewmodel'
 import { useAdminWorkspacesViewModel } from './use-admin-workspaces.viewmodel'
+import { useProjectsViewModel } from './use-projects.viewmodel'
+import { usePortalRealtime } from './use-portal-realtime'
+import { useAutoAcceptInvite } from './use-auto-accept-invite'
+
+function subscribeLocation(onStoreChange: () => void) {
+  window.addEventListener('popstate', onStoreChange)
+  window.addEventListener('portal-locationchange', onStoreChange)
+  return () => {
+    window.removeEventListener('popstate', onStoreChange)
+    window.removeEventListener('portal-locationchange', onStoreChange)
+  }
+}
+
+function getLocationSnapshot() {
+  return `${window.location.pathname}${window.location.search}`
+}
 
 export function usePortalViewModel() {
   const client = useQueryClient()
@@ -18,26 +34,34 @@ export function usePortalViewModel() {
   const [pendingInviteToken, setPendingInviteToken] = useState(
     location.pathname === '/invite' ? params.get('token') ?? '' : '',
   )
-  const inviteAttempted = useRef(false)
   const [mode, setMode] = useState(
     location.pathname === '/join' ? 'register' : location.pathname.includes('reset-password') ? 'reset' : 'login',
   )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   // The URL is the source of truth for the section, the workspace, the selected request, and the history branch.
-  const [route, setRoute] = useState<PortalRoute>(() => readRoute(location.pathname, location.search))
-  const [branchState, setBranchState] = useState(route.page === 'workspace' ? route.branchId ?? '' : '')
+  const currentLocation = useSyncExternalStore(subscribeLocation, getLocationSnapshot, () => '/')
+  const route = useMemo<PortalRoute>(() => {
+    const queryIdx = currentLocation.indexOf('?')
+    const pathname = queryIdx >= 0 ? currentLocation.slice(0, queryIdx) : currentLocation
+    const searchStr = queryIdx >= 0 ? currentLocation.slice(queryIdx) : ''
+    return readRoute(pathname, searchStr)
+  }, [currentLocation])
   // Sample data is not in the workspace, so its selection stays in memory.
   const [sampleSelected, setSampleSelected] = useState<ApiNode | null>(null)
   const [search, setSearch] = useState('')
   const [name, setName] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  // A commit is picked on one URL. Any move away, browser Back and Forward included, drops the pick.
+  const [commitPick, setCommitPick] = useState<{ at: string; id: string } | null>(null)
+  const selectedCommitId = commitPick?.at === currentLocation ? commitPick.id : null
+  const setSelectedCommitId = (id: string | null) => setCommitPick(id ? { at: currentLocation, id } : null)
   const workspaceId = route.page === 'workspace' ? route.workspaceId : ''
   const tab: WorkspaceSection = route.page === 'workspace' ? route.tab : route.page === 'account' ? route.section : 'overview'
-  const branchId = branchState
 
   const me = useQuery({ queryKey: portalKeys.me, queryFn: service.me, staleTime: 300000, retry: false })
   const authenticated = me.isSuccess
+  const realtime = usePortalRealtime(authenticated, me.data?.id)
   const auth = useMutation({
     mutationFn: () => service.authenticate(mode, email, password, params.get('token') ?? ''),
     onSuccess: async () => {
@@ -60,31 +84,26 @@ export function usePortalViewModel() {
     enabled: authenticated && !!workspaceId,
     staleTime: 30000,
   })
-  // Moves to a route and writes its URL. Going back and forward reads the URL again (see popstate below).
+  // Moves to a route and writes its URL. Browser back/forward updates route via useSyncExternalStore.
   const navigate = (next: PortalRoute, replace = false) => {
     const url = routeUrl(next)
     if (replace) window.history.replaceState({}, '', url)
     else window.history.pushState({}, '', url)
+    window.dispatchEvent(new Event('portal-locationchange'))
     setSampleSelected(null)
-    setRoute(next)
+    if (next.page !== 'account' || next.section !== 'mcp-key') mcpKeys.keys.clearSecret()
   }
-  useEffect(() => {
-    const onPopState = () => setRoute(readRoute(location.pathname, location.search))
-    window.addEventListener('popstate', onPopState)
-    return () => window.removeEventListener('popstate', onPopState)
-  }, [])
-  useEffect(() => {
-    setBranchState(route.page === 'workspace' ? route.branchId ?? '' : '')
-  }, [route])
   const leaveWorkspace = () => {
     navigate({ page: 'directory' })
     setSearch('')
   }
   const openWorkspace = (id: string) => {
+    setSelectedCommitId(null)
     navigate(id ? { page: 'workspace', workspaceId: id, tab: 'overview' } : { page: 'directory' })
     setSearch('')
   }
   const setTab = (section: WorkspaceSection) => {
+    setSelectedCommitId(null)
     if (section === 'mcp-key' || section === 'admin-mcp-keys' || section === 'admin-users' || section === 'admin-workspaces') {
       navigate({ page: 'account', section })
       return
@@ -103,7 +122,7 @@ export function usePortalViewModel() {
     navigate({ ...route, requestId: node?.id })
   }
   const setBranchId = (value: string) => {
-    setBranchState(value)
+    setSelectedCommitId(null)
     if (route.page === 'workspace') navigate({ ...route, branchId: value }, true)
   }
   const workspace = snapshot.data ?? items.find(item => item.id === workspaceId)
@@ -122,14 +141,11 @@ export function usePortalViewModel() {
     enabled: authenticated && !!workspaceId && snapshot.isSuccess && snapshot.data?.usesBranches !== true,
     staleTime: 30000,
   })
+  const requestedBranchId = route.page === 'workspace' ? route.branchId ?? '' : ''
   const branches = snapshot.data?.branches ?? []
-  useEffect(() => {
-    if (!branches.length) {
-      setBranchState('')
-      return
-    }
-    if (!branches.some(branch => branch.id === branchId)) setBranchState(branches[0].id)
-  }, [branches, branchId])
+  const branchId = branches.length
+    ? (branches.some(branch => branch.id === requestedBranchId) ? requestedBranchId : branches[0].id)
+    : ''
   const branchHistory = useInfiniteQuery({
     queryKey: portalKeys.branchHistory(workspaceId, branchId),
     queryFn: ({ pageParam }) => service.branchHistory(workspaceId, branchId, pageParam),
@@ -138,11 +154,25 @@ export function usePortalViewModel() {
     enabled: authenticated && !!workspaceId && !!branchId && snapshot.data?.usesBranches === true,
     staleTime: 30000,
   })
+  const selectedCommitDetail = useQuery({
+    queryKey: portalKeys.commitDetail(workspaceId, selectedCommitId ?? ''),
+    queryFn: () => service.commitDetail(workspaceId, selectedCommitId ?? ''),
+    enabled: authenticated && !!workspaceId && !!selectedCommitId,
+    staleTime: 300000,
+  })
+  const parentCommitId = selectedCommitDetail.data?.parentIds?.[0] ?? ''
+  const selectedCommitParent = useQuery({
+    queryKey: portalKeys.commitDetail(workspaceId, parentCommitId),
+    queryFn: () => service.commitDetail(workspaceId, parentCommitId),
+    enabled: authenticated && !!workspaceId && !!parentCommitId,
+    staleTime: 300000,
+  })
   const settings = useWorkspaceSettingsViewModel(workspaceId, leaveWorkspace)
   const mcpKeys = useMcpKeysViewModel({
     authenticated,
     isAdmin: me.data?.isAdmin === true,
     active: tab === 'mcp-key' || tab === 'admin-mcp-keys',
+    onKeyPage: route.page === 'account' && route.section === 'mcp-key',
   })
   const notifications = useNotificationsViewModel(authenticated)
   const adminUsers = useAdminUsersViewModel({
@@ -157,9 +187,14 @@ export function usePortalViewModel() {
     active: tab === 'admin-workspaces',
     openWorkspace: id => openWorkspace(id),
   })
-  useEffect(() => {
-    if (!authenticated || tab !== 'mcp-key') mcpKeys.keys.clearSecret()
-  }, [authenticated, tab, mcpKeys.keys.clearSecret])
+  const projects = useProjectsViewModel({
+    workspaceId,
+    workspaceRole: workspace?.role,
+    currentUserId: me.data?.id,
+    authenticated,
+    active: tab === 'projects',
+    canEdit: workspace?.role === 'owner' || workspace?.role === 'editor',
+  })
   const acceptWorkspaceInvite = useMutation({
     mutationFn: (token: string) => service.acceptInvite(token),
     onSuccess: async workspaceResult => {
@@ -168,11 +203,7 @@ export function usePortalViewModel() {
       await client.invalidateQueries({ queryKey: portalKeys.workspaces })
     },
   })
-  useEffect(() => {
-    if (!authenticated || !pendingInviteToken || inviteAttempted.current) return
-    inviteAttempted.current = true
-    acceptWorkspaceInvite.mutate(pendingInviteToken)
-  }, [authenticated, pendingInviteToken, acceptWorkspaceInvite.mutate])
+  useAutoAcceptInvite(authenticated, pendingInviteToken, acceptWorkspaceInvite.mutate)
   const create = useMutation({
     mutationFn: () => service.create(name.trim()),
     onSuccess: async workspaceResult => {
@@ -186,7 +217,6 @@ export function usePortalViewModel() {
     mutationFn: service.logout,
     onSuccess: () => {
       acceptWorkspaceInvite.reset()
-      inviteAttempted.current = false
       client.clear()
       navigate({ page: 'directory' }, true)
       mcpKeys.keys.clearSecret()
@@ -204,6 +234,7 @@ export function usePortalViewModel() {
   const dismissWorkspaceInvite = () => {
     setPendingInviteToken('')
     window.history.replaceState({}, '', '/')
+    window.dispatchEvent(new Event('portal-locationchange'))
   }
 
   return {
@@ -235,8 +266,10 @@ export function usePortalViewModel() {
     settings,
     mcpKeys,
     notifications,
+    realtime,
     adminUsers,
     adminWorkspaces,
+    projects,
     members: team.members,
     team,
     history,
@@ -244,6 +277,10 @@ export function usePortalViewModel() {
     branchId,
     setBranchId,
     branchHistory,
+    selectedCommitId,
+    setSelectedCommitId,
+    selectedCommitDetail,
+    selectedCommitParent,
     pendingInviteToken,
     acceptWorkspaceInvite,
     retryWorkspaceInvite,
