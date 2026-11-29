@@ -22,7 +22,7 @@ describe.skipIf(!databaseEnabled)('sessions repository', () => {
     const tokenHash = randomUUID()
     await insertSession(db, { id: randomUUID(), tokenHash, userId: user.id, expiresAt: new Date(Date.now() + hour), client: 'web', device: '' })
 
-    expect(await (await findSession(db, tokenHash))?.user).toEqual(user)
+    expect(await (await findSession(db, tokenHash))?.user).toEqual({ ...user, name: null })
   })
 
   test('findSession returns undefined for an expired session', async () => {
@@ -43,7 +43,7 @@ describe.skipIf(!databaseEnabled)('sessions repository', () => {
     await deleteSession(db, removed)
 
     expect(await (await findSession(db, removed))?.user).toBeUndefined()
-    expect(await (await findSession(db, kept))?.user).toEqual(user)
+    expect(await (await findSession(db, kept))?.user).toEqual({ ...user, name: null })
   })
 
   test('deleteSessionsForUser removes every session of that user', async () => {
@@ -60,7 +60,7 @@ describe.skipIf(!databaseEnabled)('sessions repository', () => {
 
     expect(await (await findSession(db, first))?.user).toBeUndefined()
     expect(await (await findSession(db, second))?.user).toBeUndefined()
-    expect(await (await findSession(db, otherToken))?.user).toEqual(other)
+    expect(await (await findSession(db, otherToken))?.user).toEqual({ ...other, name: null })
   })
 
   test('listLiveSessions shows each session with its client and device, and deleteSessionById removes only one of the user’s own', async () => {

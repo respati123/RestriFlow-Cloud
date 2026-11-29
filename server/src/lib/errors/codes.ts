@@ -66,6 +66,7 @@ export const errorDefinitions = {
   INVITE_ROLE_INVALID: { status: 400 },
   INVITE_EMAIL_INVALID: { status: 400 },
   EMAIL_INVALID: { status: 400 },
+  NAME_INVALID: { status: 400 },
   WEBSOCKET_ORIGIN_NOT_ALLOWED: { status: 403 },
   WEBSOCKET_TICKET_INVALID: { status: 401 },
   WEBSOCKET_UNAVAILABLE: { status: 400 },

@@ -101,6 +101,25 @@ describe.skipIf(!databaseEnabled)('OIDC routes', () => {
     expect(info.json).toMatchObject({ sub: account.user.id, email: account.user.email })
   })
 
+  test('the userinfo name claim is the person\'s name, and the email while no name is set', async () => {
+    const named = await http.signUp('oidc-name')
+    await http.call('PATCH', '/api/me', { token: named.token, body: { name: 'OIDC Name' } })
+    const unnamed = await http.signUp('oidc-noname')
+    for (const account of [named, unnamed]) {
+      const verifier = randomBytes(32).toString('base64url')
+      const authorized = await http.call('POST', '/api/oidc/authorize', {
+        token: account.token,
+        body: { response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: 'openid email', state: 'st-n', nonce: 'nn-n', code_challenge: challengeOf(verifier), code_challenge_method: 'S256' },
+      })
+      const redirectTo = new URL((authorized.json.data as { redirectTo: string }).redirectTo)
+      const token = await http.call('POST', '/api/oidc/token', {
+        form: { grant_type: 'authorization_code', code: redirectTo.searchParams.get('code') ?? '', code_verifier: verifier, redirect_uri: redirectUri, client_id: clientId, client_secret: secret },
+      })
+      const info = await http.call('GET', '/api/oidc/userinfo', { token: token.json.access_token as string })
+      expect(info.json).toMatchObject({ sub: account.user.id, name: account.user.id === named.user.id ? 'OIDC Name' : account.user.email })
+    }
+  })
+
   test('a session cookie alone may approve only from a trusted origin', async () => {
     const account = await http.signUp('oidc-csrf')
     const verifier = randomBytes(32).toString('base64url')

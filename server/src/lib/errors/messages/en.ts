@@ -69,6 +69,7 @@ export const en = {
   INVITE_ROLE_INVALID: 'Invite role must be editor or viewer.',
   INVITE_EMAIL_INVALID: 'Enter a valid invitation email address.',
   EMAIL_INVALID: 'Enter a valid email address.',
+  NAME_INVALID: 'Enter a name between 1 and 80 characters.',
   WEBSOCKET_ORIGIN_NOT_ALLOWED: 'This origin cannot open the sync connection.',
   WEBSOCKET_TICKET_INVALID: 'The sync connection ticket is missing or expired.',
   WEBSOCKET_UNAVAILABLE: 'Could not open the sync notification connection.',

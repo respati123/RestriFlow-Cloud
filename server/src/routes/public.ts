@@ -4,8 +4,9 @@ import { bodyOf } from '@/lib/http-body'
 import { clearedSessionCookie, clientAddress, currentUser, deviceLabel, endSession, enforceLimit, isSecureOrigin, sessionCookie } from '@/services/auth'
 import { created, noContent, ok } from '@/lib/http'
 import { isPasswordLengthValid } from '@/lib/password-policy'
+import { readUserName } from '@/lib/user-name'
 import { isAdmin } from '@/services/admin'
-import { exchangeDesktopCode, loginAccount, registerAccount, requestPasswordReset, resetPassword } from '@/services/accounts'
+import { changeMyName, exchangeDesktopCode, inviteEmailFor, loginAccount, registerAccount, requestPasswordReset, resetPassword } from '@/services/accounts'
 
 // Adds a Set-Cookie header to a response that was built by ok() or created().
 function withCookie(response: Response, cookie: string): Response {
@@ -13,8 +14,15 @@ function withCookie(response: Response, cookie: string): Response {
   return response
 }
 
-export async function handlePublicRoutes(ctx: AppContext, request: Request, method: string, path: string): Promise<Response | undefined> {
+export async function handlePublicRoutes(ctx: AppContext, request: Request, url: URL, method: string, path: string): Promise<Response | undefined> {
   const { db, limiter } = ctx
+  if (method === 'GET' && path === '/api/auth/invite') {
+    enforceLimit(limiter, `invite-lookup:${clientAddress(request)}`, 30, 15 * 60_000)
+    const token = (url.searchParams.get('token') ?? '').trim()
+    if (!token) throw new AppError('INVITE_TOKEN_REQUIRED')
+    return ok({ email: await inviteEmailFor(db, token) })
+  }
+
   if (method === 'POST' && path === '/api/auth/register') {
     enforceLimit(limiter, `register:${clientAddress(request)}`, 10, 60 * 60_000)
     const body = await bodyOf(request)
@@ -24,7 +32,8 @@ export async function handlePublicRoutes(ctx: AppContext, request: Request, meth
     if (!isPasswordLengthValid(password)) throw new AppError('PASSWORD_LENGTH_INVALID')
     const inviteToken = typeof body.inviteToken === 'string' ? body.inviteToken.trim() : ''
     if (!inviteToken) throw new AppError('INVITE_TOKEN_REQUIRED')
-    const session = await registerAccount(db, email, password, inviteToken, { client: 'web', device: deviceLabel(request) })
+    const name = readUserName(body.name)
+    const session = await registerAccount(db, { email, password, inviteToken, name }, { client: 'web', device: deviceLabel(request) })
     return withCookie(created(session), sessionCookie(session.token, isSecureOrigin(ctx.config.publicWebUrl)))
   }
 
@@ -60,6 +69,12 @@ export async function handlePublicRoutes(ctx: AppContext, request: Request, meth
   if (method === 'GET' && path === '/api/me') {
     const user = await currentUser(db, request)
     return ok({ user: { ...user, isAdmin: await isAdmin(db, user.id) } })
+  }
+
+  if (method === 'PATCH' && path === '/api/me') {
+    const user = await currentUser(db, request)
+    const name = await changeMyName(db, user.id, (await bodyOf(request)).name)
+    return ok({ user: { ...user, name, isAdmin: await isAdmin(db, user.id) } })
   }
 
   if (method === 'POST' && path === '/api/desktop-login/exchange') {

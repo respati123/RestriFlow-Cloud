@@ -60,7 +60,7 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   const oidcResponse = await handleOidcRoutes(ctx, request, method, path)
   if (oidcResponse) return oidcResponse
 
-  const publicResponse = await handlePublicRoutes(ctx, request, method, path)
+  const publicResponse = await handlePublicRoutes(ctx, request, url, method, path)
   if (publicResponse) return publicResponse
 
   const sessionsResponse = await handleSessions(ctx, request, method, path)

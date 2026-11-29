@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
-import { findUserByEmail, findUserById, insertUser, isAdminUser, setPasswordHash, upsertAdminUser } from '@/repositories/users.repository'
+import { findUserByEmail, findUserById, insertUser, isAdminUser, setPasswordHash, updateUserName, upsertAdminUser } from '@/repositories/users.repository'
 import { databaseEnabled, openTestDatabase } from '@/testing/database'
 
 describe.skipIf(!databaseEnabled)('users repository', () => {
@@ -27,19 +27,28 @@ describe.skipIf(!databaseEnabled)('users repository', () => {
     const email = `users-${randomUUID()}@test.dev`
     await insertUser(db, { id, email, passwordHash: 'stored-hash' })
 
-    expect(await findUserByEmail(db, email)).toEqual({ id, email, passwordHash: 'stored-hash' })
+    expect(await findUserByEmail(db, email)).toEqual({ id, email, name: null, passwordHash: 'stored-hash' })
   })
 
   test('findUserByEmail returns undefined for an unknown email', async () => {
     expect(await findUserByEmail(db, `missing-${randomUUID()}@test.dev`)).toBeUndefined()
   })
 
-  test('findUserById returns only the id and email', async () => {
+  test('insertUser stores the name when one is given, and updateUserName changes it', async () => {
+    const id = randomUUID()
+    await insertUser(db, { id, email: `named-${randomUUID()}@test.dev`, passwordHash: 'hash', name: 'Rina Putri' })
+    expect((await findUserById(db, id))?.name).toBe('Rina Putri')
+
+    await updateUserName(db, id, 'Rina P.')
+    expect((await findUserById(db, id))?.name).toBe('Rina P.')
+  })
+
+  test('findUserById returns the id, email and name', async () => {
     const id = randomUUID()
     const email = `users-${randomUUID()}@test.dev`
     await insertUser(db, { id, email, passwordHash: 'stored-hash' })
 
-    expect(await findUserById(db, id)).toEqual({ id, email })
+    expect(await findUserById(db, id)).toEqual({ id, email, name: null })
     expect(await findUserById(db, randomUUID())).toBeUndefined()
   })
 

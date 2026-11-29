@@ -1,7 +1,7 @@
 import type { SQL } from 'bun'
 
 export async function listPlanningCommentRows(db: SQL, workspaceId: string, targetKind: string, targetId: string) {
-  return db`SELECT c.id, c.target_kind AS "targetKind", c.target_id AS "targetId", c.parent_id AS "parentId", c.body, c.is_decision AS "isDecision", c.resolved_at AS "resolvedAt", c.created_by AS "createdBy", u.email AS "authorEmail", c.created_at AS "createdAt" FROM planning_comments c JOIN users u ON u.id = c.created_by WHERE c.workspace_id = ${workspaceId} AND c.target_kind = ${targetKind} AND c.target_id = ${targetId} ORDER BY c.created_at LIMIT 500`
+  return db`SELECT c.id, c.target_kind AS "targetKind", c.target_id AS "targetId", c.parent_id AS "parentId", c.body, c.is_decision AS "isDecision", c.resolved_at AS "resolvedAt", c.created_by AS "createdBy", u.email AS "authorEmail", u.name AS "authorName", c.created_at AS "createdAt" FROM planning_comments c JOIN users u ON u.id = c.created_by WHERE c.workspace_id = ${workspaceId} AND c.target_kind = ${targetKind} AND c.target_id = ${targetId} ORDER BY c.created_at LIMIT 500`
 }
 
 export async function commentExistsOnTarget(db: SQL, workspaceId: string, commentId: string, targetKind: string, targetId: string): Promise<boolean> {

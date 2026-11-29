@@ -69,6 +69,7 @@ export const id = {
   INVITE_ROLE_INVALID: 'Peran undangan harus editor atau viewer.',
   INVITE_EMAIL_INVALID: 'Masukkan alamat email undangan yang valid.',
   EMAIL_INVALID: 'Masukkan alamat email yang valid.',
+  NAME_INVALID: 'Isi nama antara 1 sampai 80 karakter.',
   WEBSOCKET_ORIGIN_NOT_ALLOWED: 'Origin ini tidak bisa membuka koneksi sinkronisasi.',
   WEBSOCKET_TICKET_INVALID: 'Tiket koneksi sinkronisasi tidak ada atau sudah kedaluwarsa.',
   WEBSOCKET_UNAVAILABLE: 'Tidak bisa membuka koneksi notifikasi sinkronisasi.',

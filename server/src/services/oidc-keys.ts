@@ -11,6 +11,7 @@ export interface OidcKeyOptions {
 export interface OidcUser {
   id: string
   email: string
+  name?: string | null
   isAdmin: boolean
   // Filled for the apps that call the portal, so a service token can say what the member may do there.
   appRoles?: Partial<Record<string, AppRole>>
