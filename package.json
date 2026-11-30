@@ -3,18 +3,17 @@
   "version": "0.1.6",
   "private": true,
   "scripts": {
-    "cloud:dev": "cd web && bun run dev",
-    "cloud:build": "cd web && bun run build",
-    "cloud:typecheck": "cd web && bun run typecheck",
+    "cloud:dev": "cd web-new-2 && bun run dev",
+    "cloud:build": "cd web-new-2 && bun run build",
+    "cloud:typecheck": "cd web-new-2 && bun run typecheck",
     "api:dev": "bun --cwd server --env-file=../.env --watch src/index.ts",
     "api:start": "bun --cwd server --env-file=../.env src/index.ts",
     "api:seed-admin": "bun --cwd server --env-file=../.env src/scripts/seed-admin.ts",
     "api:oidc-client": "bun --cwd server --env-file=../.env src/scripts/oidc-client.ts",
     "api:typecheck": "cd server && bun run typecheck",
     "api:test": "bun test server",
-    "cloud:test": "cd web && bun run test",
-    "cloud:i18n-check": "cd web && bun run i18n-check",
-    "cloud:lint": "cd web && bun run lint",
-    "cloud:format": "cd web && bun run format"
+    "cloud:test": "cd web-new-2 && bun run test",
+    "cloud:lint": "cd web-new-2 && bun run lint",
+    "cloud:format": "cd web-new-2 && bun run format"
   }
 }
