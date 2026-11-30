@@ -5,6 +5,7 @@ import { AppError } from '@/lib/errors/app-error'
 import { PROJECT_DISCIPLINES, type ProjectDiscipline, type TaskPriority, type TaskStatus } from '@/models/project'
 import { ensureAssigneeInProject, ensureAssigneeInWorkspace, ensureWorkspaceProject, findTaskInWorkspace, hasProjectDiscipline, insertSubtask, insertTask, isProjectInWorkspace, isTaskAssigneeInProject, listProjectMembers, listSubtasks, listTasks, listWorkspaceMembers, replaceTaskDependencies, setProjectMemberDisciplines, setSubtaskDone, updateTaskInWorkspace } from '@/repositories/projects.repository'
 import { isWorkRole } from '@/models/story'
+import { findIssueProjectId } from '@/repositories/planning-items.repository'
 import { insertPlanningEvent } from '@/repositories/planning-events.repository'
 import { findUserById } from '@/repositories/users.repository'
 import { notify } from '@/services/notifications'
@@ -31,7 +32,7 @@ export async function createProjectTask(db: SQL, workspaceId: string, projectId:
   if (input.title.trim().length < 1 || input.title.trim().length > 180 || input.description.length > 8000 || !statuses.includes(input.status) || !priorities.includes(input.priority) || !(await ensureAssigneeInProject(db, workspaceId, projectId, input.assigneeId))) throw new AppError('TASK_INPUT_INVALID')
   if (input.role !== undefined && input.role !== null && !isWorkRole(input.role)) throw new AppError('TASK_INPUT_INVALID')
   const task = await insertTask(db, { id: randomUUID(), projectId, ...input, role: input.role ?? null, title: input.title.trim(), description: input.description.trim(), createdBy: userId })
-  await notifyAssignee(db, workspaceId, userId, task.assigneeId, task.title)
+  await notifyAssignee(db, workspaceId, userId, task.assigneeId, task.title, task.id)
   return task
 }
 
@@ -52,7 +53,7 @@ export async function changeProjectTask(db: SQL, workspaceId: string, taskId: st
   const { dependsOn: _dependsOn, ...fields } = input
   const task = await updateTaskInWorkspace(db, taskId, workspaceId, { ...fields, ...(input.title === undefined ? {} : { title: input.title.trim() }) })
   if (!task) throw new AppError('TASK_NOT_FOUND')
-  if (task.assigneeId !== current.assigneeId) await notifyAssignee(db, workspaceId, userId, task.assigneeId, task.title)
+  if (task.assigneeId !== current.assigneeId) await notifyAssignee(db, workspaceId, userId, task.assigneeId, task.title, task.id)
   if (task.status !== current.status) await recordTaskEvent(db, workspaceId, task.id, userId, `status:${task.status}`)
   return task
 }
@@ -64,10 +65,12 @@ export async function recordTaskEvent(db: SQL, workspaceId: string, taskId: stri
 }
 
 // The new assignee hears about the task, unless they assigned it to themselves.
-async function notifyAssignee(db: SQL, workspaceId: string, actorId: string, assigneeId: string | null, title: string) {
+async function notifyAssignee(db: SQL, workspaceId: string, actorId: string, assigneeId: string | null, title: string, taskId: string) {
   if (!assigneeId || assigneeId === actorId) return
   const actor = await findUserById(db, actorId)
-  await notify(db, assigneeId, 'task_assigned', `/w/${workspaceId}/projects`, { actor: actor?.email.split('@')[0] ?? '', title })
+  const projectId = await findIssueProjectId(db, taskId)
+  const link = projectId ? `/w/${workspaceId}/projects?project=${projectId}&issue=${taskId}` : `/w/${workspaceId}/projects`
+  await notify(db, assigneeId, 'task_assigned', link, { actor: actor?.email.split('@')[0] ?? '', title })
 }
 
 // Anyone in the workspace reads sub-tasks. Editors, the owner, and the task's assignee change them.

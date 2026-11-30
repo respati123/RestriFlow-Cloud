@@ -4,6 +4,7 @@ import type { SQL } from 'bun'
 import { insertMembership } from '@/repositories/memberships.repository'
 import { createIssue, getIssue, listIssueActivity, listProjectIssues, updateIssue } from '@/services/issues'
 import { databaseEnabled, openTestDatabase, seedUser, seedWorkspace } from '@/testing/database'
+import { listNotificationsPage } from '@/services/notifications'
 
 describe.skipIf(!databaseEnabled)('issues service', () => {
   let db: SQL
@@ -263,6 +264,31 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       const story = await createIssue(db, scope(), as('pm'), { type: 'story', title: 'Draft story' })
       expect((await listIssueActivity(db, scope(), as('lead'), story.id)).length).toBe(1)
       await rejectsWith(() => listIssueActivity(db, scope(), as('plain'), story.id), 'ISSUE_NOT_FOUND')
+    })
+
+    test('changes notify the assignee, the creator and commenters, never the actor, and only people who may open the issue', async () => {
+      const inbox = async (who: keyof typeof people) => (await listNotificationsPage(db, people[who], 50, null)).items
+      const kinds = async (who: keyof typeof people, issueId: string) =>
+        (await inbox(who)).filter((item) => item.data.issueId === issueId).map((item) => item.kind)
+
+      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Notify me', assigneeId: people.dev })
+      expect(await kinds('dev', task.id)).toEqual(['issue_assigned'])
+
+      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress', description: 'Only text' })
+      expect(await kinds('dev', task.id)).toEqual(['issue_updated', 'issue_assigned'])
+      expect(await kinds('pm', task.id)).toEqual(['issue_updated'])
+      expect(await kinds('lead', task.id)).toEqual([])
+      const latest = (await inbox('pm')).find((item) => item.data.issueId === task.id)
+      expect(latest?.data).toMatchObject({ key: task.key, title: 'Notify me', fields: ['status'], status: 'in_progress' })
+
+      await updateIssue(db, scope(), as('lead'), task.id, { description: 'Only the description changed' })
+      expect(await kinds('pm', task.id)).toEqual(['issue_updated'])
+
+      // A draft story is hidden from plain members, so its assignee change does not reach one.
+      const story = await createIssue(db, scope(), as('pm'), { type: 'story', title: 'Secret draft' })
+      await updateIssue(db, scope(), as('lead'), story.id, { assigneeId: people.plain })
+      expect(await kinds('plain', story.id)).toEqual([])
+      expect(await kinds('pm', story.id)).toEqual(['issue_updated'])
     })
 
     test('the person who filed a bug can edit it', async () => {

@@ -61,6 +61,15 @@ describe.skipIf(!databaseEnabled)('reading the backlog and listing issues', () =
     expect(titles(result.backlog.items)).toEqual(['t4', 'b1'])
   })
 
+  test('a closed sprint comes back in the backlog only when the archive is asked for', async () => {
+    const { scope, one, two } = await seed()
+    await startSprint(world.db, scope, world.as('pm'), one.id)
+    await closeSprint(world.db, scope, world.as('pm'), one.id, { carryTo: two.id })
+    const archived = await readBacklog(world.db, scope, world.as('pm'), { limit: 100, cursor: null, includeClosed: true })
+    expect(archived.sprints.map((sprint) => sprint.name)).toEqual(['Sprint One', 'Sprint Two'])
+    expect(archived.sprints.find((sprint) => sprint.name === 'Sprint One')?.status).toBe('closed')
+  })
+
   test('a closed sprint is not listed, and its unfinished items are in the next sprint or the backlog', async () => {
     const { scope, one, two } = await seed()
     await startSprint(world.db, scope, world.as('pm'), one.id)

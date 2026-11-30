@@ -149,3 +149,9 @@ export async function findTaskAssignee(db: SQL, taskId: string): Promise<string 
   const [task] = await db`SELECT assignee_id AS "assigneeId" FROM issues WHERE id = ${taskId}`
   return task?.assigneeId ?? null
 }
+
+// The project an issue belongs to, so a notification can open it there.
+export async function findIssueProjectId(db: SQL, issueId: string): Promise<string | null> {
+  const [row] = await db`SELECT project_id AS "projectId" FROM issues WHERE id = ${issueId}`
+  return row?.projectId ?? null
+}

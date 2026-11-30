@@ -35,6 +35,9 @@ import {
   updateIssueFields,
 } from '@/repositories/issues.repository'
 import { insertPlanningEvent, listTargetEventRows } from '@/repositories/planning-events.repository'
+import { listCommentAuthorIds } from '@/repositories/planning-comments.repository'
+import { findUserById } from '@/repositories/users.repository'
+import { notify, type NotificationKind } from '@/services/notifications'
 import { keyOwner } from '@/repositories/project-settings.repository'
 import { ensureAssigneeInProject } from '@/repositories/projects.repository'
 import { findReleaseRow } from '@/repositories/releases.repository'
@@ -111,7 +114,9 @@ export async function createIssue(db: SQL, scope: IssueScope, actor: Actor, inpu
     input = { ...input, assigneeId: input.assigneeId === undefined ? actor.userId : input.assigneeId }
   } else if (!mayCreate(input.type, roles, input.role ?? null)) throw new AppError('ROLE_NOT_ALLOWED')
   const id = await db.begin((tx) => insertNewIssue(tx, scope, actor, input))
-  return (await findIssue(db, scope.projectId, id)) as IssueRow
+  const created = (await findIssue(db, scope.projectId, id)) as IssueRow
+  if (created.assigneeId) await notifyIssueChange(db, scope, actor, { ...created, assigneeId: null }, created, { assigneeId: { from: null, to: created.assigneeId } })
+  return created
 }
 
 // Checks and stores one new issue inside a transaction, and returns its id. The caller has already checked who may
@@ -213,6 +218,7 @@ export async function updateIssue(db: SQL, scope: IssueScope, actor: Actor, ref:
   checkPermissions(issue, roles, actor, patch)
   if (patch.status !== undefined && patch.status !== issue.status) await checkStatusRules(db, issue, patch)
 
+  const changes = changesOf(issue, fields)
   await db.begin(async (tx) => {
     // A new prefix takes the next free number for it. The issue number lock keeps two renames from sharing one.
     const renamed = patch.featurePrefix !== undefined && patch.featurePrefix !== issue.featurePrefix
@@ -223,9 +229,11 @@ export async function updateIssue(db: SQL, scope: IssueScope, actor: Actor, ref:
       await recordStatus(tx, actor, issue.id, issue.status, patch.status)
       await startParentStory(tx, scope, actor, issue, patch.status)
     }
-    await logEvent(tx, scope, actor, issue.id, 'issue.updated', { fields: Object.keys(patch), changes: changesOf(issue, fields) })
+    await logEvent(tx, scope, actor, issue.id, 'issue.updated', { fields: Object.keys(patch), changes })
   })
-  return (await findIssue(db, scope.projectId, issue.id)) as IssueRow
+  const updated = (await findIssue(db, scope.projectId, issue.id)) as IssueRow
+  await notifyIssueChange(db, scope, actor, issue, updated, changes)
+  return updated
 }
 
 // The value each field had before and after an update, for the activity of the issue. Long text only says it changed.
@@ -243,6 +251,43 @@ function changesOf(issue: IssueRow, fields: IssuePatch): Record<string, { from: 
     if (fields[key] !== undefined && fields[key] !== issue[key]) changes[key] = { changed: true }
   }
   return changes
+}
+
+// Changes worth a notification. Editing the description alone stays quiet.
+const NOTIFY_FIELDS = new Set(['status', 'priority', 'assigneeId', 'dueDate', 'startDate', 'title', 'points', 'parentId'])
+
+// Tells the people around an issue what changed: its new assignee, its previous one, its creator and everyone who
+// commented on it. Only members who may open the issue hear about it, so a draft reaches only approvers and its creator.
+async function notifyIssueChange(db: SQL, scope: IssueScope, actor: Actor, before: IssueRow, after: IssueRow, changes: Record<string, unknown>): Promise<void> {
+  const fields = Object.keys(changes).filter((field) => NOTIFY_FIELDS.has(field))
+  if (fields.length === 0) return
+  try {
+    const recipients = new Map<string, NotificationKind>()
+    if (changes.assigneeId && after.assigneeId) recipients.set(after.assigneeId, 'issue_assigned')
+    for (const id of [after.assigneeId, before.assigneeId, after.createdBy, ...(await listCommentAuthorIds(db, scope.workspaceId, after.id))]) {
+      if (id && !recipients.has(id)) recipients.set(id, 'issue_updated')
+    }
+    recipients.delete(actor.userId)
+    if (recipients.size === 0) return
+    const author = await findUserById(db, actor.userId)
+    const data = {
+      actor: author?.name?.trim() || author?.email.split('@')[0] || '',
+      key: after.ticketCode ?? after.key,
+      title: after.title,
+      issueId: after.id,
+      fields,
+      status: after.status,
+    }
+    for (const [userId, kind] of recipients) {
+      const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, userId).catch(() => null)
+      if (!roles || roles.viaAdmin) continue
+      if (!after.publishedAt && !roles.isApprover && after.createdBy !== userId) continue
+      await notify(db, userId, kind, `/w/${scope.workspaceId}/projects?project=${scope.projectId}&issue=${after.id}`, data)
+    }
+  } catch (error) {
+    // shortcut: a failed notification is printed, not sent to the request logger, until services get the app context.
+    console.error('Issue change notification failed', error)
+  }
 }
 
 const ACTIVITY_LIMIT = 200

@@ -13,6 +13,12 @@ export async function insertPlanningComment(db: SQL, row: { id: string; workspac
   await db`INSERT INTO planning_comments (id, workspace_id, target_kind, target_id, parent_id, body, is_decision, created_by) VALUES (${row.id}, ${row.workspaceId}, ${row.targetKind}, ${row.targetId}, ${row.parentId}, ${row.body}, ${row.isDecision}, ${row.createdBy})`
 }
 
+// Everyone who wrote on a target, for notifying the people taking part in it.
+export async function listCommentAuthorIds(db: SQL, workspaceId: string, targetId: string): Promise<string[]> {
+  const rows = await db`SELECT DISTINCT created_by AS "createdBy" FROM planning_comments WHERE workspace_id = ${workspaceId} AND target_id = ${targetId}`
+  return rows.map((row: { createdBy: string }) => row.createdBy)
+}
+
 export async function findCommentAuthor(db: SQL, commentId: string): Promise<string | undefined> {
   const [row] = await db`SELECT created_by AS "createdBy" FROM planning_comments WHERE id = ${commentId}`
   return row?.createdBy

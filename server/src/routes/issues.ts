@@ -154,7 +154,13 @@ export async function handleIssueRoutes(
 
   if (route[2] === 'backlog') {
     if (method !== 'GET') return undefined
-    return ok(await readBacklog(db, scope, actor, { limit: readLimit(url), cursor: decodeCursor(url.searchParams.get('cursor')) }))
+    return ok(
+      await readBacklog(db, scope, actor, {
+        limit: readLimit(url),
+        cursor: decodeCursor(url.searchParams.get('cursor')),
+        includeClosed: url.searchParams.get('archived') === '1',
+      }),
+    )
   }
 
   if (!ref) {
