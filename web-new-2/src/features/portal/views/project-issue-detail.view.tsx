@@ -104,7 +104,7 @@ function IssueTitleInput({
         }
       }}
       disabled={!canEdit}
-      className="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-2xl font-medium leading-tight shadow-none focus-visible:ring-0 disabled:cursor-default disabled:opacity-100 md:text-2xl dark:bg-transparent"
+      className="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-lg/7 font-medium shadow-none focus-visible:ring-0 disabled:cursor-default disabled:opacity-100 md:text-lg/7 dark:bg-transparent"
       data-testid="project-detail-title"
     />
   )
@@ -133,7 +133,7 @@ function IssueTextareaField({
   const value = draft ?? serverValue
   return (
     <ProjectStack className="gap-2">
-      <ProjectRow className="gap-2 text-sm text-muted-foreground">
+      <ProjectRow className="gap-2 text-sm font-medium text-foreground">
         <Icon className="size-4" />
         <ProjectText>{label}</ProjectText>
       </ProjectRow>
@@ -147,7 +147,7 @@ function IssueTextareaField({
         placeholder={placeholder}
         disabled={!canEdit}
         rows={rows}
-        className="rounded-lg bg-card text-sm leading-relaxed disabled:cursor-default disabled:opacity-100"
+        className="rounded-lg bg-card text-sm/6 disabled:cursor-default disabled:opacity-100"
         data-testid={testId}
       />
     </ProjectStack>
@@ -245,9 +245,9 @@ function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
     setFiles((current) => [...current, ...picked.filter((file) => !current.some((item) => item.id === file.id))])
   }
   return (
-    <ProjectStack className="gap-2.5" data-testid="project-detail-attachments">
+    <ProjectStack className="gap-2" data-testid="project-detail-attachments">
       <ProjectRow className="justify-between gap-2">
-        <ProjectRow className="gap-2 text-sm text-muted-foreground">
+        <ProjectRow className="gap-2 text-sm font-medium text-foreground">
           <Paperclip className="size-4" />
           <ProjectText>{t('projects.detail.attachments', { count: files.length })}</ProjectText>
         </ProjectRow>
@@ -757,7 +757,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
               )}
 
               {ticket && (
-                <ProjectStack className="gap-2.5 rounded-lg border border-border bg-card p-4" data-testid="project-detail-ticket-summary">
+                <ProjectStack className="gap-2 rounded-lg border border-border bg-card p-4" data-testid="project-detail-ticket-summary">
                   <ProjectRow className="justify-between gap-2">
                     <ProjectText className="font-medium text-foreground">{t('projects.ticketContractTitle')}</ProjectText>
                     <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" onClick={copyAgentBrief}>
@@ -835,7 +835,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                     </ProjectRow>
                     {checklistItems.length === 0 && <FieldDescription className="text-sm">{t('projects.checklistEmpty')}</FieldDescription>}
                     {checklistItems.map((item) => (
-                      <ProjectRow key={item.id} className="group/check gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                      <ProjectRow key={item.id} className="group/check gap-3 rounded-lg border border-border bg-card px-3 py-2">
                         <Checkbox
                           checked={item.done}
                           disabled={!vm.canEdit}

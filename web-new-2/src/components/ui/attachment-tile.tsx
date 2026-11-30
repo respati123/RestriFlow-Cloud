@@ -40,7 +40,7 @@ function AttachmentTile({
   return (
     <div
       data-slot="attachment-tile"
-      className={cn("group/attachment flex w-56 min-w-0 items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5", className)}
+      className={cn("group/attachment flex w-56 min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2", className)}
     >
       <Icon className={cn("size-6 shrink-0", toneText[tone])} aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col">

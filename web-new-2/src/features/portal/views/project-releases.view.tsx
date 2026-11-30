@@ -488,7 +488,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
                     className="justify-between gap-2 rounded-md border border-border bg-background px-3 py-2"
                     data-testid={`release-checklist-item-${item.id}`}
                   >
-                    <ProjectRow className="min-w-0 flex-1 gap-2.5">
+                    <ProjectRow className="min-w-0 flex-1 gap-2">
                       <Checkbox
                         checked={item.done}
                         disabled={!vm.isApprover}
@@ -609,7 +609,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
               disabled={!vm.isApprover}
               onChange={(event) => setNotesState({ releaseId: release.id, draft: event.target.value })}
               placeholder={t('projects.releases.notesPlaceholder')}
-              className="font-mono text-xs leading-relaxed"
+              className="font-mono text-xs/4"
               data-testid="release-notes-textarea"
             />
           </CardContent>

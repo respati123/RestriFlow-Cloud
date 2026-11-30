@@ -95,7 +95,7 @@ export function InlineIssueRow({
       data-testid={testId ?? `project-issue-row-${issue.key}`}
       className="group flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-border/70 px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-accent/50"
     >
-      <ProjectRow className="min-w-0 flex-1 gap-2.5">
+      <ProjectRow className="min-w-0 flex-1 gap-2">
         <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
           <PopoverTrigger asChild>
             <Button
@@ -191,9 +191,7 @@ export function InlineIssueRow({
         )}
 
         {issue.releaseName && (
-          <Badge variant="secondary" className="hidden font-mono text-xs font-normal md:inline-flex">
-            {issue.releaseName}
-          </Badge>
+          <ProjectText className="hidden font-mono text-xs text-muted-foreground md:inline">{issue.releaseName}</ProjectText>
         )}
 
         {issue.role && (
@@ -205,9 +203,9 @@ export function InlineIssueRow({
         {readiness ? (
           <ReadinessBadge readiness={readiness} />
         ) : issue.points !== null ? (
-          <Badge variant="outline" className="font-mono text-xs font-normal">
+          <ProjectText className="font-mono text-xs tabular-nums text-muted-foreground">
             {t('projects.pointsShort', { count: issue.points })}
-          </Badge>
+          </ProjectText>
         ) : null}
 
         {issue.dueDate && (
@@ -311,7 +309,7 @@ export function IssueKanbanBoard({
             key={column}
             disabled={!vm.canEdit}
             onDropIssue={(issueId) => handleDropToColumn(column, issueId)}
-            className="flex min-h-[260px] flex-col gap-2.5 rounded-lg border border-border bg-muted/25 p-2.5"
+            className="flex min-h-[260px] flex-col gap-2 rounded-lg border border-border bg-muted/25 p-2"
             data-testid={`${testIdPrefix}-col-${column}`}
           >
             <ProjectRow className="justify-between gap-2 px-1 py-0.5">
@@ -381,7 +379,7 @@ export function IssueKanbanBoard({
                           <PriorityIcon priority={issue.priority} />
                         </ProjectRow>
 
-                        <ProjectText className="line-clamp-2 text-sm leading-snug font-medium text-foreground">{issue.title}</ProjectText>
+                        <ProjectText className="line-clamp-2 text-sm/5 font-medium text-foreground">{issue.title}</ProjectText>
 
                         <ProjectRow className="flex-wrap justify-between gap-1.5 pt-0.5">
                           <ProjectRow className="flex-wrap gap-1">
@@ -398,9 +396,9 @@ export function IssueKanbanBoard({
                             {readiness ? (
                               <ReadinessBadge readiness={readiness} />
                             ) : issue.points !== null ? (
-                              <Badge variant="outline" className="font-mono text-xs font-normal">
+                              <ProjectText className="font-mono text-xs tabular-nums text-muted-foreground">
                                 {t('projects.pointsShort', { count: issue.points })}
-                              </Badge>
+                              </ProjectText>
                             ) : null}
                           </ProjectRow>
 

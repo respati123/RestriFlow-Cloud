@@ -51,7 +51,7 @@ function RequestRow({ node, select, selected }: { node: ApiNode; select: (node: 
         {node.method ?? 'GET'}
       </FieldTitle>
       <FieldTitle
-        className={`min-w-0 flex-1 truncate justify-start text-left text-xs leading-snug ${
+        className={`min-w-0 flex-1 truncate justify-start text-left text-xs/4 ${
           selected ? 'font-medium text-selected-foreground' : 'font-normal text-foreground'
         }`}
       >

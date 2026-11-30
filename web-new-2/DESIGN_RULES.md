@@ -48,13 +48,16 @@ Color tokens. Components use these names only.
 
 Type scale. One family (system sans). Five sizes, two weights.
 
-| Token | Size | Weight | Use |
+Each size has one line-height. Write it with the size (`text-sm/5`) or rely on the default; do not add `leading-*` overrides in views.
+
+| Token | Size / line-height | Weight | Use |
 | --- | --- | --- | --- |
-| `text-2xl` | 24px | 500 | Page title, metric values |
-| `text-lg` | 18px | 500 | Dialog and empty-state titles |
-| `text-base` | 16px | 400 / 500 | Auth copy, card titles, mobile input text |
-| `text-sm` | 14px | 400 / 500 | Default UI text, buttons, table cells, labels |
-| `text-xs` | 12px | 400 / 500 | Secondary text, dates, method and status labels |
+| `text-2xl/8` | 24px / 32px | 500 | Page title, metric values |
+| `text-lg/7` | 18px / 28px | 500 | Dialog and empty-state titles, issue title in its popup |
+| `text-base/6` | 16px / 24px | 400 / 500 | Auth copy, card titles, mobile input text |
+| `text-sm/5` | 14px / 20px | 400 / 500 | Default UI text, buttons, table cells, labels |
+| `text-sm/6` | 14px / 24px | 400 | Paragraphs: issue description, comments |
+| `text-xs/4` | 12px / 16px | 400 / 500 | Secondary text, dates, method and status labels |
 
 Radius.
 
@@ -62,6 +65,8 @@ Radius.
 - 8px (`rounded-lg`): cards, dialogs, popovers, notification and banner panels.
 - Full (`rounded-full`): badges, count dots, and member avatars (initials in a neutral circle, used in discussions). Avatars never stack or fan out.
 - Shadcn primitives keep 4px on menu rows and 2px on close and tooltip marks. Do not add other radii.
+
+Tables. Use `DataTable` and `DataCellText` from `components/ui/data-table.tsx`. Header text is 14px medium with a rule under it, rows are separated by a 1px rule, and there is no zebra or hover fill. Two-line cells (name and detail) use `DataCellText`.
 
 Spacing. Use the 4px scale: `gap-1` to `gap-6`, `p-3`, `p-4`, `p-6`. Side panels and summary cards use 16px padding. Auth cards use 20px on mobile and 24px from `sm`.
 

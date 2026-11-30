@@ -136,7 +136,7 @@ export function EpicContextRail({
                   {ownerBadgeLabel}
                 </Badge>
               </ProjectRow>
-              <ProjectText className="text-xs leading-relaxed text-foreground">
+              <ProjectText className="text-xs/4 text-foreground">
                 {t(`projects.nextStep.${nextStep.kind}`, { count: nextStep.count ?? 0 })}
               </ProjectText>
               {nextStep.stage === 'board' ? (
@@ -175,7 +175,7 @@ export function EpicContextRail({
                 return (
                   <ProjectStack
                     key={step.kind}
-                    className={`rounded-md border p-2.5 transition-colors duration-150 ${
+                    className={`rounded-md border p-2 transition-colors duration-150 ${
                       selected ? 'border-primary/40 bg-selected/60' : 'border-border/70 hover:bg-accent/40'
                     }`}
                     data-testid={`epic-pipeline-step-${step.kind}`}
@@ -218,7 +218,7 @@ export function EpicContextRail({
               })}
 
               <ProjectStack
-                className={`cursor-pointer rounded-md border p-2.5 transition-colors duration-150 ${
+                className={`cursor-pointer rounded-md border p-2 transition-colors duration-150 ${
                   vm.epicDetailTab === 'tickets' ? 'border-primary/40 bg-selected/60' : 'border-border/70 hover:bg-accent/40'
                 }`}
                 onClick={() => onSelectTab('tickets')}
@@ -304,7 +304,7 @@ export function EpicContextRail({
                   {activeCriteria.map((ac) => (
                     <ProjectStack
                       key={ac.id}
-                      className="gap-1.5 rounded-md border border-border/70 p-2.5"
+                      className="gap-1.5 rounded-md border border-border/70 p-2"
                       data-testid={`epic-rail-ac-${ac.code}`}
                     >
                       <ProjectRow className="justify-between gap-2">
@@ -324,7 +324,7 @@ export function EpicContextRail({
                         </ProjectRow>
                       </ProjectRow>
 
-                      <ProjectText className="text-xs font-medium leading-snug text-foreground">{ac.title}</ProjectText>
+                      <ProjectText className="text-xs/4 font-medium text-foreground">{ac.title}</ProjectText>
                       <ProjectText className="line-clamp-2 text-xs text-muted-foreground">{`${ac.when} → ${ac.then[0] ?? ''}`}</ProjectText>
 
                       {vm.isTechLead && (
