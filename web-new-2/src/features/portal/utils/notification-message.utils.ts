@@ -29,7 +29,7 @@ export function notificationMessage(t: TFunction, notification: AppNotification)
       if (fields.includes('status') && value(notification, 'status')) {
         return t('notif.issueMoved', { actor, key, title, status: t(`projects.status.${value(notification, 'status')}`) })
       }
-      const changed = fields.map(field => t(`projects.activity.field.${field}`, { defaultValue: field })).join(', ')
+      const changed = fields.map((field) => t(`projects.activity.field.${field}`, { defaultValue: field })).join(', ')
       return t('notif.issueUpdated', { actor, key, title, fields: changed })
     }
     default:

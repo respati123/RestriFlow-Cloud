@@ -1,7 +1,5 @@
 import { data, request as send } from '@/lib/api'
-import { trackLocalPlanningWrite } from '../utils/realtime-events.utils'
 import type {
-  IssueActivityEvent,
   AcceptanceCriterion,
   AddPlanningCommentInput,
   AssignReleaseIssuesInput,
@@ -20,6 +18,7 @@ import type {
   EpicDocuments,
   EpicTickets,
   Issue,
+  IssueActivityEvent,
   IssueType,
   KanbanFlowMetrics,
   Page,
@@ -45,7 +44,7 @@ import type {
   VelocityReport,
   WipLimit,
 } from '../models/portal.model'
-
+import { trackLocalPlanningWrite } from '../utils/realtime-events.utils'
 
 // Every write here goes to /api/workspaces/<id>/..., and is marked as this tab's own while it runs.
 function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -60,25 +59,15 @@ function projectBase(workspaceId: string, projectId: string) {
 
 export const projectService = {
   projects: async (workspaceId: string) =>
-    data<{ projects: Project[] }>(
-      await request(`/api/workspaces/${encodeURIComponent(workspaceId)}/projects`),
-    ).projects,
+    data<{ projects: Project[] }>(await request(`/api/workspaces/${encodeURIComponent(workspaceId)}/projects`)).projects,
 
-  updateSettings: async (
-    workspaceId: string,
-    projectId: string,
-    patch: { key?: string; mode?: ProjectMode; productGoal?: string },
-  ) =>
-    data<{ project: Project }>(
-      await request(projectBase(workspaceId, projectId), 'PATCH', patch),
-    ).project,
+  updateSettings: async (workspaceId: string, projectId: string, patch: { key?: string; mode?: ProjectMode; productGoal?: string }) =>
+    data<{ project: Project }>(await request(projectBase(workspaceId, projectId), 'PATCH', patch)).project,
 
   backlog: async (workspaceId: string, projectId: string, cursor?: string | null) => {
     // Closed sprints are sent too, so the backlog can show them when the archive is opened.
     const query = `?archived=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
-    const result = await request<{ data?: BacklogData } & BacklogData>(
-      `${projectBase(workspaceId, projectId)}/backlog${query}`,
-    )
+    const result = await request<{ data?: BacklogData } & BacklogData>(`${projectBase(workspaceId, projectId)}/backlog${query}`)
     return data<BacklogData>(result)
   },
 
@@ -117,29 +106,20 @@ export const projectService = {
   },
 
   issue: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ issue: Issue }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}`),
-    ).issue,
+    data<{ issue: Issue }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}`)).issue,
 
   createIssue: async (workspaceId: string, projectId: string, input: CreateIssueInput) =>
-    data<{ issue: Issue }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues`, 'POST', input),
-    ).issue,
+    data<{ issue: Issue }>(await request(`${projectBase(workspaceId, projectId)}/issues`, 'POST', input)).issue,
 
   updateIssue: async (workspaceId: string, projectId: string, ref: string, patch: UpdateIssueInput) =>
-    data<{ issue: Issue }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}`, 'PATCH', patch),
-    ).issue,
+    data<{ issue: Issue }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}`, 'PATCH', patch)).issue,
 
   publishIssue: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ issue: Issue }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/publish`, 'POST'),
-    ).issue,
+    data<{ issue: Issue }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/publish`, 'POST')).issue,
 
   checklist: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ items: ChecklistItem[] }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/checklist`),
-    ).items,
+    data<{ items: ChecklistItem[] }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/checklist`))
+      .items,
 
   addChecklistItem: async (workspaceId: string, projectId: string, ref: string, title: string) =>
     data<{ item: ChecklistItem }>(
@@ -156,25 +136,17 @@ export const projectService = {
     ).item,
 
   deleteChecklistItem: (workspaceId: string, projectId: string, ref: string, itemId: string) =>
-    request(
-      `${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/checklist/${encodeURIComponent(itemId)}`,
-      'DELETE',
-    ),
+    request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/checklist/${encodeURIComponent(itemId)}`, 'DELETE'),
 
   sprints: async (workspaceId: string, projectId: string) =>
-    data<{ sprints: Sprint[] }>(
-      await request(`${projectBase(workspaceId, projectId)}/sprints`),
-    ).sprints,
+    data<{ sprints: Sprint[] }>(await request(`${projectBase(workspaceId, projectId)}/sprints`)).sprints,
 
   createSprint: async (workspaceId: string, projectId: string, input: CreateSprintInput) =>
-    data<{ sprint: Sprint }>(
-      await request(`${projectBase(workspaceId, projectId)}/sprints`, 'POST', input),
-    ).sprint,
+    data<{ sprint: Sprint }>(await request(`${projectBase(workspaceId, projectId)}/sprints`, 'POST', input)).sprint,
 
   startSprint: async (workspaceId: string, projectId: string, sprintId: string) =>
-    data<{ sprint: Sprint }>(
-      await request(`${projectBase(workspaceId, projectId)}/sprints/${encodeURIComponent(sprintId)}/start`, 'POST'),
-    ).sprint,
+    data<{ sprint: Sprint }>(await request(`${projectBase(workspaceId, projectId)}/sprints/${encodeURIComponent(sprintId)}/start`, 'POST'))
+      .sprint,
 
   closeSprint: async (workspaceId: string, projectId: string, sprintId: string, carryTo: string) =>
     data<{ sprint: Sprint }>(
@@ -193,9 +165,7 @@ export const projectService = {
     ),
 
   epicDocuments: async (workspaceId: string, projectId: string, epicRef: string) =>
-    data<EpicDocuments>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/documents`),
-    ),
+    data<EpicDocuments>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/documents`)),
 
   createEpicDocument: async (
     workspaceId: string,
@@ -266,13 +236,7 @@ export const projectService = {
       ),
     ).criterion,
 
-  mapEpicCriterion: async (
-    workspaceId: string,
-    projectId: string,
-    epicRef: string,
-    number: number,
-    entries: DesignMappingEntry[],
-  ) =>
+  mapEpicCriterion: async (workspaceId: string, projectId: string, epicRef: string, number: number, entries: DesignMappingEntry[]) =>
     data<{ criterion: AcceptanceCriterion }>(
       await request(
         `${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/acceptance-criteria/${number}/design-mapping`,
@@ -282,24 +246,14 @@ export const projectService = {
     ).criterion,
 
   epicTickets: async (workspaceId: string, projectId: string, epicRef: string) =>
-    data<EpicTickets>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/tickets`),
-    ),
+    data<EpicTickets>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/tickets`)),
 
   ticket: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket`),
-    ).ticket,
+    data<{ ticket: Ticket }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket`)).ticket,
 
-  saveTicket: async (
-    workspaceId: string,
-    projectId: string,
-    ref: string,
-    input: Partial<TicketDetails> & { role?: TicketRole },
-  ) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket`, 'PUT', input),
-    ).ticket,
+  saveTicket: async (workspaceId: string, projectId: string, ref: string, input: Partial<TicketDetails> & { role?: TicketRole }) =>
+    data<{ ticket: Ticket }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket`, 'PUT', input))
+      .ticket,
 
   setIssueCriteria: async (workspaceId: string, projectId: string, ref: string, numbers: number[]) =>
     data<{ criteria: AcceptanceCriterion[] }>(
@@ -322,24 +276,14 @@ export const projectService = {
     ).ticket,
 
   projectMembers: async (workspaceId: string, projectId: string) =>
-    data<{ members: ProjectMember[] }>(
-      await request(`${projectBase(workspaceId, projectId)}/members`),
-    ).members,
+    data<{ members: ProjectMember[] }>(await request(`${projectBase(workspaceId, projectId)}/members`)).members,
 
-  assignProjectMember: async (
-    workspaceId: string,
-    projectId: string,
-    userId: string,
-    disciplines: ProjectDiscipline[],
-  ) =>
-    data<{ member: ProjectMember }>(
-      await request(`${projectBase(workspaceId, projectId)}/members`, 'POST', { userId, disciplines }),
-    ).member,
+  assignProjectMember: async (workspaceId: string, projectId: string, userId: string, disciplines: ProjectDiscipline[]) =>
+    data<{ member: ProjectMember }>(await request(`${projectBase(workspaceId, projectId)}/members`, 'POST', { userId, disciplines }))
+      .member,
 
   wipLimits: async (workspaceId: string, projectId: string) =>
-    data<{ limits: WipLimit[] }>(
-      await request(`${projectBase(workspaceId, projectId)}/wip-limits`),
-    ).limits,
+    data<{ limits: WipLimit[] }>(await request(`${projectBase(workspaceId, projectId)}/wip-limits`)).limits,
 
   setWipLimit: async (workspaceId: string, projectId: string, status: string, limit: number | null) =>
     data<{ limits: WipLimit[] }>(
@@ -347,19 +291,13 @@ export const projectService = {
     ).limits,
 
   productFlows: async (workspaceId: string, projectId: string) =>
-    data<{ flows: ProductFlowSummary[] }>(
-      await request(`${projectBase(workspaceId, projectId)}/product-flows`),
-    ).flows,
+    data<{ flows: ProductFlowSummary[] }>(await request(`${projectBase(workspaceId, projectId)}/product-flows`)).flows,
 
   productFlow: async (workspaceId: string, projectId: string, flowId: string) =>
-    data<{ flow: ProductFlow }>(
-      await request(`${projectBase(workspaceId, projectId)}/product-flows/${encodeURIComponent(flowId)}`),
-    ).flow,
+    data<{ flow: ProductFlow }>(await request(`${projectBase(workspaceId, projectId)}/product-flows/${encodeURIComponent(flowId)}`)).flow,
 
   createProductFlow: async (workspaceId: string, projectId: string, input: CreateProductFlowInput) =>
-    data<{ flow: ProductFlow }>(
-      await request(`${projectBase(workspaceId, projectId)}/product-flows`, 'POST', input),
-    ).flow,
+    data<{ flow: ProductFlow }>(await request(`${projectBase(workspaceId, projectId)}/product-flows`, 'POST', input)).flow,
 
   updateProductFlow: async (workspaceId: string, projectId: string, flowId: string, input: UpdateProductFlowInput) =>
     data<{ flow: ProductFlow }>(
@@ -381,12 +319,7 @@ export const projectService = {
       ),
     ).comments,
 
-  addIssueComment: async (
-    workspaceId: string,
-    targetKind: CommentTargetKind,
-    targetId: string,
-    input: AddPlanningCommentInput,
-  ) =>
+  addIssueComment: async (workspaceId: string, targetKind: CommentTargetKind, targetId: string, input: AddPlanningCommentInput) =>
     data<{ comment: PlanningComment }>(
       await request(
         `/api/workspaces/${encodeURIComponent(workspaceId)}/planning/${encodeURIComponent(targetKind)}/${encodeURIComponent(targetId)}/comments`,
@@ -399,14 +332,10 @@ export const projectService = {
     request(`/api/workspaces/${encodeURIComponent(workspaceId)}/planning/comments/${encodeURIComponent(commentId)}/resolve`, 'POST'),
 
   sprintBurndown: async (workspaceId: string, projectId: string, sprintId: string) =>
-    data<SprintBurndown>(
-      await request(`${projectBase(workspaceId, projectId)}/sprints/${encodeURIComponent(sprintId)}/burndown`),
-    ),
+    data<SprintBurndown>(await request(`${projectBase(workspaceId, projectId)}/sprints/${encodeURIComponent(sprintId)}/burndown`)),
 
   sprintReport: async (workspaceId: string, projectId: string, sprintId: string) =>
-    data<SprintReport>(
-      await request(`${projectBase(workspaceId, projectId)}/sprints/${encodeURIComponent(sprintId)}/report`),
-    ),
+    data<SprintReport>(await request(`${projectBase(workspaceId, projectId)}/sprints/${encodeURIComponent(sprintId)}/report`)),
 
   velocity: async (workspaceId: string, projectId: string, limit = 6) =>
     data<VelocityReport>(
@@ -414,36 +343,24 @@ export const projectService = {
     ),
 
   flowMetrics: async (workspaceId: string, projectId: string, days = 30) =>
-    data<KanbanFlowMetrics>(
-      await request(`${projectBase(workspaceId, projectId)}/flow-metrics?days=${encodeURIComponent(String(days))}`),
-    ),
+    data<KanbanFlowMetrics>(await request(`${projectBase(workspaceId, projectId)}/flow-metrics?days=${encodeURIComponent(String(days))}`)),
 
   releases: async (workspaceId: string, projectId: string) =>
-    data<{ releases: ProjectReleaseSummary[] }>(
-      await request(`${projectBase(workspaceId, projectId)}/releases`),
-    ).releases,
+    data<{ releases: ProjectReleaseSummary[] }>(await request(`${projectBase(workspaceId, projectId)}/releases`)).releases,
 
   release: async (workspaceId: string, projectId: string, releaseId: string) =>
-    data<{ release: ProjectRelease }>(
-      await request(`${projectBase(workspaceId, projectId)}/releases/${encodeURIComponent(releaseId)}`),
-    ).release,
+    data<{ release: ProjectRelease }>(await request(`${projectBase(workspaceId, projectId)}/releases/${encodeURIComponent(releaseId)}`))
+      .release,
 
   createRelease: async (workspaceId: string, projectId: string, input: CreateReleaseInput) =>
-    data<{ release: ProjectRelease }>(
-      await request(`${projectBase(workspaceId, projectId)}/releases`, 'POST', input),
-    ).release,
+    data<{ release: ProjectRelease }>(await request(`${projectBase(workspaceId, projectId)}/releases`, 'POST', input)).release,
 
   updateRelease: async (workspaceId: string, projectId: string, releaseId: string, input: UpdateReleaseInput) =>
     data<{ release: ProjectRelease }>(
       await request(`${projectBase(workspaceId, projectId)}/releases/${encodeURIComponent(releaseId)}`, 'PATCH', input),
     ).release,
 
-  assignReleaseIssues: async (
-    workspaceId: string,
-    projectId: string,
-    releaseId: string,
-    input: AssignReleaseIssuesInput,
-  ) =>
+  assignReleaseIssues: async (workspaceId: string, projectId: string, releaseId: string, input: AssignReleaseIssuesInput) =>
     data<{ release: ProjectRelease }>(
       await request(`${projectBase(workspaceId, projectId)}/releases/${encodeURIComponent(releaseId)}/issues`, 'POST', input),
     ).release,

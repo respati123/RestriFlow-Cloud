@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DataTable } from '@/components/data-table/data-table'
 import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { DataTable } from '@/components/data-table/data-table'
-import type { AdminUser, RoleMaster, UserInvite } from '../models/portal.model'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AdminUsersViewModel } from '../hooks/use-admin-users.viewmodel'
+import type { AdminUser, RoleMaster, UserInvite } from '../models/portal.model'
 import { EmptyView, ErrorView } from './state.view'
 
 export function AdminUsersView({ vm }: { vm: AdminUsersViewModel }) {
@@ -18,9 +18,15 @@ export function AdminUsersView({ vm }: { vm: AdminUsersViewModel }) {
     <FieldGroup className="gap-4" data-testid="admin-users-page">
       <Tabs defaultValue="accounts" className="gap-4">
         <TabsList variant="line" aria-label={t('admin.tabsAria')}>
-          <TabsTrigger value="accounts" data-testid="admin-users-tab-accounts">{t('admin.tabAccounts')}</TabsTrigger>
-          <TabsTrigger value="invitations" data-testid="admin-users-tab-invitations">{t('admin.tabInvitations')}</TabsTrigger>
-          <TabsTrigger value="roles" data-testid="admin-users-tab-roles">{t('admin.tabRoles')}</TabsTrigger>
+          <TabsTrigger value="accounts" data-testid="admin-users-tab-accounts">
+            {t('admin.tabAccounts')}
+          </TabsTrigger>
+          <TabsTrigger value="invitations" data-testid="admin-users-tab-invitations">
+            {t('admin.tabInvitations')}
+          </TabsTrigger>
+          <TabsTrigger value="roles" data-testid="admin-users-tab-roles">
+            {t('admin.tabRoles')}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="accounts">
           <UsersSection vm={vm} />
@@ -32,9 +38,9 @@ export function AdminUsersView({ vm }: { vm: AdminUsersViewModel }) {
           <RolesSection vm={vm} />
         </TabsContent>
       </Tabs>
-      {vm.users.editUser && <EditRolesDialog vm={vm} />}
+      {vm.users.editUser && <EditRolesDialog vm={vm} user={vm.users.editUser} />}
       {vm.invites.open && <InviteDialog vm={vm} />}
-      {vm.roles.roleToDelete && <DeleteRoleDialog vm={vm} />}
+      {vm.roles.roleToDelete && <DeleteRoleDialog vm={vm} role={vm.roles.roleToDelete} />}
       {vm.roles.createOpen && <CreateRoleDialog vm={vm} />}
     </FieldGroup>
   )
@@ -49,8 +55,8 @@ function UsersSection({ vm }: { vm: AdminUsersViewModel }) {
       title={t('admin.usersTitle')}
       description={t('admin.usersDescription')}
       rows={users.items}
-      getRowId={user => user.id}
-      getRowTestId={user => `admin-user-${user.id}`}
+      getRowId={(user) => user.id}
+      getRowTestId={(user) => `admin-user-${user.id}`}
       search={{ value: users.search, onChange: users.setSearch, label: t('admin.searchLabel'), placeholder: t('admin.searchPlaceholder') }}
       state={users.status === 'loading' ? 'loading' : users.status === 'error' ? 'error' : users.status === 'empty' ? 'empty' : 'ready'}
       errorNode={users.error && <ErrorView error={users.error} retry={users.retry} testId="admin-users-load-error" />}
@@ -59,24 +65,31 @@ function UsersSection({ vm }: { vm: AdminUsersViewModel }) {
       loadingMore={users.isFetchingNextPage}
       onLoadMore={users.loadMore}
       columns={[
-        { id: 'email', header: t('admin.colEmail'), cell: user => <FieldTitle className="text-sm font-medium break-all">{user.email}</FieldTitle>, className: 'max-w-64' },
-        { id: 'name', header: t('admin.colName'), cell: user => user.name ?? t('admin.noName') },
+        {
+          id: 'email',
+          header: t('admin.colEmail'),
+          cell: (user) => <FieldTitle className="text-sm font-medium break-all">{user.email}</FieldTitle>,
+          className: 'max-w-64',
+        },
+        { id: 'name', header: t('admin.colName'), cell: (user) => user.name ?? t('admin.noName') },
         {
           id: 'roles',
           header: t('admin.colRoles'),
-          cell: user => (
+          cell: (user) => (
             <FieldGroup className="flex-row flex-wrap gap-1">
               {user.isAdmin && <Badge variant="outline">{t('admin.appAdmin')}</Badge>}
               {user.roles.length === 0 && !user.isAdmin && <FieldDescription>{t('admin.noRoles')}</FieldDescription>}
-              {user.roles.map(roleId => (
-                <Badge key={roleId} variant="secondary">{vm.users.roleName(roleId)}</Badge>
+              {user.roles.map((roleId) => (
+                <Badge key={roleId} variant="secondary">
+                  {vm.users.roleName(roleId)}
+                </Badge>
               ))}
             </FieldGroup>
           ),
         },
-        { id: 'joined', header: t('admin.colJoined'), cell: user => new Date(user.createdAt).toLocaleDateString() },
+        { id: 'joined', header: t('admin.colJoined'), cell: (user) => new Date(user.createdAt).toLocaleDateString() },
       ]}
-      rowActions={() => [{ id: 'roles', label: t('admin.editRoles'), onSelect: user => vm.users.openEdit(user) }]}
+      rowActions={() => [{ id: 'roles', label: t('admin.editRoles'), onSelect: (user) => vm.users.openEdit(user) }]}
     />
   )
 }
@@ -95,21 +108,38 @@ function InvitesSection({ vm }: { vm: AdminUsersViewModel }) {
         </Button>
       }
       rows={invites.items}
-      getRowId={invite => invite.id}
-      getRowTestId={invite => `admin-invite-${invite.id}`}
-      state={invites.status === 'loading' ? 'loading' : invites.status === 'error' ? 'error' : invites.status === 'empty' ? 'empty' : 'ready'}
+      getRowId={(invite) => invite.id}
+      getRowTestId={(invite) => `admin-invite-${invite.id}`}
+      state={
+        invites.status === 'loading' ? 'loading' : invites.status === 'error' ? 'error' : invites.status === 'empty' ? 'empty' : 'ready'
+      }
       errorNode={invites.error && <ErrorView error={invites.error} retry={invites.retry} testId="admin-invites-load-error" />}
       emptyNode={<EmptyView title={t('admin.noInvites')} description={t('admin.noInvitesDescription')} testId="admin-invites-empty" />}
       hasMore={invites.hasNextPage}
       loadingMore={invites.isFetchingNextPage}
       onLoadMore={invites.loadMore}
       columns={[
-        { id: 'email', header: t('admin.colEmail'), cell: invite => <FieldTitle className="text-sm font-medium break-all">{invite.email}</FieldTitle>, className: 'max-w-64' },
-        { id: 'invitedBy', header: t('admin.colInvitedBy'), cell: invite => <FieldDescription className="text-foreground break-all">{invite.createdByEmail}</FieldDescription> },
-        { id: 'expires', header: t('admin.colExpires'), cell: invite => new Date(invite.expiresAt).toLocaleDateString() },
+        {
+          id: 'email',
+          header: t('admin.colEmail'),
+          cell: (invite) => <FieldTitle className="text-sm font-medium break-all">{invite.email}</FieldTitle>,
+          className: 'max-w-64',
+        },
+        {
+          id: 'invitedBy',
+          header: t('admin.colInvitedBy'),
+          cell: (invite) => <FieldDescription className="text-foreground break-all">{invite.createdByEmail}</FieldDescription>,
+        },
+        { id: 'expires', header: t('admin.colExpires'), cell: (invite) => new Date(invite.expiresAt).toLocaleDateString() },
       ]}
-      rowActions={invite => [
-        { id: 'cancel', label: t('admin.cancelInvite'), destructive: true, disabled: invites.cancellingId === invite.id, onSelect: row => invites.cancel(row) },
+      rowActions={(invite) => [
+        {
+          id: 'cancel',
+          label: t('admin.cancelInvite'),
+          destructive: true,
+          disabled: invites.cancellingId === invite.id,
+          onSelect: (row) => invites.cancel(row),
+        },
       ]}
     />
   )
@@ -129,13 +159,19 @@ function RolesSection({ vm }: { vm: AdminUsersViewModel }) {
         </Button>
       }
       rows={roles.items}
-      getRowId={role => role.id}
-      getRowTestId={role => `admin-role-${role.id}`}
+      getRowId={(role) => role.id}
+      getRowTestId={(role) => `admin-role-${role.id}`}
       state={roles.status === 'loading' ? 'loading' : roles.status === 'error' ? 'error' : roles.items.length === 0 ? 'empty' : 'ready'}
       errorNode={roles.error && <ErrorView error={roles.error} retry={roles.retry} testId="admin-roles-load-error" />}
       emptyNode={<EmptyView title={t('admin.noRolesTitle')} description={t('admin.noRolesDescription')} testId="admin-roles-empty" />}
-      columns={[{ id: 'name', header: t('admin.colRoleName'), cell: role => <FieldTitle className="text-sm font-medium">{role.name}</FieldTitle> }]}
-      rowActions={() => [{ id: 'delete', label: t('admin.deleteRole'), destructive: true, onSelect: role => roles.askDelete(role) }]}
+      columns={[
+        {
+          id: 'name',
+          header: t('admin.colRoleName'),
+          cell: (role) => <FieldTitle className="text-sm font-medium">{role.name}</FieldTitle>,
+        },
+      ]}
+      rowActions={() => [{ id: 'delete', label: t('admin.deleteRole'), destructive: true, onSelect: (role) => roles.askDelete(role) }]}
     />
   )
 }
@@ -157,7 +193,7 @@ function CreateRoleDialog({ vm }: { vm: AdminUsersViewModel }) {
             maxLength={60}
             autoFocus
             value={roles.newName}
-            onChange={event => roles.setNewName(event.target.value)}
+            onChange={(event) => roles.setNewName(event.target.value)}
             data-testid="admin-role-name-input"
           />
         </Field>
@@ -180,18 +216,17 @@ function CreateRoleDialog({ vm }: { vm: AdminUsersViewModel }) {
   )
 }
 
-function EditRolesDialog({ vm }: { vm: AdminUsersViewModel }) {
+function EditRolesDialog({ vm, user }: { vm: AdminUsersViewModel; user: NonNullable<AdminUsersViewModel['users']['editUser']> }) {
   const { t } = useTranslation()
-  const user = vm.users.editUser!
   const [selected, setSelected] = useState<string[]>(user.roles)
   const [appAdmin, setAppAdmin] = useState(user.isAdmin)
   const isSelf = user.id === vm.users.currentUserId
   const appAdminChanged = appAdmin !== user.isAdmin
   const toggle = (roleId: string) =>
-    setSelected(current => (current.includes(roleId) ? current.filter(id => id !== roleId) : [...current, roleId]))
+    setSelected((current) => (current.includes(roleId) ? current.filter((id) => id !== roleId) : [...current, roleId]))
   const roles = vm.roles.items
   return (
-    <Dialog open onOpenChange={open => !open && vm.users.closeEdit()}>
+    <Dialog open onOpenChange={(open) => !open && vm.users.closeEdit()}>
       <DialogContent data-testid="admin-edit-roles-dialog">
         <DialogHeader>
           <DialogTitle>{t('admin.editRolesTitle', { email: user.email })}</DialogTitle>
@@ -199,7 +234,7 @@ function EditRolesDialog({ vm }: { vm: AdminUsersViewModel }) {
         </DialogHeader>
         <FieldGroup className="flex-row flex-wrap gap-2">
           {roles.length === 0 && <FieldDescription>{t('admin.noRolesDescription')}</FieldDescription>}
-          {roles.map(role => {
+          {roles.map((role) => {
             const on = selected.includes(role.id)
             return (
               <Button
@@ -222,7 +257,7 @@ function EditRolesDialog({ vm }: { vm: AdminUsersViewModel }) {
               id="admin-edit-app-admin"
               checked={appAdmin}
               disabled={isSelf}
-              onCheckedChange={value => setAppAdmin(value === true)}
+              onCheckedChange={(value) => setAppAdmin(value === true)}
               data-testid="admin-edit-app-admin"
             />
             <FieldLabel htmlFor="admin-edit-app-admin">{t('admin.appAdminToggle')}</FieldLabel>
@@ -267,7 +302,13 @@ function InviteDialog({ vm }: { vm: AdminUsersViewModel }) {
             {!result.emailSent && (
               <Field>
                 <FieldLabel htmlFor="admin-invite-link">{t('admin.inviteLink')}</FieldLabel>
-                <Input id="admin-invite-link" readOnly value={result.inviteUrl} onFocus={event => event.currentTarget.select()} data-testid="admin-invite-link" />
+                <Input
+                  id="admin-invite-link"
+                  readOnly
+                  value={result.inviteUrl}
+                  onFocus={(event) => event.currentTarget.select()}
+                  data-testid="admin-invite-link"
+                />
               </Field>
             )}
           </FieldGroup>
@@ -279,7 +320,7 @@ function InviteDialog({ vm }: { vm: AdminUsersViewModel }) {
               type="email"
               autoComplete="off"
               value={invites.email}
-              onChange={event => invites.setEmail(event.target.value)}
+              onChange={(event) => invites.setEmail(event.target.value)}
               data-testid="admin-invite-email"
             />
           </Field>
@@ -305,11 +346,10 @@ function InviteDialog({ vm }: { vm: AdminUsersViewModel }) {
   )
 }
 
-function DeleteRoleDialog({ vm }: { vm: AdminUsersViewModel }) {
+function DeleteRoleDialog({ vm, role }: { vm: AdminUsersViewModel; role: NonNullable<AdminUsersViewModel['roles']['roleToDelete']> }) {
   const { t } = useTranslation()
-  const role = vm.roles.roleToDelete!
   return (
-    <Dialog open onOpenChange={open => !open && vm.roles.closeDelete()}>
+    <Dialog open onOpenChange={(open) => !open && vm.roles.closeDelete()}>
       <DialogContent data-testid="admin-delete-role-dialog">
         <DialogHeader>
           <DialogTitle>{t('admin.deleteRoleTitle', { name: role.name })}</DialogTitle>
@@ -319,7 +359,13 @@ function DeleteRoleDialog({ vm }: { vm: AdminUsersViewModel }) {
           <Button variant="outline" className="cursor-pointer" onClick={vm.roles.closeDelete}>
             {t('common.cancel')}
           </Button>
-          <Button variant="destructive" className="cursor-pointer" disabled={vm.roles.deletePending} onClick={vm.roles.confirmDelete} data-testid="admin-delete-role-confirm">
+          <Button
+            variant="destructive"
+            className="cursor-pointer"
+            disabled={vm.roles.deletePending}
+            onClick={vm.roles.confirmDelete}
+            data-testid="admin-delete-role-confirm"
+          >
             {vm.roles.deletePending ? t('common.deleting') : t('admin.deleteRole')}
           </Button>
         </DialogFooter>

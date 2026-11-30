@@ -1,26 +1,26 @@
 import { data, request } from '@/lib/api'
 import type {
+  AdminMcpKey,
   AdminUser,
   AdminWorkspace,
-  RoleMaster,
-  UserInvite,
-  UserInviteResult,
   ApiNode,
   CollectionBranch,
   Commit,
   CommitDetail,
+  McpGuide,
+  McpKey,
+  McpKeyValidDays,
+  McpWorkspaceAccess,
   Member,
   MemberOption,
   MemberRole,
-  AdminMcpKey,
-  McpKey,
-  McpKeyValidDays,
-  McpGuide,
-  McpWorkspaceAccess,
   NotificationInbox,
   Page,
+  RoleMaster,
   Snapshot,
   User,
+  UserInvite,
+  UserInviteResult,
   Workspace,
   WorkspaceInvite,
 } from '../models/portal.model'
@@ -43,13 +43,14 @@ export const portalService = {
 
   authenticate: async (mode: string, email: string, password: string, token: string) => {
     const path = mode === 'forgot' ? 'forgot-password' : mode === 'reset' ? 'reset-password' : mode
-    const body = mode === 'forgot'
-      ? { email }
-      : mode === 'reset'
-        ? { token, password }
-        : mode === 'register'
-          ? { email, password, inviteToken: token }
-          : { email, password }
+    const body =
+      mode === 'forgot'
+        ? { email }
+        : mode === 'reset'
+          ? { token, password }
+          : mode === 'register'
+            ? { email, password, inviteToken: token }
+            : { email, password }
 
     await request(`/api/auth/${path}`, 'POST', body)
   },
@@ -63,52 +64,42 @@ export const portalService = {
 
   notifications: async () => data<NotificationInbox>(await request('/api/me/notifications?limit=20')),
 
-  markNotificationRead: (id: string) =>
-    request(`/api/me/notifications/${encodeURIComponent(id)}/read`, 'POST'),
+  markNotificationRead: (id: string) => request(`/api/me/notifications/${encodeURIComponent(id)}/read`, 'POST'),
 
   markAllNotificationsRead: () => request('/api/me/notifications/read-all', 'POST'),
 
-  create: async (name: string) => data<{ workspace: Workspace }>(
-    await request('/api/workspaces', 'POST', { name, tree: [], variables: { globals: [], environments: [] } }),
-  ).workspace,
+  create: async (name: string) =>
+    data<{ workspace: Workspace }>(
+      await request('/api/workspaces', 'POST', { name, tree: [], variables: { globals: [], environments: [] } }),
+    ).workspace,
 
-  renameWorkspace: async (id: string, name: string) => data<{ workspace: Workspace }>(
-    await request(`/api/workspaces/${encodeURIComponent(id)}`, 'PATCH', { name }),
-  ).workspace,
+  renameWorkspace: async (id: string, name: string) =>
+    data<{ workspace: Workspace }>(await request(`/api/workspaces/${encodeURIComponent(id)}`, 'PATCH', { name })).workspace,
 
-  deleteWorkspace: (id: string, confirmName: string) =>
-    request(`/api/workspaces/${encodeURIComponent(id)}`, 'DELETE', { confirmName }),
+  deleteWorkspace: (id: string, confirmName: string) => request(`/api/workspaces/${encodeURIComponent(id)}`, 'DELETE', { confirmName }),
 
   snapshot: async (id: string) => {
-    const workspace = data<{ workspace: Snapshot | null }>(
-      await request(`/api/workspaces/${encodeURIComponent(id)}/sync/pull`),
-    ).workspace
+    const workspace = data<{ workspace: Snapshot | null }>(await request(`/api/workspaces/${encodeURIComponent(id)}/sync/pull`)).workspace
 
     if (!workspace?.usesBranches) return workspace
 
-    const { branches } = data<{ branches: CollectionBranch[] }>(
-      await request(`/api/workspaces/${encodeURIComponent(id)}/branches`),
-    )
+    const { branches } = data<{ branches: CollectionBranch[] }>(await request(`/api/workspaces/${encodeURIComponent(id)}/branches`))
     const trees = await Promise.all(
-      branches.map(async branch => data<{ tree: ApiNode[] }>(
-        await request(
-          `/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branch.id)}/pull`,
-        ),
-      ).tree),
+      branches.map(
+        async (branch) =>
+          data<{ tree: ApiNode[] }>(
+            await request(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branch.id)}/pull`),
+          ).tree,
+      ),
     )
 
     return { ...workspace, tree: trees.flat(), branches }
   },
 
-  members: (id: string, cursor?: string | null) =>
-    page<Member>(`/api/workspaces/${encodeURIComponent(id)}/members`, 'members', cursor),
+  members: (id: string, cursor?: string | null) => page<Member>(`/api/workspaces/${encodeURIComponent(id)}/members`, 'members', cursor),
 
   memberOptions: (id: string, query: string, cursor?: string | null) =>
-    page<MemberOption>(
-      `/api/workspaces/${encodeURIComponent(id)}/member-options?q=${encodeURIComponent(query)}`,
-      'users',
-      cursor,
-    ),
+    page<MemberOption>(`/api/workspaces/${encodeURIComponent(id)}/member-options?q=${encodeURIComponent(query)}`, 'users', cursor),
 
   addMember: (id: string, userId: string, role: MemberRole) =>
     request(`/api/workspaces/${encodeURIComponent(id)}/members`, 'POST', { userId, role }),
@@ -125,24 +116,18 @@ export const portalService = {
   cancelInvite: (id: string, inviteId: string) =>
     request(`/api/workspaces/${encodeURIComponent(id)}/invites/${encodeURIComponent(inviteId)}`, 'DELETE'),
 
-  acceptInvite: async (token: string) => data<{ workspace: { id: string; name: string } }>(
-    await request('/api/invites/accept', 'POST', { token }),
-  ).workspace,
+  acceptInvite: async (token: string) =>
+    data<{ workspace: { id: string; name: string } }>(await request('/api/invites/accept', 'POST', { token })).workspace,
 
   history: (id: string, cursor?: string | null) =>
     page<Commit>(`/api/workspaces/${encodeURIComponent(id)}/sync/history`, 'commits', cursor),
 
   branchHistory: (id: string, branchId: string, cursor?: string | null) =>
-    page<Commit>(
-      `/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branchId)}/history`,
-      'commits',
-      cursor,
-    ),
+    page<Commit>(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branchId)}/history`, 'commits', cursor),
 
   commitDetail: async (id: string, commitId: string) =>
-    data<{ commit: CommitDetail }>(
-      await request(`/api/workspaces/${encodeURIComponent(id)}/sync/history/${encodeURIComponent(commitId)}`),
-    ).commit,
+    data<{ commit: CommitDetail }>(await request(`/api/workspaces/${encodeURIComponent(id)}/sync/history/${encodeURIComponent(commitId)}`))
+      .commit,
 
   myMcpKeys: async () => data<{ keys: McpKey[]; limit: number }>(await request('/api/me/mcp-keys')),
 
@@ -183,6 +168,5 @@ export const portalService = {
   approveDesktopLogin: async (publicKey: string) =>
     data<{ box: string }>(await request('/api/desktop-login/approve', 'POST', { publicKey })).box,
 
-  syncEventsTicket: async () =>
-    data<{ ticket: string }>(await request('/api/sync/events-ticket', 'POST')).ticket,
+  syncEventsTicket: async () => data<{ ticket: string }>(await request('/api/sync/events-ticket', 'POST')).ticket,
 }

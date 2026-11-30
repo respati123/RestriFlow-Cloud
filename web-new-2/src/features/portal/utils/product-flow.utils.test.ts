@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest'
 import { autoLayoutFlow, flowToMermaid, sequenceToMermaid } from './product-flow.utils'
 
+// The laid-out node with this id; a missing id fails the test with its name.
+function at<T extends { id: string }>(map: Map<string, T>, id: string): T {
+  const node = map.get(id)
+  if (!node) throw new Error(`no node ${id}`)
+  return node
+}
+
 it('assigns vertical (TB) layers and horizontal (LR) columns in autoLayoutFlow', () => {
   const nodes = [
     { id: 'n1', x: 0, y: 0 },
@@ -14,19 +21,19 @@ it('assigns vertical (TB) layers and horizontal (LR) columns in autoLayoutFlow',
     { id: 'e3', from: 'n2', to: 'n4', label: 'No' },
   ]
 
-  const tb = new Map(autoLayoutFlow(nodes, edges, 'TB').map(item => [item.id, item]))
-  expect(tb.get('n1')!.y).toBe(0)
-  expect(tb.get('n2')!.y).toBe(128)
-  expect(tb.get('n3')!.y).toBe(256)
-  expect(tb.get('n4')!.y).toBe(256)
-  expect(tb.get('n3')!.x).not.toBe(tb.get('n4')!.x)
+  const tb = new Map(autoLayoutFlow(nodes, edges, 'TB').map((item) => [item.id, item]))
+  expect(at(tb, 'n1').y).toBe(0)
+  expect(at(tb, 'n2').y).toBe(128)
+  expect(at(tb, 'n3').y).toBe(256)
+  expect(at(tb, 'n4').y).toBe(256)
+  expect(at(tb, 'n3').x).not.toBe(at(tb, 'n4').x)
 
-  const lr = new Map(autoLayoutFlow(nodes, edges, 'LR').map(item => [item.id, item]))
-  expect(lr.get('n1')!.x).toBe(0)
-  expect(lr.get('n2')!.x).toBe(256)
-  expect(lr.get('n3')!.x).toBe(512)
-  expect(lr.get('n4')!.x).toBe(512)
-  expect(lr.get('n3')!.y).not.toBe(lr.get('n4')!.y)
+  const lr = new Map(autoLayoutFlow(nodes, edges, 'LR').map((item) => [item.id, item]))
+  expect(at(lr, 'n1').x).toBe(0)
+  expect(at(lr, 'n2').x).toBe(256)
+  expect(at(lr, 'n3').x).toBe(512)
+  expect(at(lr, 'n4').x).toBe(512)
+  expect(at(lr, 'n3').y).not.toBe(at(lr, 'n4').y)
 })
 
 it('exports Mermaid flowchart and sequenceDiagram syntax', () => {
@@ -51,9 +58,42 @@ it('exports Mermaid flowchart and sequenceDiagram syntax', () => {
       { id: 'bank', name: 'Bank' },
     ],
     steps: [
-      { id: 'st1', kind: 'note', label: '1. Agreement', fromActorId: 'buyer', toActorId: 'bank', style: 'solid', epicId: null, issueId: null, requestId: null, targetFlowId: null },
-      { id: 'st2', kind: 'message', label: 'Apply loan', fromActorId: 'buyer', toActorId: 'bank', style: 'solid', epicId: null, issueId: null, requestId: null, targetFlowId: null },
-      { id: 'st3', kind: 'message', label: 'Confirmed', fromActorId: 'bank', toActorId: 'buyer', style: 'dashed', epicId: null, issueId: null, requestId: null, targetFlowId: null },
+      {
+        id: 'st1',
+        kind: 'note',
+        label: '1. Agreement',
+        fromActorId: 'buyer',
+        toActorId: 'bank',
+        style: 'solid',
+        epicId: null,
+        issueId: null,
+        requestId: null,
+        targetFlowId: null,
+      },
+      {
+        id: 'st2',
+        kind: 'message',
+        label: 'Apply loan',
+        fromActorId: 'buyer',
+        toActorId: 'bank',
+        style: 'solid',
+        epicId: null,
+        issueId: null,
+        requestId: null,
+        targetFlowId: null,
+      },
+      {
+        id: 'st3',
+        kind: 'message',
+        label: 'Confirmed',
+        fromActorId: 'bank',
+        toActorId: 'buyer',
+        style: 'dashed',
+        epicId: null,
+        issueId: null,
+        requestId: null,
+        targetFlowId: null,
+      },
     ],
   })
   expect(sequence).toContain('sequenceDiagram')

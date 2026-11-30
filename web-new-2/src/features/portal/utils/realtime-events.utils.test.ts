@@ -25,18 +25,10 @@ describe('parseRealtimeEvent', () => {
     noteLocalPlanningWrite('ws-echo')
     const now = Date.now()
     expect(
-      shouldSkipRealtimeEvent(
-        { type: 'planning.changed', workspaceId: 'ws-echo', scope: 'items', actorId: 'user-1' },
-        'user-1',
-        now + 200,
-      ),
+      shouldSkipRealtimeEvent({ type: 'planning.changed', workspaceId: 'ws-echo', scope: 'items', actorId: 'user-1' }, 'user-1', now + 200),
     ).toBe(true)
     expect(
-      shouldSkipRealtimeEvent(
-        { type: 'planning.changed', workspaceId: 'ws-echo', scope: 'items', actorId: 'user-2' },
-        'user-1',
-        now + 200,
-      ),
+      shouldSkipRealtimeEvent({ type: 'planning.changed', workspaceId: 'ws-echo', scope: 'items', actorId: 'user-2' }, 'user-1', now + 200),
     ).toBe(false)
     expect(
       shouldSkipRealtimeEvent(
@@ -58,10 +50,16 @@ describe('queryKeysForRealtimeEvent', () => {
     ])
   })
 
-  it('skips the echo of a write that is still in flight, but never another user\'s event', async () => {
+  it("skips the echo of a write that is still in flight, but never another user's event", async () => {
     const echo = { type: 'planning.changed', workspaceId: 'ws-slow', scope: 'comments', actorId: 'user-1' }
     let finish: () => void = () => {}
-    const write = trackLocalPlanningWrite('ws-slow', () => new Promise<void>(resolve => { finish = resolve }))
+    const write = trackLocalPlanningWrite(
+      'ws-slow',
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
     const later = Date.now() + 10_000
     expect(shouldSkipRealtimeEvent(echo, 'user-1', later)).toBe(true)
     expect(shouldSkipRealtimeEvent({ ...echo, actorId: 'user-2' }, 'user-1', later)).toBe(false)
@@ -87,10 +85,19 @@ describe('extractMentionHandle', () => {
 
 describe('notification payload', () => {
   it('reads the notification a notification.created event carries, and ignores a broken one', () => {
-    const event = parseRealtimeEvent(JSON.stringify({
-      type: 'notification.created',
-      notification: { id: 'n1', kind: 'issue_updated', link: '/w/ws/projects', data: { key: 'AD-12' }, readAt: null, createdAt: '2026-11-30T10:00:00Z' },
-    }))
+    const event = parseRealtimeEvent(
+      JSON.stringify({
+        type: 'notification.created',
+        notification: {
+          id: 'n1',
+          kind: 'issue_updated',
+          link: '/w/ws/projects',
+          data: { key: 'AD-12' },
+          readAt: null,
+          createdAt: '2026-11-30T10:00:00Z',
+        },
+      }),
+    )
     expect(event?.notification).toMatchObject({ id: 'n1', kind: 'issue_updated', link: '/w/ws/projects', data: { key: 'AD-12' } })
     expect(parseRealtimeEvent(JSON.stringify({ type: 'notification.created', notification: { kind: 'x' } }))?.notification).toBeUndefined()
     expect(parseRealtimeEvent(JSON.stringify({ type: 'planning.changed' }))?.notification).toBeUndefined()

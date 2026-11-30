@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { PortalView } from './views/portal.view'
-import { AuthView } from './views/auth.view'
-import { ErrorView, LoadingView } from './views/state.view'
-import { usePortalViewModel } from './hooks/use-portal.viewmodel'
 import { useDesktopLoginViewModel } from './hooks/use-desktop-login.viewmodel'
+import { usePortalViewModel } from './hooks/use-portal.viewmodel'
+import { AuthView } from './views/auth.view'
 import { DesktopLoginView } from './views/desktop-login.view'
+import { PortalView } from './views/portal.view'
+import { ErrorView, LoadingView } from './views/state.view'
 
 export function PortalPage() {
   const { t } = useTranslation()
@@ -26,11 +26,7 @@ export function PortalPage() {
           <CardDescription>{t('invite.errorDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <ErrorView
-            error={vm.acceptWorkspaceInvite.error}
-            retry={vm.retryWorkspaceInvite}
-            testId="workspace-invite-accept-error"
-          />
+          <ErrorView error={vm.acceptWorkspaceInvite.error} retry={vm.retryWorkspaceInvite} testId="workspace-invite-accept-error" />
           <Button
             type="button"
             variant="outline"
@@ -62,7 +58,9 @@ export function PortalPage() {
           <CardTitle>{t('invite.joiningTitle')}</CardTitle>
           <CardDescription>{t('invite.acceptingDescription')}</CardDescription>
         </CardHeader>
-        <CardContent><LoadingView /></CardContent>
+        <CardContent>
+          <LoadingView />
+        </CardContent>
       </Card>
     )
   }

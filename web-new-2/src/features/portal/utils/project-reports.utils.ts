@@ -3,11 +3,11 @@ import type { KanbanFlowMetrics, Sprint, SprintBurndown, SprintReport, VelocityR
 export function pickDefaultReportSprint<T extends Pick<Sprint, 'id' | 'status' | 'startsOn' | 'endsOn' | 'closedAt'>>(
   sprints: T[],
 ): T | null {
-  const active = sprints.find(sprint => sprint.status === 'active')
+  const active = sprints.find((sprint) => sprint.status === 'active')
   if (active) return active
 
   const closed = sprints
-    .filter(sprint => sprint.status === 'closed')
+    .filter((sprint) => sprint.status === 'closed')
     .sort((a, b) => {
       const aTime = a.closedAt ?? a.endsOn
       const bTime = b.closedAt ?? b.endsOn
@@ -15,9 +15,7 @@ export function pickDefaultReportSprint<T extends Pick<Sprint, 'id' | 'status' |
     })
   if (closed.length > 0) return closed[0]
 
-  const planned = sprints
-    .filter(sprint => sprint.status === 'planned')
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+  const planned = sprints.filter((sprint) => sprint.status === 'planned').sort((a, b) => a.startsOn.localeCompare(b.startsOn))
   return planned[0] ?? sprints[0] ?? null
 }
 
@@ -50,9 +48,7 @@ export function niceYAxisTicks(maxValue: number, tickCount = 4): { max: number; 
 
 export function buildSprintSummaryMarkdown(report: SprintReport, burndown: SprintBurndown | null): string {
   const rate = completionRate(report.completedPoints, report.committedPoints)
-  const latestRemaining = burndown
-    ? [...burndown.days].reverse().find(day => day.remaining !== null)?.remaining ?? null
-    : null
+  const latestRemaining = burndown ? ([...burndown.days].reverse().find((day) => day.remaining !== null)?.remaining ?? null) : null
 
   const lines = [
     `## Sprint Report: ${report.sprint.name} (${report.sprint.status})`,
@@ -72,7 +68,7 @@ export function buildVelocitySummaryMarkdown(velocity: VelocityReport, limit: nu
     `- Average completed: ${velocity.averageCompleted} pts`,
     `- Sprints included: ${velocity.sprints.length} | Total added after start: ${totalAdded} pts`,
     ...velocity.sprints.map(
-      sprint =>
+      (sprint) =>
         `- ${sprint.name} (${sprint.startsOn} → ${sprint.endsOn}): committed ${sprint.committedPoints} pts, added +${sprint.addedPoints} pts, completed ${sprint.completedPoints} pts`,
     ),
   ]
@@ -81,7 +77,7 @@ export function buildVelocitySummaryMarkdown(velocity: VelocityReport, limit: nu
 
 export function buildFlowSummaryMarkdown(metrics: KanbanFlowMetrics): string {
   const wipSummary = metrics.wip.byStatus
-    .map(item => `${item.status}: ${item.count}${item.limit !== null ? `/${item.limit}` : ''}${item.over ? ' (OVER)' : ''}`)
+    .map((item) => `${item.status}: ${item.count}${item.limit !== null ? `/${item.limit}` : ''}${item.over ? ' (OVER)' : ''}`)
     .join(', ')
 
   const lines = [

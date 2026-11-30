@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api'
 import type { AppNotification } from '../models/portal.model'
 import { portalService } from '../services/portal.service'
-import {
-  parseRealtimeEvent,
-  queryKeysForRealtimeEvent,
-  shouldSkipRealtimeEvent,
-} from '../utils/realtime-events.utils'
+import { parseRealtimeEvent, queryKeysForRealtimeEvent, shouldSkipRealtimeEvent } from '../utils/realtime-events.utils'
 
 const MIN_RECONNECT_MS = 1000
 const MAX_RECONNECT_MS = 30000
@@ -62,7 +58,7 @@ export function usePortalRealtime(
           setConnected(true)
         }
 
-        ws.onmessage = message => {
+        ws.onmessage = (message) => {
           if (cancelled || typeof message.data !== 'string') return
           const event = parseRealtimeEvent(message.data)
           if (!event || shouldSkipRealtimeEvent(event, currentUserId)) return

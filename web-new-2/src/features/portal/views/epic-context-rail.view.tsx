@@ -1,16 +1,9 @@
+import { AlertCircle, Check, Circle, CircleDot, ExternalLink, Lock, MessageSquare, Waypoints } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Check, Circle, CircleDot, ExternalLink, Lock, MessageSquare, Waypoints } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ProgressBar } from '@/components/ui/issue-indicators'
@@ -18,16 +11,16 @@ import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import {
-  EPIC_DOCUMENT_OWNER,
   type AcceptanceCriterion,
   type DesignMappingEntry,
+  EPIC_DOCUMENT_OWNER,
   type EpicDocumentKind,
   type Issue,
   type MemberOption,
 } from '../models/portal.model'
-import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import { computeEpicNextStep, gateStateForDocument, type GateVisualState } from '../utils/epic-workflow.utils'
+import { computeEpicNextStep, type GateVisualState, gateStateForDocument } from '../utils/epic-workflow.utils'
 import { computeEpicProgress } from '../utils/project-issues.utils'
 import type { EpicDetailTab, EpicRailTab } from '../utils/project-url.utils'
 import { docBadgeClass } from './epic-documents.view'
@@ -42,9 +35,7 @@ function StageGateIcon({ state }: { state: GateVisualState }) {
 }
 
 function coverageDotClass(covered: boolean): string {
-  return covered
-    ? 'border-success/25 bg-success/10 text-success'
-    : 'border-border bg-secondary text-muted-foreground'
+  return covered ? 'border-success/25 bg-success/10 text-success' : 'border-border bg-secondary text-muted-foreground'
 }
 
 export function EpicContextRail({
@@ -63,7 +54,7 @@ export function EpicContextRail({
   const docsData = ep.documents.data
   const docs = docsData?.documents ?? []
   const criteria = ep.criteria.data?.criteria ?? []
-  const activeCriteria = criteria.filter(item => item.status === 'active')
+  const activeCriteria = criteria.filter((item) => item.status === 'active')
   const tickets = ep.tickets.data?.tickets ?? []
   const commentsCount = ep.comments.data?.length ?? 0
 
@@ -82,14 +73,10 @@ export function EpicContextRail({
   })
 
   const ownerBadgeLabel =
-    nextStep.owner === 'pm'
-      ? t('projects.docOwner.pm')
-      : nextStep.owner === 'tech_lead'
-        ? t('projects.docOwner.tech_lead')
-        : t('nav.team')
+    nextStep.owner === 'pm' ? t('projects.docOwner.pm') : nextStep.owner === 'tech_lead' ? t('projects.docOwner.tech_lead') : t('nav.team')
 
   const progress = computeEpicProgress(epic.id, vm.allWorkIssues)
-  const startableCount = tickets.filter(item => item.readiness.startable).length
+  const startableCount = tickets.filter((item) => item.readiness.startable).length
 
   const railTabs: Array<{ key: EpicRailTab; label: string; count?: number }> = [
     { key: 'pipeline', label: t('projects.epicRail.pipeline') },
@@ -117,7 +104,7 @@ export function EpicContextRail({
         data-testid="epic-context-rail"
       >
         <ProjectRow className="grid grid-cols-3 border-b border-border bg-muted/35 p-1">
-          {railTabs.map(tab => {
+          {railTabs.map((tab) => {
             const active = vm.epicRailTab === tab.key
             return (
               <Button
@@ -142,15 +129,12 @@ export function EpicContextRail({
 
         {vm.epicRailTab === 'pipeline' && (
           <ProjectStack className="gap-4 p-4">
-            <ProjectStack
-              className="gap-2 rounded-md border border-primary/20 bg-selected/50 p-3"
-              data-testid="epic-next-step-banner"
-            >
+            <ProjectStack className="gap-2 rounded-md border border-primary/20 bg-selected/50 p-3" data-testid="epic-next-step-banner">
               <ProjectRow className="justify-between gap-2">
-                <ProjectText className="text-xs font-medium text-selected-foreground">
-                  {t('projects.nextStep.label')}
-                </ProjectText>
-                <Badge variant="outline" className="text-xs font-normal">{ownerBadgeLabel}</Badge>
+                <ProjectText className="text-xs font-medium text-selected-foreground">{t('projects.nextStep.label')}</ProjectText>
+                <Badge variant="outline" className="text-xs font-normal">
+                  {ownerBadgeLabel}
+                </Badge>
               </ProjectRow>
               <ProjectText className="text-xs leading-relaxed text-foreground">
                 {t(`projects.nextStep.${nextStep.kind}`, { count: nextStep.count ?? 0 })}
@@ -178,12 +162,10 @@ export function EpicContextRail({
             </ProjectStack>
 
             <ProjectStack className="gap-1.5" data-testid="epic-pipeline-strip">
-              <ProjectText className="text-xs font-medium text-muted-foreground">
-                {t('projects.epicRail.gatesHeading')}
-              </ProjectText>
+              <ProjectText className="text-xs font-medium text-muted-foreground">{t('projects.epicRail.gatesHeading')}</ProjectText>
 
-              {docStages.map(step => {
-                const doc = docs.find(item => item.kind === step.kind)
+              {docStages.map((step) => {
+                const doc = docs.find((item) => item.kind === step.kind)
                 const blocked = docsData?.blocked[step.kind] ?? null
                 const gate = gateStateForDocument(step.kind, docsData)
                 const selected = vm.epicDetailTab === step.kind
@@ -198,10 +180,7 @@ export function EpicContextRail({
                     }`}
                     data-testid={`epic-pipeline-step-${step.kind}`}
                   >
-                    <ProjectRow
-                      className="cursor-pointer justify-between gap-2"
-                      onClick={() => onSelectTab(step.kind)}
-                    >
+                    <ProjectRow className="cursor-pointer justify-between gap-2" onClick={() => onSelectTab(step.kind)}>
                       <ProjectRow className="min-w-0 gap-2">
                         <StageGateIcon state={gate} />
                         <ProjectText className="truncate text-xs font-medium text-foreground">
@@ -260,9 +239,7 @@ export function EpicContextRail({
                       : t('projects.pipeline.ticketsNone')}
                   </Badge>
                 </ProjectRow>
-                <ProjectText className="mt-1 pl-5 text-xs text-muted-foreground">
-                  {t('projects.pipeline.teamOwner')}
-                </ProjectText>
+                <ProjectText className="mt-1 pl-5 text-xs text-muted-foreground">{t('projects.pipeline.teamOwner')}</ProjectText>
               </ProjectStack>
             </ProjectStack>
 
@@ -270,9 +247,7 @@ export function EpicContextRail({
 
             <ProjectStack className="gap-2">
               <ProjectRow className="justify-between gap-2">
-                <ProjectText className="text-xs font-medium text-muted-foreground">
-                  {t('projects.epicRail.deliveryProgress')}
-                </ProjectText>
+                <ProjectText className="text-xs font-medium text-muted-foreground">{t('projects.epicRail.deliveryProgress')}</ProjectText>
                 <ProjectText className="font-mono text-xs text-muted-foreground">
                   {`${progress.done}/${progress.total} (${progress.percent}%)`}
                 </ProjectText>
@@ -326,14 +301,16 @@ export function EpicContextRail({
             ) : (
               <ScrollArea viewportClassName="max-h-[58vh] pr-1">
                 <ProjectStack className="gap-2">
-                  {activeCriteria.map(ac => (
+                  {activeCriteria.map((ac) => (
                     <ProjectStack
                       key={ac.id}
                       className="gap-1.5 rounded-md border border-border/70 p-2.5"
                       data-testid={`epic-rail-ac-${ac.code}`}
                     >
                       <ProjectRow className="justify-between gap-2">
-                        <Badge variant="outline" className="font-mono text-xs font-normal">{ac.code}</Badge>
+                        <Badge variant="outline" className="font-mono text-xs font-normal">
+                          {ac.code}
+                        </Badge>
                         <ProjectRow className="gap-1">
                           <Badge variant="outline" className={`px-1.5 py-0 text-xs ${coverageDotClass(Boolean(ac.coverage?.inDesign))}`}>
                             {t('projects.coverage.design')}
@@ -347,21 +324,12 @@ export function EpicContextRail({
                         </ProjectRow>
                       </ProjectRow>
 
-                      <ProjectText className="text-xs font-medium leading-snug text-foreground">
-                        {ac.title}
-                      </ProjectText>
-                      <ProjectText className="line-clamp-2 text-xs text-muted-foreground">
-                        {`${ac.when} → ${ac.then[0] ?? ''}`}
-                      </ProjectText>
+                      <ProjectText className="text-xs font-medium leading-snug text-foreground">{ac.title}</ProjectText>
+                      <ProjectText className="line-clamp-2 text-xs text-muted-foreground">{`${ac.when} → ${ac.then[0] ?? ''}`}</ProjectText>
 
                       {vm.isTechLead && (
                         <ProjectRow className="justify-end pt-0.5">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-6 cursor-pointer px-2 text-xs"
-                            onClick={() => openMapDialog(ac)}
-                          >
+                          <Button variant="outline" size="sm" className="h-6 cursor-pointer px-2 text-xs" onClick={() => openMapDialog(ac)}>
                             {t('projects.mapDesignAction')}
                           </Button>
                         </ProjectRow>
@@ -380,9 +348,7 @@ export function EpicContextRail({
               {commentsCount === 0 && (
                 <ProjectRow className="mb-2 gap-1.5 text-muted-foreground">
                   <MessageSquare className="size-3.5" />
-                  <ProjectText className="text-xs text-muted-foreground">
-                    {t('projects.epicRail.discussionHint')}
-                  </ProjectText>
+                  <ProjectText className="text-xs text-muted-foreground">{t('projects.epicRail.discussionHint')}</ProjectText>
                 </ProjectRow>
               )}
               <IssueCommentsSection
@@ -397,7 +363,12 @@ export function EpicContextRail({
         )}
       </ProjectStack>
 
-      <Dialog open={mapNumber !== null} onOpenChange={open => { if (!open) setMapNumber(null) }}>
+      <Dialog
+        open={mapNumber !== null}
+        onOpenChange={(open) => {
+          if (!open) setMapNumber(null)
+        }}
+      >
         <DialogContent data-testid="epic-rail-map-dialog">
           <DialogHeader>
             <DialogTitle>{t('projects.mapDesignTitle', { number: mapNumber ?? 0 })}</DialogTitle>
@@ -405,30 +376,44 @@ export function EpicContextRail({
           </DialogHeader>
           <FieldGroup className="gap-3">
             {mapEntries.map((entry, idx) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb or step list in fixed order
               <Field key={`${entry.repo}-${idx}`} orientation="horizontal" className="items-center justify-between gap-2">
                 <FieldDescription className="font-mono text-xs text-foreground">
                   {`${entry.repo} · ${entry.component} (${entry.testLevel})`}
                 </FieldDescription>
-                <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => setMapEntries(mapEntries.filter((_, i) => i !== idx))}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() => setMapEntries(mapEntries.filter((_, i) => i !== idx))}
+                >
                   {t('common.remove')}
                 </Button>
               </Field>
             ))}
             <FieldGroup className="grid grid-cols-3 gap-2">
               <Select value={mapRepo} onValueChange={setMapRepo}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {['backend', 'web', 'mobile', 'qa', 'ui_ux'].map(item => (
-                    <SelectItem key={item} value={item}>{item}</SelectItem>
+                  {['backend', 'web', 'mobile', 'qa', 'ui_ux'].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Input value={mapComponent} onChange={event => setMapComponent(event.target.value)} placeholder="Component / file" />
+              <Input value={mapComponent} onChange={(event) => setMapComponent(event.target.value)} placeholder="Component / file" />
               <Select value={mapLevel} onValueChange={setMapLevel}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {['unit', 'integration', 'e2e', 'manual'].map(item => (
-                    <SelectItem key={item} value={item}>{item}</SelectItem>
+                  {['unit', 'integration', 'e2e', 'manual'].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -449,7 +434,9 @@ export function EpicContextRail({
             {ep.mapCriterion.error && <FieldError>{ep.mapCriterion.error.message}</FieldError>}
           </FieldGroup>
           <DialogFooter>
-            <Button variant="outline" className="cursor-pointer" onClick={() => setMapNumber(null)}>{t('common.cancel')}</Button>
+            <Button variant="outline" className="cursor-pointer" onClick={() => setMapNumber(null)}>
+              {t('common.cancel')}
+            </Button>
             <Button
               className="cursor-pointer"
               disabled={ep.mapCriterion.isPending}

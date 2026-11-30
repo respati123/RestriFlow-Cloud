@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import en from './locales/en/portal.json'
@@ -15,7 +15,7 @@ function flatten(tree: Tree, prefix = ''): Record<string, string> {
 }
 
 function sourceFiles(path: string): string[] {
-  return readdirSync(path).flatMap(name => {
+  return readdirSync(path).flatMap((name) => {
     const full = join(path, name)
     if (statSync(full).isDirectory()) return sourceFiles(full)
     return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [full] : []
@@ -44,13 +44,13 @@ describe('portal locale', () => {
       // Toast keys are named in mutation meta and translated by the query client.
       for (const match of text.matchAll(/\bsuccess:\s*'([A-Za-z][\w.]*)'/g)) used.add(match[1])
     }
-    const missing = [...used].filter(key => !(key in english))
+    const missing = [...used].filter((key) => !(key in english))
     expect(missing).toEqual([])
   })
 
   it('keeps interpolation placeholders identical in both languages', () => {
     for (const key of Object.keys(english)) {
-      const placeholders = (value: string) => [...value.matchAll(/\{\{(\w+)\}\}/g)].map(match => match[1]).sort()
+      const placeholders = (value: string) => [...value.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).sort()
       expect(placeholders(indonesian[key]), key).toEqual(placeholders(english[key]))
     }
   })

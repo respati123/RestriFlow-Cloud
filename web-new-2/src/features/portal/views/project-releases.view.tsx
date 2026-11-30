@@ -1,31 +1,12 @@
+import { Archive, ArrowLeft, Check, CheckCircle2, Copy, Pencil, Plus, RotateCcw, Sparkles, Tag, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Archive,
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  Copy,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Sparkles,
-  Tag,
-  Trash2,
-} from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { IssueTypeIcon, StatusIcon } from '@/components/ui/issue-indicators'
@@ -56,10 +37,8 @@ export function ProjectReleasesView({ vm }: { vm: ProjectsViewModel }) {
     return <ReleaseDetailView vm={vm} />
   }
 
-  const visibleReleases = showArchived
-    ? vm.releaseList
-    : vm.releaseList.filter(rel => rel.status !== 'archived')
-  const archivedCount = vm.releaseList.filter(rel => rel.status === 'archived').length
+  const visibleReleases = showArchived ? vm.releaseList : vm.releaseList.filter((rel) => rel.status !== 'archived')
+  const archivedCount = vm.releaseList.filter((rel) => rel.status === 'archived').length
 
   return (
     <ProjectStack className="gap-4" data-testid="project-releases-list-view">
@@ -81,7 +60,7 @@ export function ProjectReleasesView({ vm }: { vm: ProjectsViewModel }) {
               size="sm"
               variant={showArchived ? 'secondary' : 'outline'}
               className="h-8 cursor-pointer text-xs"
-              onClick={() => setShowArchived(prev => !prev)}
+              onClick={() => setShowArchived((prev) => !prev)}
               data-testid="releases-toggle-archived"
             >
               {t('projects.releases.showArchived', { count: archivedCount })}
@@ -113,10 +92,7 @@ export function ProjectReleasesView({ vm }: { vm: ProjectsViewModel }) {
       ) : visibleReleases.length === 0 ? (
         <Card className="rounded-lg p-6 shadow-none" data-testid="releases-empty-card">
           <ProjectStack className="items-center gap-4">
-            <EmptyView
-              title={t('projects.releases.emptyTitle')}
-              description={t('projects.releases.emptyDescription')}
-            />
+            <EmptyView title={t('projects.releases.emptyTitle')} description={t('projects.releases.emptyDescription')} />
             {vm.isApprover && (
               <Button
                 className="cursor-pointer"
@@ -144,12 +120,8 @@ export function ProjectReleasesView({ vm }: { vm: ProjectsViewModel }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visibleReleases.map(rel => (
-                  <ReleaseRow
-                    key={rel.id}
-                    release={rel}
-                    onOpen={() => vm.setSelectedReleaseId(rel.id)}
-                  />
+                {visibleReleases.map((rel) => (
+                  <ReleaseRow key={rel.id} release={rel} onOpen={() => vm.setSelectedReleaseId(rel.id)} />
                 ))}
               </TableBody>
             </Table>
@@ -157,43 +129,25 @@ export function ProjectReleasesView({ vm }: { vm: ProjectsViewModel }) {
         </Card>
       )}
 
-      <CreateReleaseDialog
-        vm={vm}
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-      />
+      <CreateReleaseDialog vm={vm} open={createOpen} onOpenChange={setCreateOpen} />
     </ProjectStack>
   )
 }
 
-function ReleaseRow({
-  release,
-  onOpen,
-}: {
-  release: ProjectReleaseSummary
-  onOpen: () => void
-}) {
+function ReleaseRow({ release, onOpen }: { release: ProjectReleaseSummary; onOpen: () => void }) {
   const { t } = useTranslation()
   const pct = release.totalIssues > 0 ? Math.round((release.doneIssues / release.totalIssues) * 100) : 0
-  const dateText = release.releasedAt
-    ? release.releasedAt.slice(0, 10)
-    : release.targetDate ?? '—'
+  const dateText = release.releasedAt ? release.releasedAt.slice(0, 10) : (release.targetDate ?? '—')
 
   return (
-    <TableRow
-      className="cursor-pointer hover:bg-accent/40"
-      onClick={onOpen}
-      data-testid={`release-row-${release.id}`}
-    >
+    <TableRow className="cursor-pointer hover:bg-accent/40" onClick={onOpen} data-testid={`release-row-${release.id}`}>
       <TableCell>
         <ProjectStack className="gap-0.5">
           <ProjectRow className="gap-2">
             <Tag className="size-3.5 text-muted-foreground" />
             <ProjectText className="font-medium">{release.name}</ProjectText>
           </ProjectRow>
-          {release.description && (
-            <ProjectText className="line-clamp-1 text-xs text-muted-foreground">{release.description}</ProjectText>
-          )}
+          {release.description && <ProjectText className="line-clamp-1 text-xs text-muted-foreground">{release.description}</ProjectText>}
         </ProjectStack>
       </TableCell>
       <TableCell>
@@ -210,9 +164,7 @@ function ReleaseRow({
               style={{ width: `${pct}%` }}
             />
           </ProjectPane>
-          <ProjectText className="font-mono text-xs text-muted-foreground">
-            {`${release.doneIssues}/${release.totalIssues}`}
-          </ProjectText>
+          <ProjectText className="font-mono text-xs text-muted-foreground">{`${release.doneIssues}/${release.totalIssues}`}</ProjectText>
         </ProjectRow>
       </TableCell>
       <TableCell className="font-mono text-xs text-muted-foreground">
@@ -263,15 +215,11 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
   const notesDirty = notesState?.releaseId === release.id && notesState.draft !== release.releaseNotes
 
   const pct = release.totalIssues > 0 ? Math.round((release.doneIssues / release.totalIssues) * 100) : 0
-  const dateDisplay = release.releasedAt
-    ? release.releasedAt.slice(0, 10)
-    : release.targetDate ?? t('projects.releases.noTargetDate')
+  const dateDisplay = release.releasedAt ? release.releasedAt.slice(0, 10) : (release.targetDate ?? t('projects.releases.noTargetDate'))
 
   const toggleChecklist = (itemId: string, done: boolean) => {
     if (!vm.isApprover) return
-    const next: ReleaseChecklistItem[] = release.checklist.map(item =>
-      item.id === itemId ? { ...item, done } : item,
-    )
+    const next: ReleaseChecklistItem[] = release.checklist.map((item) => (item.id === itemId ? { ...item, done } : item))
     vm.updateRelease.mutate({ releaseId: release.id, input: { checklist: next } })
   }
 
@@ -280,15 +228,12 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
     if (!title || !vm.isApprover) return
     const id = `chk_${Date.now().toString(36)}`
     const next: ReleaseChecklistItem[] = [...release.checklist, { id, title, done: false }]
-    vm.updateRelease.mutate(
-      { releaseId: release.id, input: { checklist: next } },
-      { onSuccess: () => setNewChecklistTitle('') },
-    )
+    vm.updateRelease.mutate({ releaseId: release.id, input: { checklist: next } }, { onSuccess: () => setNewChecklistTitle('') })
   }
 
   const removeChecklistItem = (itemId: string) => {
     if (!vm.isApprover) return
-    const next = release.checklist.filter(item => item.id !== itemId)
+    const next = release.checklist.filter((item) => item.id !== itemId)
     vm.updateRelease.mutate({ releaseId: release.id, input: { checklist: next } })
   }
 
@@ -323,9 +268,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
               {t(`projects.releases.status.${release.status}`)}
             </Badge>
           </ProjectRow>
-          {release.description && (
-            <ProjectText className="text-sm text-muted-foreground">{release.description}</ProjectText>
-          )}
+          {release.description && <ProjectText className="text-sm text-muted-foreground">{release.description}</ProjectText>}
         </ProjectStack>
 
         {vm.isApprover && (
@@ -419,7 +362,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
         />
       </ProjectPane>
 
-      <Tabs value={tab} onValueChange={val => setTab(val as ReleaseDetailTab)}>
+      <Tabs value={tab} onValueChange={(val) => setTab(val as ReleaseDetailTab)}>
         <TabsList>
           <TabsTrigger value="scope" className="cursor-pointer" data-testid="release-tab-scope">
             {t('projects.releases.tabs.scope', { count: release.issues.length })}
@@ -440,9 +383,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
               <ProjectStack className="gap-0.5">
                 <CardTitle className="text-base">{t('projects.releases.scopeTitle')}</CardTitle>
                 <CardDescription>
-                  {release.status === 'planned'
-                    ? t('projects.releases.scopePlannedHint')
-                    : t('projects.releases.scopeLockedHint')}
+                  {release.status === 'planned' ? t('projects.releases.scopePlannedHint') : t('projects.releases.scopeLockedHint')}
                 </CardDescription>
               </ProjectStack>
               {vm.isApprover && release.status === 'planned' && (
@@ -463,10 +404,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
           <CardContent className="px-0 pb-0">
             {release.issues.length === 0 ? (
               <ProjectPane className="px-6 pb-6">
-                <EmptyView
-                  title={t('projects.releases.scopeEmptyTitle')}
-                  description={t('projects.releases.scopeEmptyDescription')}
-                />
+                <EmptyView title={t('projects.releases.scopeEmptyTitle')} description={t('projects.releases.scopeEmptyDescription')} />
               </ProjectPane>
             ) : (
               <Table>
@@ -481,16 +419,14 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {release.issues.map(issue => (
+                  {release.issues.map((issue) => (
                     <TableRow
                       key={issue.id}
                       className="cursor-pointer hover:bg-accent/40"
                       onClick={() => vm.setSelectedIssueId(issue.id)}
                       data-testid={`release-issue-row-${issue.key}`}
                     >
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {issue.ticketCode ?? issue.key}
-                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{issue.ticketCode ?? issue.key}</TableCell>
                       <TableCell className="font-medium">{issue.title}</TableCell>
                       <TableCell>
                         <ProjectRow className="gap-1.5">
@@ -501,9 +437,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
                       <TableCell>
                         <ProjectRow className="gap-1.5">
                           <StatusIcon status={issue.status} />
-                          <ProjectText className="text-xs">
-                            {issue.status ? t(`projects.status.${issue.status}`) : '—'}
-                          </ProjectText>
+                          <ProjectText className="text-xs">{issue.status ? t(`projects.status.${issue.status}`) : '—'}</ProjectText>
                         </ProjectRow>
                       </TableCell>
                       <TableCell className="text-right font-mono text-xs">{issue.points ?? '—'}</TableCell>
@@ -515,7 +449,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
                             variant="ghost"
                             className="cursor-pointer text-muted-foreground hover:text-destructive"
                             aria-label={t('common.remove')}
-                            onClick={event => {
+                            onClick={(event) => {
                               event.stopPropagation()
                               vm.assignReleaseIssues.mutate({
                                 releaseId: release.id,
@@ -545,12 +479,10 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
           </CardHeader>
           <CardContent className="space-y-3">
             {release.checklist.length === 0 ? (
-              <ProjectText className="text-sm text-muted-foreground">
-                {t('projects.checklistEmpty')}
-              </ProjectText>
+              <ProjectText className="text-sm text-muted-foreground">{t('projects.checklistEmpty')}</ProjectText>
             ) : (
               <ProjectStack className="gap-2">
-                {release.checklist.map(item => (
+                {release.checklist.map((item) => (
                   <ProjectRow
                     key={item.id}
                     className="justify-between gap-2 rounded-md border border-border bg-background px-3 py-2"
@@ -560,11 +492,9 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
                       <Checkbox
                         checked={item.done}
                         disabled={!vm.isApprover}
-                        onCheckedChange={checked => toggleChecklist(item.id, checked === true)}
+                        onCheckedChange={(checked) => toggleChecklist(item.id, checked === true)}
                       />
-                      <ProjectText className={`text-sm ${item.done ? 'text-muted-foreground line-through' : ''}`}>
-                        {item.title}
-                      </ProjectText>
+                      <ProjectText className={`text-sm ${item.done ? 'text-muted-foreground line-through' : ''}`}>{item.title}</ProjectText>
                     </ProjectRow>
                     {vm.isApprover && (
                       <Button
@@ -586,8 +516,8 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
               <ProjectRow className="gap-2 pt-1">
                 <Input
                   value={newChecklistTitle}
-                  onChange={event => setNewChecklistTitle(event.target.value)}
-                  onKeyDown={event => {
+                  onChange={(event) => setNewChecklistTitle(event.target.value)}
+                  onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault()
                       addChecklistItem()
@@ -633,9 +563,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
                   data-testid="release-copy-notes"
                 >
                   {copiedNotes ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5 text-muted-foreground" />}
-                  <ProjectText className="text-xs">
-                    {copiedNotes ? t('common.copied') : t('projects.releases.copyNotes')}
-                  </ProjectText>
+                  <ProjectText className="text-xs">{copiedNotes ? t('common.copied') : t('projects.releases.copyNotes')}</ProjectText>
                 </Button>
                 {vm.isApprover && (
                   <>
@@ -679,7 +607,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
               rows={14}
               value={notesDraft}
               disabled={!vm.isApprover}
-              onChange={event => setNotesState({ releaseId: release.id, draft: event.target.value })}
+              onChange={(event) => setNotesState({ releaseId: release.id, draft: event.target.value })}
               placeholder={t('projects.releases.notesPlaceholder')}
               className="font-mono text-xs leading-relaxed"
               data-testid="release-notes-textarea"
@@ -696,15 +624,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
   )
 }
 
-function CreateReleaseDialog({
-  vm,
-  open,
-  onOpenChange,
-}: {
-  vm: ProjectsViewModel
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
+function CreateReleaseDialog({ vm, open, onOpenChange }: { vm: ProjectsViewModel; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -722,7 +642,7 @@ function CreateReleaseDialog({
         withStarterChecklist,
       },
       {
-        onSuccess: created => {
+        onSuccess: (created) => {
           onOpenChange(false)
           setName('')
           setDescription('')
@@ -746,37 +666,31 @@ function CreateReleaseDialog({
             <FieldLabel>{t('projects.releases.nameLabel')}</FieldLabel>
             <Input
               value={name}
-              onChange={event => setName(event.target.value)}
+              onChange={(event) => setName(event.target.value)}
               placeholder={t('projects.releases.namePlaceholder')}
               data-testid="release-create-name"
             />
           </Field>
           <Field>
             <FieldLabel>{t('projects.releases.targetDateLabel')}</FieldLabel>
-            <Input
-              type="date"
-              value={targetDate}
-              onChange={event => setTargetDate(event.target.value)}
-            />
+            <Input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
           </Field>
           <Field>
             <FieldLabel>{t('projects.descriptionLabel')}</FieldLabel>
             <Textarea
               rows={2}
               value={description}
-              onChange={event => setDescription(event.target.value)}
+              onChange={(event) => setDescription(event.target.value)}
               placeholder={t('projects.descriptionPlaceholder')}
             />
           </Field>
           <ProjectRow className="gap-2 pt-1">
             <Checkbox
               checked={withStarterChecklist}
-              onCheckedChange={checked => setWithStarterChecklist(checked === true)}
+              onCheckedChange={(checked) => setWithStarterChecklist(checked === true)}
               data-testid="release-starter-checklist"
             />
-            <ProjectText className="text-xs text-muted-foreground">
-              {t('projects.releases.starterChecklistOption')}
-            </ProjectText>
+            <ProjectText className="text-xs text-muted-foreground">{t('projects.releases.starterChecklistOption')}</ProjectText>
           </ProjectRow>
           {vm.createRelease.error && <FieldError>{vm.createRelease.error.message}</FieldError>}
         </FieldGroup>
@@ -831,47 +745,47 @@ function EditReleaseDialogContent({
   const [targetDate, setTargetDate] = useState(release.targetDate ?? '')
 
   return (
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('projects.releases.editTitle')}</DialogTitle>
-          <DialogDescription>{t('projects.releases.editDescription')}</DialogDescription>
-        </DialogHeader>
-        <FieldGroup className="gap-3">
-          <Field>
-            <FieldLabel>{t('projects.releases.nameLabel')}</FieldLabel>
-            <Input value={name} onChange={event => setName(event.target.value)} />
-          </Field>
-          <Field>
-            <FieldLabel>{t('projects.releases.targetDateLabel')}</FieldLabel>
-            <Input type="date" value={targetDate} onChange={event => setTargetDate(event.target.value)} />
-          </Field>
-          <Field>
-            <FieldLabel>{t('projects.descriptionLabel')}</FieldLabel>
-            <Textarea rows={3} value={description} onChange={event => setDescription(event.target.value)} />
-          </Field>
-          {vm.updateRelease.error && <FieldError>{vm.updateRelease.error.message}</FieldError>}
-        </FieldGroup>
-        <DialogFooter>
-          <Button variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            className="cursor-pointer"
-            disabled={!name.trim() || vm.updateRelease.isPending}
-            onClick={() =>
-              vm.updateRelease.mutate(
-                {
-                  releaseId: release.id,
-                  input: { name: name.trim(), description, targetDate: targetDate || null },
-                },
-                { onSuccess: () => onOpenChange(false) },
-              )
-            }
-          >
-            {vm.updateRelease.isPending ? t('common.saving') : t('projects.saveChanges')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>{t('projects.releases.editTitle')}</DialogTitle>
+        <DialogDescription>{t('projects.releases.editDescription')}</DialogDescription>
+      </DialogHeader>
+      <FieldGroup className="gap-3">
+        <Field>
+          <FieldLabel>{t('projects.releases.nameLabel')}</FieldLabel>
+          <Input value={name} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel>{t('projects.releases.targetDateLabel')}</FieldLabel>
+          <Input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel>{t('projects.descriptionLabel')}</FieldLabel>
+          <Textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+        {vm.updateRelease.error && <FieldError>{vm.updateRelease.error.message}</FieldError>}
+      </FieldGroup>
+      <DialogFooter>
+        <Button variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
+          {t('common.cancel')}
+        </Button>
+        <Button
+          className="cursor-pointer"
+          disabled={!name.trim() || vm.updateRelease.isPending}
+          onClick={() =>
+            vm.updateRelease.mutate(
+              {
+                releaseId: release.id,
+                input: { name: name.trim(), description, targetDate: targetDate || null },
+              },
+              { onSuccess: () => onOpenChange(false) },
+            )
+          }
+        >
+          {vm.updateRelease.isPending ? t('common.saving') : t('projects.saveChanges')}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
 
@@ -908,10 +822,10 @@ function AddReleaseIssuesDialogContent({
   const [bulkSprintId, setBulkSprintId] = useState('')
   const [bulkEpicId, setBulkEpicId] = useState('')
 
-  const alreadyInIds = useMemo(() => new Set(release.issues.map(i => i.id)), [release.issues])
+  const alreadyInIds = useMemo(() => new Set(release.issues.map((i) => i.id)), [release.issues])
   const candidateIssues = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return vm.allWorkIssues.filter(issue => {
+    return vm.allWorkIssues.filter((issue) => {
       if (issue.type !== 'story' && issue.type !== 'task' && issue.type !== 'bug') return false
       if (alreadyInIds.has(issue.id)) return false
       if (!q) return true
@@ -920,118 +834,117 @@ function AddReleaseIssuesDialogContent({
   }, [vm.allWorkIssues, alreadyInIds, search])
 
   const toggleId = (id: string, checked: boolean) => {
-    setSelectedIds(prev => (checked ? [...prev, id] : prev.filter(x => x !== id)))
+    setSelectedIds((prev) => (checked ? [...prev, id] : prev.filter((x) => x !== id)))
   }
 
   return (
-      <DialogContent className="sm:max-w-lg" data-testid="release-add-issues-dialog">
-        <DialogHeader>
-          <DialogTitle>{t('projects.releases.addIssuesTitle')}</DialogTitle>
-          <DialogDescription>{t('projects.releases.addIssuesDescription')}</DialogDescription>
-        </DialogHeader>
+    <DialogContent className="sm:max-w-lg" data-testid="release-add-issues-dialog">
+      <DialogHeader>
+        <DialogTitle>{t('projects.releases.addIssuesTitle')}</DialogTitle>
+        <DialogDescription>{t('projects.releases.addIssuesDescription')}</DialogDescription>
+      </DialogHeader>
 
-        <ProjectStack className="gap-3">
-          {(vm.sprints.length > 0 || vm.epicList.length > 0) && (
-            <ProjectRow className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {vm.sprints.length > 0 && (
-                <Field>
-                  <FieldLabel className="text-xs">{t('projects.releases.bulkFromSprint')}</FieldLabel>
-                  <Select value={bulkSprintId} onValueChange={setBulkSprintId}>
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue placeholder={t('projects.sprintLabel')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {vm.sprints.map(sprint => (
-                        <SelectItem key={sprint.id} value={sprint.id}>{sprint.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-              {vm.epicList.length > 0 && (
-                <Field>
-                  <FieldLabel className="text-xs">{t('projects.releases.bulkFromEpic')}</FieldLabel>
-                  <Select value={bulkEpicId} onValueChange={setBulkEpicId}>
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue placeholder={t('projects.epicLabel')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {vm.epicList.map(epic => (
-                        <SelectItem key={epic.id} value={epic.id}>
-                          {`${epic.featureCode ?? epic.key} · ${epic.title}`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-            </ProjectRow>
-          )}
-
-          <Input
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-            placeholder={t('projects.searchPlaceholder')}
-            className="h-8 text-xs"
-          />
-
-          <ProjectStack className="max-h-60 gap-1 overflow-hidden rounded-md border border-border p-1.5">
-            {candidateIssues.length === 0 ? (
-              <ProjectPane className="p-4 text-center">
-                <FieldDescription className="text-xs">{t('projects.releases.noCandidateIssues')}</FieldDescription>
-              </ProjectPane>
-            ) : (
-              candidateIssues.slice(0, 10).map(issue => (
-                <ProjectRow
-                  key={issue.id}
-                  className="cursor-pointer justify-between gap-2 rounded-sm px-2 py-1.5 hover:bg-accent/40"
-                  onClick={() => toggleId(issue.id, !selectedIds.includes(issue.id))}
-                >
-                  <ProjectRow className="min-w-0 flex-1 gap-2">
-                    <Checkbox
-                      checked={selectedIds.includes(issue.id)}
-                      onCheckedChange={checked => toggleId(issue.id, checked === true)}
-                    />
-                    <ProjectText className="font-mono text-xs text-muted-foreground">
-                      {issue.ticketCode ?? issue.key}
-                    </ProjectText>
-                    <ProjectText className="truncate text-xs font-medium">{issue.title}</ProjectText>
-                  </ProjectRow>
-                  {issue.releaseName && (
-                    <Badge variant="outline" className="text-xs font-normal">{issue.releaseName}</Badge>
-                  )}
-                </ProjectRow>
-              ))
+      <ProjectStack className="gap-3">
+        {(vm.sprints.length > 0 || vm.epicList.length > 0) && (
+          <ProjectRow className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {vm.sprints.length > 0 && (
+              <Field>
+                <FieldLabel className="text-xs">{t('projects.releases.bulkFromSprint')}</FieldLabel>
+                <Select value={bulkSprintId} onValueChange={setBulkSprintId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder={t('projects.sprintLabel')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vm.sprints.map((sprint) => (
+                      <SelectItem key={sprint.id} value={sprint.id}>
+                        {sprint.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
             )}
-          </ProjectStack>
-        </ProjectStack>
+            {vm.epicList.length > 0 && (
+              <Field>
+                <FieldLabel className="text-xs">{t('projects.releases.bulkFromEpic')}</FieldLabel>
+                <Select value={bulkEpicId} onValueChange={setBulkEpicId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder={t('projects.epicLabel')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vm.epicList.map((epic) => (
+                      <SelectItem key={epic.id} value={epic.id}>
+                        {`${epic.featureCode ?? epic.key} · ${epic.title}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
+          </ProjectRow>
+        )}
 
-        <DialogFooter>
-          <Button variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            className="cursor-pointer"
-            disabled={(selectedIds.length === 0 && !bulkSprintId && !bulkEpicId) || vm.assignReleaseIssues.isPending}
-            onClick={() =>
-              vm.assignReleaseIssues.mutate(
-                {
-                  releaseId: release.id,
-                  input: {
-                    addIssueIds: selectedIds,
-                    ...(bulkSprintId ? { addFromSprintId: bulkSprintId } : {}),
-                    ...(bulkEpicId ? { addFromEpicId: bulkEpicId } : {}),
-                  },
+        <Input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t('projects.searchPlaceholder')}
+          className="h-8 text-xs"
+        />
+
+        <ProjectStack className="max-h-60 gap-1 overflow-hidden rounded-md border border-border p-1.5">
+          {candidateIssues.length === 0 ? (
+            <ProjectPane className="p-4 text-center">
+              <FieldDescription className="text-xs">{t('projects.releases.noCandidateIssues')}</FieldDescription>
+            </ProjectPane>
+          ) : (
+            candidateIssues.slice(0, 10).map((issue) => (
+              <ProjectRow
+                key={issue.id}
+                className="cursor-pointer justify-between gap-2 rounded-sm px-2 py-1.5 hover:bg-accent/40"
+                onClick={() => toggleId(issue.id, !selectedIds.includes(issue.id))}
+              >
+                <ProjectRow className="min-w-0 flex-1 gap-2">
+                  <Checkbox checked={selectedIds.includes(issue.id)} onCheckedChange={(checked) => toggleId(issue.id, checked === true)} />
+                  <ProjectText className="font-mono text-xs text-muted-foreground">{issue.ticketCode ?? issue.key}</ProjectText>
+                  <ProjectText className="truncate text-xs font-medium">{issue.title}</ProjectText>
+                </ProjectRow>
+                {issue.releaseName && (
+                  <Badge variant="outline" className="text-xs font-normal">
+                    {issue.releaseName}
+                  </Badge>
+                )}
+              </ProjectRow>
+            ))
+          )}
+        </ProjectStack>
+      </ProjectStack>
+
+      <DialogFooter>
+        <Button variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
+          {t('common.cancel')}
+        </Button>
+        <Button
+          className="cursor-pointer"
+          disabled={(selectedIds.length === 0 && !bulkSprintId && !bulkEpicId) || vm.assignReleaseIssues.isPending}
+          onClick={() =>
+            vm.assignReleaseIssues.mutate(
+              {
+                releaseId: release.id,
+                input: {
+                  addIssueIds: selectedIds,
+                  ...(bulkSprintId ? { addFromSprintId: bulkSprintId } : {}),
+                  ...(bulkEpicId ? { addFromEpicId: bulkEpicId } : {}),
                 },
-                { onSuccess: () => onOpenChange(false) },
-              )
-            }
-            data-testid="release-add-issues-submit"
-          >
-            {vm.assignReleaseIssues.isPending ? t('common.saving') : t('projects.releases.addIssuesSubmit')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+              },
+              { onSuccess: () => onOpenChange(false) },
+            )
+          }
+          data-testid="release-add-issues-submit"
+        >
+          {vm.assignReleaseIssues.isPending ? t('common.saving') : t('projects.releases.addIssuesSubmit')}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
 
@@ -1063,93 +976,93 @@ function PublishReleaseDialogContent({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
-  const plannedOthers = vm.releaseList.filter(r => r.id !== release.id && r.status === 'planned')
+  const plannedOthers = vm.releaseList.filter((r) => r.id !== release.id && r.status === 'planned')
   const [action, setAction] = useState<'keep' | 'unassign' | 'move'>('keep')
   const [targetReleaseId, setTargetReleaseId] = useState(() => plannedOthers[0]?.id ?? '')
 
-  const incompleteIssues = release.issues.filter(i => i.status !== 'done')
-  const uncheckedCount = release.checklist.filter(i => !i.done).length
+  const incompleteIssues = release.issues.filter((i) => i.status !== 'done')
+  const uncheckedCount = release.checklist.filter((i) => !i.done).length
 
   return (
-      <DialogContent data-testid="release-publish-dialog">
-        <DialogHeader>
-          <DialogTitle>{t('projects.releases.publishTitle', { name: release.name })}</DialogTitle>
-          <DialogDescription>{t('projects.releases.publishDescription')}</DialogDescription>
-        </DialogHeader>
+    <DialogContent data-testid="release-publish-dialog">
+      <DialogHeader>
+        <DialogTitle>{t('projects.releases.publishTitle', { name: release.name })}</DialogTitle>
+        <DialogDescription>{t('projects.releases.publishDescription')}</DialogDescription>
+      </DialogHeader>
 
-        <ProjectStack className="gap-3">
-          {(incompleteIssues.length > 0 || uncheckedCount > 0) && (
-            <Alert>
-              <AlertTitle>{t('projects.releases.publishWarningTitle')}</AlertTitle>
-              <AlertDescription>
-                {t('projects.releases.publishWarningBody', {
-                  issues: incompleteIssues.length,
-                  checklist: uncheckedCount,
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
+      <ProjectStack className="gap-3">
+        {(incompleteIssues.length > 0 || uncheckedCount > 0) && (
+          <Alert>
+            <AlertTitle>{t('projects.releases.publishWarningTitle')}</AlertTitle>
+            <AlertDescription>
+              {t('projects.releases.publishWarningBody', {
+                issues: incompleteIssues.length,
+                checklist: uncheckedCount,
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
 
-          {incompleteIssues.length > 0 && (
-            <Field>
-              <FieldLabel className="text-xs">{t('projects.releases.incompleteHandlingLabel')}</FieldLabel>
-              <Select value={action} onValueChange={v => setAction(v as 'keep' | 'unassign' | 'move')}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="keep">{t('projects.releases.incompleteKeep')}</SelectItem>
-                  <SelectItem value="unassign">{t('projects.releases.incompleteUnassign')}</SelectItem>
-                  {plannedOthers.length > 0 && (
-                    <SelectItem value="move">{t('projects.releases.incompleteMove')}</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
+        {incompleteIssues.length > 0 && (
+          <Field>
+            <FieldLabel className="text-xs">{t('projects.releases.incompleteHandlingLabel')}</FieldLabel>
+            <Select value={action} onValueChange={(v) => setAction(v as 'keep' | 'unassign' | 'move')}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="keep">{t('projects.releases.incompleteKeep')}</SelectItem>
+                <SelectItem value="unassign">{t('projects.releases.incompleteUnassign')}</SelectItem>
+                {plannedOthers.length > 0 && <SelectItem value="move">{t('projects.releases.incompleteMove')}</SelectItem>}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
 
-          {action === 'move' && plannedOthers.length > 0 && (
-            <Field>
-              <FieldLabel className="text-xs">{t('projects.releases.moveToReleaseLabel')}</FieldLabel>
-              <Select value={targetReleaseId} onValueChange={setTargetReleaseId}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {plannedOthers.map(rel => (
-                    <SelectItem key={rel.id} value={rel.id}>{rel.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-        </ProjectStack>
+        {action === 'move' && plannedOthers.length > 0 && (
+          <Field>
+            <FieldLabel className="text-xs">{t('projects.releases.moveToReleaseLabel')}</FieldLabel>
+            <Select value={targetReleaseId} onValueChange={setTargetReleaseId}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {plannedOthers.map((rel) => (
+                  <SelectItem key={rel.id} value={rel.id}>
+                    {rel.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+      </ProjectStack>
 
-        <DialogFooter>
-          <Button variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            className="cursor-pointer"
-            disabled={vm.publishRelease.isPending || (action === 'move' && !targetReleaseId)}
-            onClick={() =>
-              vm.publishRelease.mutate(
-                {
-                  releaseId: release.id,
-                  input: {
-                    incompleteAction: incompleteIssues.length > 0 ? action : 'keep',
-                    ...(action === 'move' ? { targetReleaseId } : {}),
-                  },
+      <DialogFooter>
+        <Button variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
+          {t('common.cancel')}
+        </Button>
+        <Button
+          className="cursor-pointer"
+          disabled={vm.publishRelease.isPending || (action === 'move' && !targetReleaseId)}
+          onClick={() =>
+            vm.publishRelease.mutate(
+              {
+                releaseId: release.id,
+                input: {
+                  incompleteAction: incompleteIssues.length > 0 ? action : 'keep',
+                  ...(action === 'move' ? { targetReleaseId } : {}),
                 },
-                { onSuccess: () => onOpenChange(false) },
-              )
-            }
-            data-testid="release-publish-confirm"
-          >
-            {vm.publishRelease.isPending ? t('common.saving') : t('projects.releases.markReleased')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+              },
+              { onSuccess: () => onOpenChange(false) },
+            )
+          }
+          data-testid="release-publish-confirm"
+        >
+          {vm.publishRelease.isPending ? t('common.saving') : t('projects.releases.markReleased')}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
 

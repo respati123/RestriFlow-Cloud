@@ -1,25 +1,25 @@
+import { Copy, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { roleTone, toneChip } from '@/components/ui/tone'
 import { Button } from '@/components/ui/button'
 import { FieldDescription, FieldError, FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PriorityIcon, StatusIcon } from '@/components/ui/issue-indicators'
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { roleTone, toneChip } from '@/components/ui/tone'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
 import {
-  TICKET_ROLES,
   type EpicTicket,
   type Issue,
   type MemberOption,
   type Readiness,
+  TICKET_ROLES,
   type TicketRole,
   type TicketSize,
 } from '../models/portal.model'
-import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
 import { agentBrief } from '../utils/agent-brief.utils'
 import { EmptyView, ErrorView, RowsSkeleton } from './state.view'
 
@@ -44,14 +44,20 @@ export function ReadinessBadge({ readiness }: { readiness: Readiness }) {
       : 'border-destructive/25 bg-destructive/10 text-destructive'
 
   if (readiness.ready) {
-    return <Badge variant="outline" className={tone}>{label}</Badge>
+    return (
+      <Badge variant="outline" className={tone}>
+        {label}
+      </Badge>
+    )
   }
 
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge variant="outline" className={`cursor-help ${tone}`}>{label}</Badge>
+          <Badge variant="outline" className={`cursor-help ${tone}`}>
+            {label}
+          </Badge>
         </TooltipTrigger>
         <TooltipContent className="max-w-xs">
           <FieldGroup className="gap-1">
@@ -60,7 +66,7 @@ export function ReadinessBadge({ readiness }: { readiness: Readiness }) {
                 {t('projects.readiness.overrideReason', { reason: readiness.override.reason })}
               </FieldDescription>
             )}
-            {readiness.failing.map(miss => (
+            {readiness.failing.map((miss) => (
               <FieldDescription key={miss.item} className="text-xs text-primary-foreground">
                 {`${miss.item}. ${miss.reason}`}
               </FieldDescription>
@@ -99,15 +105,15 @@ export function EpicTicketsView({
 
   const tickets = vm.tickets.data?.tickets ?? []
   const load = vm.tickets.data?.load ?? []
-  const memberById = useMemo(() => new Map(members.map(member => [member.id, member.email])), [members])
+  const memberById = useMemo(() => new Map(members.map((member) => [member.id, member.email])), [members])
   const ticketCodeById = useMemo(
-    () => new Map(tickets.map(ticket => [ticket.issue.id, ticket.issue.ticketCode ?? ticket.issue.key])),
+    () => new Map(tickets.map((ticket) => [ticket.issue.id, ticket.issue.ticketCode ?? ticket.issue.key])),
     [tickets],
   )
 
   const filteredTickets = useMemo(
     () =>
-      tickets.filter(ticket => {
+      tickets.filter((ticket) => {
         if (roleFilter !== 'all' && ticket.issue.role !== roleFilter) return false
         if (readinessFilter === 'ready' && !ticket.readiness.startable) return false
         if (readinessFilter === 'unready' && ticket.readiness.startable) return false
@@ -119,7 +125,7 @@ export function EpicTicketsView({
   const copyBrief = (ticket: EpicTicket) => {
     void navigator.clipboard?.writeText(agentBrief(ticket, epic, workspaceId))
     setCopiedId(ticket.issue.id)
-    window.setTimeout(() => setCopiedId(prev => (prev === ticket.issue.id ? null : prev)), 1500)
+    window.setTimeout(() => setCopiedId((prev) => (prev === ticket.issue.id ? null : prev)), 1500)
   }
 
   const submitSplit = () => {
@@ -139,7 +145,7 @@ export function EpicTicketsView({
       {load.length > 0 && (
         <ProjectRow className="flex-wrap gap-2 rounded-lg border border-border bg-card px-4 py-2.5" data-testid="epic-member-load-strip">
           <ProjectText className="text-xs font-medium text-muted-foreground">{t('projects.memberLoadLabel')}</ProjectText>
-          {load.map(entry => (
+          {load.map((entry) => (
             <Badge key={entry.userId} variant="secondary" className="font-mono text-xs font-normal">
               {`${shortHandle(memberById.get(entry.userId), entry.userId)} · ${entry.points} pts · ${entry.count}`}
             </Badge>
@@ -156,18 +162,20 @@ export function EpicTicketsView({
           </ProjectRow>
 
           <ProjectRow className="flex-wrap gap-2">
-            <Select value={roleFilter} onValueChange={value => setRoleFilter(value as 'all' | TicketRole)}>
+            <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as 'all' | TicketRole)}>
               <SelectTrigger className="h-7 w-32 bg-card text-xs" data-testid="epic-tickets-role-filter">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t('projects.allRoles')}</SelectItem>
-                {TICKET_ROLES.map(role => (
-                  <SelectItem key={role} value={role}>{t(`projects.discipline.${role}`)}</SelectItem>
+                {TICKET_ROLES.map((role) => (
+                  <SelectItem key={role} value={role}>
+                    {t(`projects.discipline.${role}`)}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Select value={readinessFilter} onValueChange={value => setReadinessFilter(value as typeof readinessFilter)}>
+            <Select value={readinessFilter} onValueChange={(value) => setReadinessFilter(value as typeof readinessFilter)}>
               <SelectTrigger className="h-7 w-36 bg-card text-xs" data-testid="epic-tickets-readiness-filter">
                 <SelectValue />
               </SelectTrigger>
@@ -194,8 +202,8 @@ export function EpicTicketsView({
           </ProjectPane>
         ) : (
           <ProjectStack>
-            {filteredTickets.map(ticket => {
-              const deps = ticket.dependsOn.map(id => ticketCodeById.get(id) ?? id)
+            {filteredTickets.map((ticket) => {
+              const deps = ticket.dependsOn.map((id) => ticketCodeById.get(id) ?? id)
               return (
                 <ProjectRow
                   key={ticket.issue.id}
@@ -210,27 +218,21 @@ export function EpicTicketsView({
                     </ProjectText>
                     <StatusIcon status={ticket.issue.status} />
                     <ProjectStack className="min-w-0 flex-1 gap-0.5">
-                      <ProjectText className="truncate text-sm font-medium text-foreground">
-                        {ticket.issue.title}
-                      </ProjectText>
+                      <ProjectText className="truncate text-sm font-medium text-foreground">{ticket.issue.title}</ProjectText>
                       {(ticket.details.repo || deps.length > 0) && (
                         <ProjectRow className="flex-wrap gap-2">
                           {ticket.details.repo && (
-                            <ProjectText className="font-mono text-xs text-muted-foreground">
-                              {ticket.details.repo}
-                            </ProjectText>
+                            <ProjectText className="font-mono text-xs text-muted-foreground">{ticket.details.repo}</ProjectText>
                           )}
                           {deps.length > 0 && (
-                            <ProjectText className="font-mono text-xs text-muted-foreground">
-                              {`↳ ${deps.join(', ')}`}
-                            </ProjectText>
+                            <ProjectText className="font-mono text-xs text-muted-foreground">{`↳ ${deps.join(', ')}`}</ProjectText>
                           )}
                         </ProjectRow>
                       )}
                     </ProjectStack>
                   </ProjectRow>
 
-                  <ProjectRow className="shrink-0 flex-wrap gap-2" onClick={event => event.stopPropagation()}>
+                  <ProjectRow className="shrink-0 flex-wrap gap-2" onClick={(event) => event.stopPropagation()}>
                     {ticket.issue.role && (
                       <Badge variant="secondary" className={`text-xs font-normal ${toneChip[roleTone(ticket.issue.role)]}`}>
                         {t(`projects.discipline.${ticket.issue.role}`)}
@@ -279,13 +281,15 @@ export function EpicTicketsView({
           <ProjectStack className="gap-2 border-t border-border bg-muted/20 px-3 py-2.5">
             <ProjectRow className="flex-wrap gap-2">
               <Plus className="size-3.5 shrink-0 text-muted-foreground" />
-              <Select value={splitRole} onValueChange={value => setSplitRole(value as TicketRole)}>
+              <Select value={splitRole} onValueChange={(value) => setSplitRole(value as TicketRole)}>
                 <SelectTrigger className="h-7 w-28 bg-card text-xs" data-testid="epic-split-role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TICKET_ROLES.map(role => (
-                    <SelectItem key={role} value={role}>{t(`projects.discipline.${role}`)}</SelectItem>
+                  {TICKET_ROLES.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {t(`projects.discipline.${role}`)}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -302,8 +306,8 @@ export function EpicTicketsView({
               </Select>
               <Input
                 value={splitTitle}
-                onChange={event => setSplitTitle(event.target.value)}
-                onKeyDown={event => {
+                onChange={(event) => setSplitTitle(event.target.value)}
+                onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault()
                     submitSplit()

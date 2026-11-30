@@ -1,5 +1,5 @@
-import { useDeferredValue, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { useDeferredValue, useState } from 'react'
 import { portalService } from '../services/portal.service'
 import { portalKeys } from './portal.keys'
 
@@ -21,15 +21,21 @@ export function useAdminWorkspacesViewModel({
     queryKey: portalKeys.adminWorkspaces(deferredSearch),
     queryFn: ({ pageParam }) => portalService.adminWorkspaces(deferredSearch, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated && isAdmin && active,
   })
-  const items = workspaces.data?.pages.flatMap(page => page.items) ?? []
+  const items = workspaces.data?.pages.flatMap((page) => page.items) ?? []
   return {
     search,
     setSearch,
     items,
-    status: workspaces.isPending ? 'loading' as const : workspaces.isError ? 'error' as const : items.length ? 'ready' as const : 'empty' as const,
+    status: workspaces.isPending
+      ? ('loading' as const)
+      : workspaces.isError
+        ? ('error' as const)
+        : items.length
+          ? ('ready' as const)
+          : ('empty' as const),
     error: workspaces.error,
     retry: () => void workspaces.refetch(),
     hasNextPage: workspaces.hasNextPage,

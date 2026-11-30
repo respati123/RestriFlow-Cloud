@@ -9,26 +9,12 @@ import { ProjectPane, ProjectRow, ProjectStack } from '@/components/ui/project-l
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  PROJECT_DISCIPLINES,
-  type MemberOption,
-  type Project,
-  type ProjectDiscipline,
-  type ProjectMode,
-} from '../models/portal.model'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
+import { type MemberOption, PROJECT_DISCIPLINES, type Project, type ProjectDiscipline, type ProjectMode } from '../models/portal.model'
 
 const WIP_STATUSES = ['todo', 'in_progress', 'in_review'] as const
 
-export function ProjectSettingsView({
-  vm,
-  project,
-  members,
-}: {
-  vm: ProjectsViewModel
-  project: Project
-  members: MemberOption[]
-}) {
+export function ProjectSettingsView({ vm, project, members }: { vm: ProjectsViewModel; project: Project; members: MemberOption[] }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<{
     projectId: string
@@ -48,7 +34,7 @@ export function ProjectSettingsView({
 
   const serverWip: Record<string, string> = {}
   for (const status of WIP_STATUSES) {
-    const found = vm.wipLimits.data?.find(item => item.status === status)
+    const found = vm.wipLimits.data?.find((item) => item.status === status)
     serverWip[status] = found ? String(found.limit) : ''
   }
   const wipDrafts = {
@@ -66,15 +52,11 @@ export function ProjectSettingsView({
     })
   }
 
-  const disciplinesByUser = new Map(
-    (vm.projectMembers.data ?? []).map(member => [member.userId, member.disciplines]),
-  )
+  const disciplinesByUser = new Map((vm.projectMembers.data ?? []).map((member) => [member.userId, member.disciplines]))
 
   const toggleDiscipline = (userId: string, discipline: ProjectDiscipline, checked: boolean) => {
     const current = disciplinesByUser.get(userId) ?? []
-    const next = checked
-      ? [...new Set([...current, discipline])]
-      : current.filter(item => item !== discipline)
+    const next = checked ? [...new Set([...current, discipline])] : current.filter((item) => item !== discipline)
     vm.assignProjectMember.mutate({ userId, disciplines: next })
   }
 
@@ -86,7 +68,7 @@ export function ProjectSettingsView({
       { status, limit },
       {
         onSuccess: () =>
-          setWipOverrides(prev => {
+          setWipOverrides((prev) => {
             if (prev.projectId !== project.id) return prev
             const rest = { ...prev.values }
             delete rest[status]
@@ -111,13 +93,13 @@ export function ProjectSettingsView({
                 <Input
                   value={key}
                   disabled={!vm.isApprover}
-                  onChange={event => updateDraft({ key: event.target.value.toUpperCase() })}
+                  onChange={(event) => updateDraft({ key: event.target.value.toUpperCase() })}
                   data-testid="project-settings-key"
                 />
               </Field>
               <Field>
                 <FieldLabel>{t('projects.settingsModeLabel')}</FieldLabel>
-                <Select value={mode} disabled={!vm.isApprover} onValueChange={value => updateDraft({ mode: value as ProjectMode })}>
+                <Select value={mode} disabled={!vm.isApprover} onValueChange={(value) => updateDraft({ mode: value as ProjectMode })}>
                   <SelectTrigger data-testid="project-settings-mode">
                     <SelectValue />
                   </SelectTrigger>
@@ -132,7 +114,7 @@ export function ProjectSettingsView({
                 <Textarea
                   value={productGoal}
                   disabled={!vm.isApprover}
-                  onChange={event => updateDraft({ productGoal: event.target.value })}
+                  onChange={(event) => updateDraft({ productGoal: event.target.value })}
                   rows={3}
                   data-testid="project-settings-goal"
                 />
@@ -159,7 +141,7 @@ export function ProjectSettingsView({
           </CardHeader>
           <CardContent>
             <FieldGroup className="gap-3">
-              {WIP_STATUSES.map(status => (
+              {WIP_STATUSES.map((status) => (
                 <Field key={status} orientation="horizontal" className="items-center justify-between gap-3">
                   <FieldLabel className="min-w-28">{t(`projects.columns.${status}`)}</FieldLabel>
                   <Input
@@ -170,8 +152,8 @@ export function ProjectSettingsView({
                     disabled={!vm.isApprover}
                     value={wipDrafts[status] ?? ''}
                     placeholder={t('projects.wipUnlimited')}
-                    onChange={event =>
-                      setWipOverrides(prev => ({
+                    onChange={(event) =>
+                      setWipOverrides((prev) => ({
                         projectId: project.id,
                         values: {
                           ...(prev.projectId === project.id ? prev.values : {}),
@@ -218,19 +200,19 @@ export function ProjectSettingsView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {members.map(member => {
+                {members.map((member) => {
                   const held = disciplinesByUser.get(member.id) ?? []
                   return (
                     <TableRow key={member.id} data-testid={`project-member-disciplines-${member.id}`}>
                       <TableCell className="font-medium">{member.email}</TableCell>
                       <TableCell>
                         <ProjectRow className="flex-wrap gap-3">
-                          {PROJECT_DISCIPLINES.slice(0, 7).map(discipline => (
+                          {PROJECT_DISCIPLINES.slice(0, 7).map((discipline) => (
                             <ProjectRow key={discipline} className="gap-1.5">
                               <Checkbox
                                 checked={held.includes(discipline)}
                                 disabled={!vm.isOwner || vm.assignProjectMember.isPending}
-                                onCheckedChange={checked => toggleDiscipline(member.id, discipline, checked === true)}
+                                onCheckedChange={(checked) => toggleDiscipline(member.id, discipline, checked === true)}
                                 data-testid={`project-discipline-${member.id}-${discipline}`}
                               />
                               <FieldDescription className="text-xs text-foreground">

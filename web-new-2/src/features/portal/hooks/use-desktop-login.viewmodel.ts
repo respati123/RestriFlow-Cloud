@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { portalService } from '../services/portal.service'
-import { desktopSignInLink, readDesktopLoginRequest, type DesktopLoginRequest } from '../utils/desktop-login.utils'
+import { type DesktopLoginRequest, desktopSignInLink, readDesktopLoginRequest } from '../utils/desktop-login.utils'
 
 // Approving a desktop sign-in hands the sealed session back through the desktop app's own address.
 export function useDesktopLoginViewModel() {
@@ -13,7 +13,7 @@ export function useDesktopLoginViewModel() {
       const box = await portalService.approveDesktopLogin(request.publicKey)
       return desktopSignInLink(request.state, box)
     },
-    onSuccess: link => {
+    onSuccess: (link) => {
       window.location.href = link
     },
   })

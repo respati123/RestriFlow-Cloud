@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
   BookOpen,
@@ -8,25 +6,26 @@ import {
   FolderClosed,
   FolderKanban,
   GitCommitHorizontal,
-  LayoutGrid,
   Layers,
-  UserCog,
+  LayoutGrid,
+  type LucideIcon,
   Palette,
   Search,
   Settings,
+  UserCog,
   UserRound,
   Users,
   Waypoints,
-  type LucideIcon,
 } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ProductMark } from '@/components/product-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {  } from '@/components/ui/card'
-import { Field, FieldGroup, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import { ProductMark } from '@/components/product-mark'
 import {
   Sidebar,
   SidebarContent,
@@ -44,19 +43,13 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import type { AppNotification, WorkspaceSection } from '../models/portal.model'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
+import type { AppNotification, WorkspaceSection } from '../models/portal.model'
 import { LanguageSelect } from './language-select.view'
 import { NotificationsMenu } from './notifications-menu.view'
 import { ErrorView } from './state.view'
 
-export function PortalSidebarTrigger({
-  placement,
-  className,
-}: {
-  placement: 'desktop-header' | 'mobile-toolbar'
-  className?: string
-}) {
+export function PortalSidebarTrigger({ placement, className }: { placement: 'desktop-header' | 'mobile-toolbar'; className?: string }) {
   const { t } = useTranslation()
   const { isMobile, openMobile, state } = useSidebar()
   const belongsHere = placement === 'mobile-toolbar' ? isMobile : !isMobile
@@ -78,7 +71,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
   const { t } = useTranslation()
   const { isMobile, toggleSidebar } = useSidebar()
   const [accountOpen, setAccountOpen] = useState(false)
-  const workspace = vm.snapshot.data ?? vm.items.find(item => item.id === vm.workspaceId)
+  const workspace = vm.snapshot.data ?? vm.items.find((item) => item.id === vm.workspaceId)
   const canManageSettings = workspace?.role === 'owner'
   const globalSection = vm.tab === 'mcp-key' || vm.tab === 'admin-mcp-keys' || vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'
   const selectWorkspace = (id: string) => {
@@ -115,9 +108,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
           </SidebarMenuItem>
         </SidebarMenu>
         {workspace && (
-          <FieldDescription className="truncate px-2 text-xs group-data-[collapsible=icon]:hidden">
-            {workspace.name}
-          </FieldDescription>
+          <FieldDescription className="truncate px-2 text-xs group-data-[collapsible=icon]:hidden">{workspace.name}</FieldDescription>
         )}
         {!isMobile && ((!workspace && !globalSection) || vm.tab === 'collections') && (
           <>
@@ -130,7 +121,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                   data-testid="portal-search-input"
                   placeholder={workspace ? t('sidebar.searchCollectionsPlaceholder') : t('shell.searchWorkspacesPlaceholder')}
                   value={vm.search}
-                  onChange={event => vm.setSearch(event.target.value)}
+                  onChange={(event) => vm.setSearch(event.target.value)}
                 />
               </Field>
             </FieldGroup>
@@ -175,7 +166,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
             <SidebarGroup>
               <SidebarGroupLabel>{t('shell.workspaces')}</SidebarGroupLabel>
               <SidebarMenu>
-                {vm.items.map(item => (
+                {vm.items.map((item) => (
                   <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton
                       tooltip={item.name}
@@ -231,8 +222,20 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                 icon={Palette}
                 activeSection={vm.tab}
                 sections={[
-                  { section: 'design-ui', label: t('nav.uiStitchkit'), icon: LayoutGrid, testId: 'workspace-design-ui-nav', comingSoon: true },
-                  { section: 'design-database', label: t('nav.databaseDbdesign'), icon: Database, testId: 'workspace-design-database-nav', comingSoon: true },
+                  {
+                    section: 'design-ui',
+                    label: t('nav.uiStitchkit'),
+                    icon: LayoutGrid,
+                    testId: 'workspace-design-ui-nav',
+                    comingSoon: true,
+                  },
+                  {
+                    section: 'design-database',
+                    label: t('nav.databaseDbdesign'),
+                    icon: Database,
+                    testId: 'workspace-design-database-nav',
+                    comingSoon: true,
+                  },
                 ]}
                 onSelect={selectSection}
                 testId="workspace-design-nav"
@@ -432,7 +435,7 @@ function WorkspaceSectionGroup({
   const { isMobile, state } = useSidebar()
   const [expanded, setExpanded] = useState(true)
   const [popoverOpen, setPopoverOpen] = useState(false)
-  const active = sections.some(section => section.section === activeSection)
+  const active = sections.some((section) => section.section === activeSection)
   const compact = !isMobile && state === 'collapsed'
   const submenuId = `${testId}-submenu`
 
@@ -441,21 +444,14 @@ function WorkspaceSectionGroup({
       <SidebarMenuItem>
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
           <PopoverTrigger asChild>
-            <SidebarMenuButton
-              aria-label={label}
-              aria-expanded={popoverOpen}
-              isActive={active}
-              data-testid={`${testId}-toggle`}
-            >
+            <SidebarMenuButton aria-label={label} aria-expanded={popoverOpen} isActive={active} data-testid={`${testId}-toggle`}>
               <Icon aria-hidden="true" />
             </SidebarMenuButton>
           </PopoverTrigger>
           <PopoverContent side="right" align="start" className="w-60">
-            <FieldDescription className="px-2 py-1 text-xs font-medium text-foreground">
-              {label}
-            </FieldDescription>
+            <FieldDescription className="px-2 py-1 text-xs font-medium text-foreground">{label}</FieldDescription>
             <FieldGroup className="gap-1">
-              {sections.map(section => {
+              {sections.map((section) => {
                 return (
                   <Button
                     key={section.section}
@@ -489,7 +485,7 @@ function WorkspaceSectionGroup({
         aria-expanded={expanded}
         aria-controls={submenuId}
         isActive={active}
-        onClick={() => setExpanded(value => !value)}
+        onClick={() => setExpanded((value) => !value)}
         data-testid={`${testId}-toggle`}
       >
         <Icon aria-hidden="true" />
@@ -500,7 +496,7 @@ function WorkspaceSectionGroup({
         />
       </SidebarMenuButton>
       <SidebarMenuSub id={submenuId} hidden={!expanded}>
-        {sections.map(section => (
+        {sections.map((section) => (
           <WorkspaceSectionSubItem
             key={section.section}
             section={section.section}

@@ -21,33 +21,33 @@ export function applyMention(text: string, start: number, caret: number, handle:
 export function suggestMembers(members: MemberOption[], query: string, limit = 8): MemberOption[] {
   const needle = query.toLowerCase()
   const scored = members
-    .map(member => {
+    .map((member) => {
       const handle = extractMentionHandle(member.email).toLowerCase()
       const score = handle.startsWith(needle) ? 0 : handle.includes(needle) || member.email.toLowerCase().includes(needle) ? 1 : -1
       return { member, score, handle }
     })
-    .filter(item => item.score >= 0)
+    .filter((item) => item.score >= 0)
   scored.sort((a, b) => a.score - b.score || a.handle.localeCompare(b.handle))
-  return scored.slice(0, limit).map(item => item.member)
+  return scored.slice(0, limit).map((item) => item.member)
 }
 
 // The members mentioned in the final text. Reading the text at send time also covers mentions typed by hand or deleted.
 export function mentionedMemberIds(body: string, members: MemberOption[]): string[] {
   return members
-    .filter(member => {
+    .filter((member) => {
       const handle = extractMentionHandle(member.email).replace(/[.+-]/g, '\\$&')
       // Punctuation right after a handle ends the sentence, so "@budi." still mentions budi but "@budiman" does not.
       return new RegExp(`(^|\\s)@${handle}(?!${HANDLE}*\\w)`, 'i').test(body)
     })
-    .map(member => member.id)
+    .map((member) => member.id)
 }
 
 // Splits a comment into plain text and @mention parts, so mentions can be shown with emphasis.
 export function splitMentions(body: string): Array<{ text: string; mention: boolean }> {
   return body
     .split(new RegExp(`((?:^|(?<=\\s))@${HANDLE}+)`))
-    .filter(part => part !== '')
-    .map(part => ({ text: part, mention: part.startsWith('@') && part.length > 1 }))
+    .filter((part) => part !== '')
+    .map((part) => ({ text: part, mention: part.startsWith('@') && part.length > 1 }))
 }
 
 // "3 minutes ago", "yesterday", "2 days ago" in the reader's language. Older than a week shows the date.
@@ -56,7 +56,12 @@ export function formatRelativeTime(iso: string, locale: string, now: number = Da
   if (Number.isNaN(time)) return iso
   const seconds = Math.round((time - now) / 1000)
   const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  const steps: Array<[Intl.RelativeTimeFormatUnit, number]> = [['second', 60], ['minute', 60], ['hour', 24], ['day', 7]]
+  const steps: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+    ['second', 60],
+    ['minute', 60],
+    ['hour', 24],
+    ['day', 7],
+  ]
   let value = seconds
   for (const [unit, size] of steps) {
     if (Math.abs(value) < size) return format.format(unit === 'second' ? 0 : value, unit === 'second' ? 'second' : unit)

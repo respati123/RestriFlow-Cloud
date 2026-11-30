@@ -4,9 +4,7 @@ import { projectService } from './project.service'
 afterEach(() => vi.unstubAllGlobals())
 
 it('reads workspace projects from the data envelope', async () => {
-  const fetcher = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ data: { projects: [{ id: 'p1', key: 'PAY', mode: 'scrum' }] } })),
-  )
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { projects: [{ id: 'p1', key: 'PAY', mode: 'scrum' }] } })))
   vi.stubGlobal('fetch', fetcher)
 
   const projects = await projectService.projects('w1')
@@ -35,9 +33,7 @@ it('reads backlog sprints and paginated backlog items', async () => {
 })
 
 it('posts sprint start and close actions to the sprint endpoints', async () => {
-  const fetcher = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ data: { sprint: { id: 's1', status: 'closed' } } })),
-  )
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { sprint: { id: 's1', status: 'closed' } } })))
   vi.stubGlobal('fetch', fetcher)
 
   await projectService.startSprint('w1', 'p1', 's1')
@@ -50,8 +46,18 @@ it('posts sprint start and close actions to the sprint endpoints', async () => {
 })
 
 it('calls readiness override, dependencies, disciplines, and wip limit endpoints with expected payloads', async () => {
-  const fetcher = vi.fn().mockImplementation(async () =>
-    new Response(JSON.stringify({ data: { ticket: { issue: { id: 'i1' } }, dependsOn: ['i2'], member: { userId: 'u1', disciplines: ['pm'] }, limits: [{ status: 'in_progress', limit: 2 }] } })),
+  const fetcher = vi.fn().mockImplementation(
+    async () =>
+      new Response(
+        JSON.stringify({
+          data: {
+            ticket: { issue: { id: 'i1' } },
+            dependsOn: ['i2'],
+            member: { userId: 'u1', disciplines: ['pm'] },
+            limits: [{ status: 'in_progress', limit: 2 }],
+          },
+        }),
+      ),
   )
   vi.stubGlobal('fetch', fetcher)
 
@@ -79,8 +85,16 @@ it('calls readiness override, dependencies, disciplines, and wip limit endpoints
 })
 
 it('calls product flow list, read, create, update, and delete endpoints', async () => {
-  const fetcher = vi.fn().mockImplementation(async () =>
-    new Response(JSON.stringify({ data: { flows: [{ id: 'f1', name: 'Auth E2E', version: 1 }], flow: { id: 'f1', name: 'Auth E2E', version: 2, nodes: [], edges: [] } } })),
+  const fetcher = vi.fn().mockImplementation(
+    async () =>
+      new Response(
+        JSON.stringify({
+          data: {
+            flows: [{ id: 'f1', name: 'Auth E2E', version: 1 }],
+            flow: { id: 'f1', name: 'Auth E2E', version: 2, nodes: [], edges: [] },
+          },
+        }),
+      ),
   )
   vi.stubGlobal('fetch', fetcher)
 
@@ -99,9 +113,9 @@ it('calls product flow list, read, create, update, and delete endpoints', async 
 })
 
 it('calls issue comment list, add, and resolve endpoints', async () => {
-  const fetcher = vi.fn().mockImplementation(async () =>
-    new Response(JSON.stringify({ data: { comments: [], comment: { id: 'c1', body: 'Hello @alex' } } })),
-  )
+  const fetcher = vi
+    .fn()
+    .mockImplementation(async () => new Response(JSON.stringify({ data: { comments: [], comment: { id: 'c1', body: 'Hello @alex' } } })))
   vi.stubGlobal('fetch', fetcher)
 
   await projectService.issueComments('w1', 'task', 'i1')
@@ -119,12 +133,10 @@ it('calls issue comment list, add, and resolve endpoints', async () => {
 it('reads every issue page for the timeline and stops at the page cap', async () => {
   const page = (id: string, nextCursor: string | null) =>
     new Response(JSON.stringify({ data: { issues: [{ id }] }, meta: nextCursor ? { nextCursor } : {} }))
-  const fetcher = vi.fn()
-    .mockResolvedValueOnce(page('i1', 'c2'))
-    .mockResolvedValueOnce(page('i2', null))
+  const fetcher = vi.fn().mockResolvedValueOnce(page('i1', 'c2')).mockResolvedValueOnce(page('i2', null))
   vi.stubGlobal('fetch', fetcher)
 
-  expect((await projectService.allIssues('w1', 'p1')).map(issue => issue.id)).toEqual(['i1', 'i2'])
+  expect((await projectService.allIssues('w1', 'p1')).map((issue) => issue.id)).toEqual(['i1', 'i2'])
   expect(fetcher.mock.calls[1][0]).toBe('/api/workspaces/w1/projects/p1/issues?cursor=c2')
 
   const endless = vi.fn().mockImplementation(async () => page('again', 'more'))
@@ -149,9 +161,9 @@ it('calls sprint burndown, sprint report, velocity, and flow metrics endpoints',
 })
 
 it('calls release list, read, create, update, assign, publish, reopen, archive, notes, and delete endpoints', async () => {
-  const fetcher = vi.fn().mockImplementation(async () =>
-    new Response(JSON.stringify({ data: { releases: [], release: { id: 'rel-1', name: 'v1.0.0' } } })),
-  )
+  const fetcher = vi
+    .fn()
+    .mockImplementation(async () => new Response(JSON.stringify({ data: { releases: [], release: { id: 'rel-1', name: 'v1.0.0' } } })))
   vi.stubGlobal('fetch', fetcher)
 
   await projectService.releases('w1', 'p1')

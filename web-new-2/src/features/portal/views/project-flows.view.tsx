@@ -1,5 +1,3 @@
-import { useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   ArrowDown,
   ArrowLeft,
@@ -16,77 +14,72 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { FlowCanvas, type FlowCanvasNode } from '@/components/ui/flow-canvas'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { SequenceCanvas, type SequenceCanvasStep } from '@/components/ui/sequence-canvas'
 import { Separator } from '@/components/ui/separator'
+import { SequenceCanvas, type SequenceCanvasStep } from '@/components/ui/sequence-canvas'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
+import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import {
-  PRODUCT_FLOW_NODE_KINDS,
-  SEQUENCE_ARROW_STYLES,
-  SEQUENCE_STEP_KINDS,
   type ApiNode,
+  PRODUCT_FLOW_NODE_KINDS,
   type ProductFlowDiagramKind,
   type ProductFlowEdge,
   type ProductFlowNode,
   type ProductFlowNodeKind,
+  SEQUENCE_ARROW_STYLES,
+  SEQUENCE_STEP_KINDS,
   type SequenceActor,
   type SequenceArrowStyle,
   type SequenceStep,
   type SequenceStepKind,
 } from '../models/portal.model'
-import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import {
   autoLayoutFlow,
+  type FlowLayoutDirection,
   flattenCollectionRequests,
   flowToMermaid,
   sequenceToMermaid,
-  type FlowLayoutDirection,
 } from '../utils/product-flow.utils'
-import { EmptyView, ErrorView, ChartSkeleton } from './state.view'
+import { ChartSkeleton, EmptyView, ErrorView } from './state.view'
 
 const NONE_VALUE = '__none__'
 
 function nextNodeId(nodes: ProductFlowNode[]): string {
-  const used = new Set(nodes.map(n => n.id))
+  const used = new Set(nodes.map((n) => n.id))
   let idx = nodes.length + 1
   while (used.has(`node_${idx}`)) idx += 1
   return `node_${idx}`
 }
 
 function nextEdgeId(edges: ProductFlowEdge[]): string {
-  const used = new Set(edges.map(e => e.id))
+  const used = new Set(edges.map((e) => e.id))
   let idx = edges.length + 1
   while (used.has(`edge_${idx}`)) idx += 1
   return `edge_${idx}`
 }
 
 function nextActorId(actors: SequenceActor[]): string {
-  const used = new Set(actors.map(a => a.id))
+  const used = new Set(actors.map((a) => a.id))
   let idx = actors.length + 1
   while (used.has(`actor_${idx}`)) idx += 1
   return `actor_${idx}`
 }
 
 function nextSeqStepId(steps: SequenceStep[]): string {
-  const used = new Set(steps.map(s => s.id))
+  const used = new Set(steps.map((s) => s.id))
   let idx = steps.length + 1
   while (used.has(`step_${idx}`)) idx += 1
   return `step_${idx}`
@@ -96,13 +89,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-export function ProjectFlowsView({
-  vm,
-  apiTree,
-}: {
-  vm: ProjectsViewModel
-  apiTree?: ApiNode[]
-}) {
+export function ProjectFlowsView({ vm, apiTree }: { vm: ProjectsViewModel; apiTree?: ApiNode[] }) {
   const serverFlow = vm.selectedProductFlow.data ?? null
   return (
     <ProjectFlowsContent
@@ -158,24 +145,18 @@ function ProjectFlowsContent({
   const [copiedMermaid, setCopiedMermaid] = useState(false)
 
   const requestOptions = useMemo(() => flattenCollectionRequests(apiTree), [apiTree])
-  const requestById = useMemo(() => new Map(requestOptions.map(req => [req.id, req])), [requestOptions])
+  const requestById = useMemo(() => new Map(requestOptions.map((req) => [req.id, req])), [requestOptions])
   const allIssuesList = vm.allWorkIssues
-  const issueById = useMemo(() => new Map(allIssuesList.map(issue => [issue.id, issue])), [allIssuesList])
-  const epicById = useMemo(() => new Map(vm.epicList.map(epic => [epic.id, epic])), [vm.epicList])
-  const flowSummaryById = useMemo(
-    () => new Map(vm.productFlowList.map(item => [item.id, item])),
-    [vm.productFlowList],
-  )
-  const otherFlows = useMemo(
-    () => vm.productFlowList.filter(item => item.id !== serverFlow?.id),
-    [vm.productFlowList, serverFlow?.id],
-  )
+  const issueById = useMemo(() => new Map(allIssuesList.map((issue) => [issue.id, issue])), [allIssuesList])
+  const epicById = useMemo(() => new Map(vm.epicList.map((epic) => [epic.id, epic])), [vm.epicList])
+  const flowSummaryById = useMemo(() => new Map(vm.productFlowList.map((item) => [item.id, item])), [vm.productFlowList])
+  const otherFlows = useMemo(() => vm.productFlowList.filter((item) => item.id !== serverFlow?.id), [vm.productFlowList, serverFlow?.id])
 
   const canEditFlow = vm.isApprover
 
   const canvasNodes: FlowCanvasNode[] = useMemo(
     () =>
-      draftNodes.map(node => {
+      draftNodes.map((node) => {
         const epic = node.epicId ? epicById.get(node.epicId) : null
         const issue = node.issueId ? issueById.get(node.issueId) : null
         const req = node.requestId ? requestById.get(node.requestId) : null
@@ -227,7 +208,7 @@ function ProjectFlowsContent({
 
   const canvasSeqSteps: SequenceCanvasStep[] = useMemo(
     () =>
-      draftSeqSteps.map(step => {
+      draftSeqSteps.map((step) => {
         const epic = step.epicId ? epicById.get(step.epicId) : null
         const issue = step.issueId ? issueById.get(step.issueId) : null
         const req = step.requestId ? requestById.get(step.requestId) : null
@@ -264,10 +245,10 @@ function ProjectFlowsContent({
     [draftSeqSteps, epicById, issueById, requestById, flowSummaryById, t, vm.flowHighlightEpicId],
   )
 
-  const selectedNode = selectedNodeId ? draftNodes.find(n => n.id === selectedNodeId) ?? null : null
-  const selectedEdge = selectedEdgeId ? draftEdges.find(e => e.id === selectedEdgeId) ?? null : null
-  const selectedActor = selectedActorId ? draftActors.find(a => a.id === selectedActorId) ?? null : null
-  const selectedSeqStep = selectedSeqStepId ? draftSeqSteps.find(s => s.id === selectedSeqStepId) ?? null : null
+  const selectedNode = selectedNodeId ? (draftNodes.find((n) => n.id === selectedNodeId) ?? null) : null
+  const selectedEdge = selectedEdgeId ? (draftEdges.find((e) => e.id === selectedEdgeId) ?? null) : null
+  const selectedActor = selectedActorId ? (draftActors.find((a) => a.id === selectedActorId) ?? null) : null
+  const selectedSeqStep = selectedSeqStepId ? (draftSeqSteps.find((s) => s.id === selectedSeqStepId) ?? null) : null
 
   const mermaidText = useMemo(
     () =>
@@ -277,9 +258,7 @@ function ProjectFlowsContent({
     [draftDiagramKind, draftActors, draftSeqSteps, draftNodes, draftEdges, layoutDirection],
   )
 
-  const versionConflict =
-    vm.updateProductFlow.error instanceof ApiError &&
-    vm.updateProductFlow.error.status === 409
+  const versionConflict = vm.updateProductFlow.error instanceof ApiError && vm.updateProductFlow.error.status === 409
 
   const handleAddNode = (kind: ProductFlowNodeKind, anchor?: { sourceId: string; dir: 'below' | 'right' }) => {
     const id = nextNodeId(draftNodes)
@@ -287,7 +266,7 @@ function ProjectFlowsContent({
     let y = Math.floor(draftNodes.length / 3) * 128
 
     if (anchor) {
-      const source = draftNodes.find(item => item.id === anchor.sourceId)
+      const source = draftNodes.find((item) => item.id === anchor.sourceId)
       if (source) {
         x = anchor.dir === 'right' ? source.x + 256 : source.x
         y = anchor.dir === 'below' ? source.y + 128 : source.y
@@ -306,10 +285,10 @@ function ProjectFlowsContent({
       requestId: null,
       targetFlowId: null,
     }
-    setDraftNodes(prev => [...prev, next])
+    setDraftNodes((prev) => [...prev, next])
     if (anchor) {
       const edgeId = nextEdgeId(draftEdges)
-      setDraftEdges(prev => [...prev, { id: edgeId, from: anchor.sourceId, to: id, label: '' }])
+      setDraftEdges((prev) => [...prev, { id: edgeId, from: anchor.sourceId, to: id, label: '' }])
     }
     setSelectedNodeId(id)
     setSelectedEdgeId(null)
@@ -318,13 +297,13 @@ function ProjectFlowsContent({
   }
 
   const updateNodeById = (nodeId: string, patch: Partial<ProductFlowNode>) => {
-    setDraftNodes(prev => prev.map(node => (node.id === nodeId ? { ...node, ...patch } : node)))
+    setDraftNodes((prev) => prev.map((node) => (node.id === nodeId ? { ...node, ...patch } : node)))
     setDirty(true)
   }
 
   const deleteNodeById = (nodeId: string) => {
-    setDraftNodes(prev => prev.filter(node => node.id !== nodeId))
-    setDraftEdges(prev => prev.filter(edge => edge.from !== nodeId && edge.to !== nodeId))
+    setDraftNodes((prev) => prev.filter((node) => node.id !== nodeId))
+    setDraftEdges((prev) => prev.filter((edge) => edge.from !== nodeId && edge.to !== nodeId))
     setSelectedNodeId(null)
     setNodePopoverOpen(false)
     setConnectingFromId(null)
@@ -336,10 +315,10 @@ function ProjectFlowsContent({
       setConnectingFromId(null)
       return
     }
-    const exists = draftEdges.some(edge => edge.from === fromId && edge.to === toId)
+    const exists = draftEdges.some((edge) => edge.from === fromId && edge.to === toId)
     if (!exists) {
       const id = nextEdgeId(draftEdges)
-      setDraftEdges(prev => [...prev, { id, from: fromId, to: toId, label: '' }])
+      setDraftEdges((prev) => [...prev, { id, from: fromId, to: toId, label: '' }])
       setSelectedEdgeId(id)
       setSelectedNodeId(null)
       setNodePopoverOpen(false)
@@ -352,7 +331,7 @@ function ProjectFlowsContent({
   const handleAddActor = () => {
     const id = nextActorId(draftActors)
     const next: SequenceActor = { id, name: `${t('projects.flow.sequence.actorDefault')} ${draftActors.length + 1}` }
-    setDraftActors(prev => [...prev, next])
+    setDraftActors((prev) => [...prev, next])
     setSelectedActorId(id)
     setSelectedSeqStepId(null)
     setActorPopoverOpen(true)
@@ -360,13 +339,13 @@ function ProjectFlowsContent({
   }
 
   const updateActorById = (actorId: string, name: string) => {
-    setDraftActors(prev => prev.map(actor => (actor.id === actorId ? { ...actor, name } : actor)))
+    setDraftActors((prev) => prev.map((actor) => (actor.id === actorId ? { ...actor, name } : actor)))
     setDirty(true)
   }
 
   const moveActor = (actorId: string, delta: -1 | 1) => {
-    setDraftActors(prev => {
-      const idx = prev.findIndex(a => a.id === actorId)
+    setDraftActors((prev) => {
+      const idx = prev.findIndex((a) => a.id === actorId)
       const target = idx + delta
       if (idx < 0 || target < 0 || target >= prev.length) return prev
       const copy = [...prev]
@@ -379,27 +358,26 @@ function ProjectFlowsContent({
 
   const deleteActorById = (actorId: string) => {
     if (draftActors.length <= 1) return
-    setDraftActors(prev => prev.filter(a => a.id !== actorId))
-    setDraftSeqSteps(prev => prev.filter(s => s.fromActorId !== actorId && s.toActorId !== actorId))
+    setDraftActors((prev) => prev.filter((a) => a.id !== actorId))
+    setDraftSeqSteps((prev) => prev.filter((s) => s.fromActorId !== actorId && s.toActorId !== actorId))
     setSelectedActorId(null)
     setActorPopoverOpen(false)
     setDirty(true)
   }
 
-  const handleAddSeqStep = (
-    opts: { kind: SequenceStepKind; style: SequenceArrowStyle; selfLoop?: boolean; insertAfterId?: string },
-  ) => {
+  const handleAddSeqStep = (opts: { kind: SequenceStepKind; style: SequenceArrowStyle; selfLoop?: boolean; insertAfterId?: string }) => {
     if (draftActors.length === 0) return
     const first = draftActors[0].id
     const second = draftActors[1]?.id ?? first
     const id = nextSeqStepId(draftSeqSteps)
-    const label = opts.kind === 'note'
-      ? t('projects.flow.sequence.defaultNote')
-      : opts.selfLoop
-        ? t('projects.flow.sequence.defaultSelf')
-        : opts.style === 'dashed'
-          ? t('projects.flow.sequence.defaultResponse')
-          : t('projects.flow.sequence.defaultMessage')
+    const label =
+      opts.kind === 'note'
+        ? t('projects.flow.sequence.defaultNote')
+        : opts.selfLoop
+          ? t('projects.flow.sequence.defaultSelf')
+          : opts.style === 'dashed'
+            ? t('projects.flow.sequence.defaultResponse')
+            : t('projects.flow.sequence.defaultMessage')
     const next: SequenceStep = {
       id,
       kind: opts.kind,
@@ -412,9 +390,9 @@ function ProjectFlowsContent({
       requestId: null,
       targetFlowId: null,
     }
-    setDraftSeqSteps(prev => {
+    setDraftSeqSteps((prev) => {
       if (!opts.insertAfterId) return [...prev, next]
-      const idx = prev.findIndex(s => s.id === opts.insertAfterId)
+      const idx = prev.findIndex((s) => s.id === opts.insertAfterId)
       if (idx < 0) return [...prev, next]
       const copy = [...prev]
       copy.splice(idx + 1, 0, next)
@@ -427,13 +405,13 @@ function ProjectFlowsContent({
   }
 
   const updateSeqStepById = (stepId: string, patch: Partial<SequenceStep>) => {
-    setDraftSeqSteps(prev => prev.map(step => (step.id === stepId ? { ...step, ...patch } : step)))
+    setDraftSeqSteps((prev) => prev.map((step) => (step.id === stepId ? { ...step, ...patch } : step)))
     setDirty(true)
   }
 
   const moveSeqStep = (stepId: string, delta: -1 | 1) => {
-    setDraftSeqSteps(prev => {
-      const idx = prev.findIndex(s => s.id === stepId)
+    setDraftSeqSteps((prev) => {
+      const idx = prev.findIndex((s) => s.id === stepId)
       const target = idx + delta
       if (idx < 0 || target < 0 || target >= prev.length) return prev
       const copy = [...prev]
@@ -445,7 +423,7 @@ function ProjectFlowsContent({
   }
 
   const deleteSeqStepById = (stepId: string) => {
-    setDraftSeqSteps(prev => prev.filter(step => step.id !== stepId))
+    setDraftSeqSteps((prev) => prev.filter((step) => step.id !== stepId))
     setSelectedSeqStepId(null)
     setSeqStepPopoverOpen(false)
     setDirty(true)
@@ -462,20 +440,21 @@ function ProjectFlowsContent({
         diagramKind: draftDiagramKind,
         nodes: draftDiagramKind === 'flowchart' ? draftNodes.map(({ links: _links, ...rest }) => rest) : [],
         edges: draftDiagramKind === 'flowchart' ? draftEdges : [],
-        sequence: draftDiagramKind === 'sequence'
-          ? {
-              actors: draftActors,
-              steps: draftSeqSteps.map(({ links: _links, ...rest }) => rest),
-            }
-          : null,
+        sequence:
+          draftDiagramKind === 'sequence'
+            ? {
+                actors: draftActors,
+                steps: draftSeqSteps.map(({ links: _links, ...rest }) => rest),
+              }
+            : null,
       },
     })
   }
 
   const handleAutoLayout = (direction: FlowLayoutDirection) => {
     setLayoutDirection(direction)
-    setDraftNodes(prev => autoLayoutFlow(prev, draftEdges, direction))
-    setLayoutTick(n => n + 1)
+    setDraftNodes((prev) => autoLayoutFlow(prev, draftEdges, direction))
+    setLayoutTick((n) => n + 1)
     setLayoutMenuOpen(false)
     setDirty(true)
   }
@@ -504,10 +483,54 @@ function ProjectFlowsContent({
               { id: 'actor_3', name: t('projects.flow.sequence.starterApi') },
             ],
             steps: [
-              { id: 'step_1', kind: 'note' as const, label: t('projects.flow.sequence.starterNote'), fromActorId: 'actor_1', toActorId: 'actor_3', style: 'solid' as const, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
-              { id: 'step_2', kind: 'message' as const, label: t('projects.flow.templateScreen'), fromActorId: 'actor_1', toActorId: 'actor_2', style: 'solid' as const, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
-              { id: 'step_3', kind: 'message' as const, label: t('projects.flow.templateApi'), fromActorId: 'actor_2', toActorId: 'actor_3', style: 'solid' as const, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
-              { id: 'step_4', kind: 'message' as const, label: '200 OK', fromActorId: 'actor_3', toActorId: 'actor_2', style: 'dashed' as const, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
+              {
+                id: 'step_1',
+                kind: 'note' as const,
+                label: t('projects.flow.sequence.starterNote'),
+                fromActorId: 'actor_1',
+                toActorId: 'actor_3',
+                style: 'solid' as const,
+                epicId: firstEpicId,
+                issueId: null,
+                requestId: null,
+                targetFlowId: null,
+              },
+              {
+                id: 'step_2',
+                kind: 'message' as const,
+                label: t('projects.flow.templateScreen'),
+                fromActorId: 'actor_1',
+                toActorId: 'actor_2',
+                style: 'solid' as const,
+                epicId: firstEpicId,
+                issueId: null,
+                requestId: null,
+                targetFlowId: null,
+              },
+              {
+                id: 'step_3',
+                kind: 'message' as const,
+                label: t('projects.flow.templateApi'),
+                fromActorId: 'actor_2',
+                toActorId: 'actor_3',
+                style: 'solid' as const,
+                epicId: firstEpicId,
+                issueId: null,
+                requestId: null,
+                targetFlowId: null,
+              },
+              {
+                id: 'step_4',
+                kind: 'message' as const,
+                label: '200 OK',
+                fromActorId: 'actor_3',
+                toActorId: 'actor_2',
+                style: 'dashed' as const,
+                epicId: firstEpicId,
+                issueId: null,
+                requestId: null,
+                targetFlowId: null,
+              },
             ],
           }
         : {
@@ -533,10 +556,54 @@ function ProjectFlowsContent({
 
     const starterNodes = withTemplate
       ? [
-          { id: 'start_1', kind: 'start' as const, label: t('projects.flow.templateStart'), description: '', x: 0, y: 0, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
-          { id: 'screen_1', kind: 'screen' as const, label: t('projects.flow.templateScreen'), description: '', x: -16, y: 128, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
-          { id: 'api_1', kind: 'api' as const, label: t('projects.flow.templateApi'), description: '', x: -16, y: 256, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
-          { id: 'end_1', kind: 'end' as const, label: t('projects.flow.templateEnd'), description: '', x: 0, y: 384, epicId: firstEpicId, issueId: null, requestId: null, targetFlowId: null },
+          {
+            id: 'start_1',
+            kind: 'start' as const,
+            label: t('projects.flow.templateStart'),
+            description: '',
+            x: 0,
+            y: 0,
+            epicId: firstEpicId,
+            issueId: null,
+            requestId: null,
+            targetFlowId: null,
+          },
+          {
+            id: 'screen_1',
+            kind: 'screen' as const,
+            label: t('projects.flow.templateScreen'),
+            description: '',
+            x: -16,
+            y: 128,
+            epicId: firstEpicId,
+            issueId: null,
+            requestId: null,
+            targetFlowId: null,
+          },
+          {
+            id: 'api_1',
+            kind: 'api' as const,
+            label: t('projects.flow.templateApi'),
+            description: '',
+            x: -16,
+            y: 256,
+            epicId: firstEpicId,
+            issueId: null,
+            requestId: null,
+            targetFlowId: null,
+          },
+          {
+            id: 'end_1',
+            kind: 'end' as const,
+            label: t('projects.flow.templateEnd'),
+            description: '',
+            x: 0,
+            y: 384,
+            epicId: firstEpicId,
+            issueId: null,
+            requestId: null,
+            targetFlowId: null,
+          },
         ]
       : []
     const starterEdges = withTemplate
@@ -590,6 +657,7 @@ function ProjectFlowsContent({
           <ProjectRow className="flex-wrap justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
             <ProjectRow className="min-w-0 flex-wrap gap-2">
               {vm.flowBreadcrumbs.map((crumb, idx) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed list of steps in order
                 <ProjectRow key={`${crumb.id}-${idx}`} className="gap-1">
                   <Button
                     variant="ghost"
@@ -609,7 +677,7 @@ function ProjectFlowsContent({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {vm.productFlowList.map(flow => (
+                  {vm.productFlowList.map((flow) => (
                     <SelectItem key={flow.id} value={flow.id}>
                       <ProjectRow className="gap-2">
                         <ProjectText className="truncate text-xs font-medium">{flow.name}</ProjectText>
@@ -639,7 +707,11 @@ function ProjectFlowsContent({
                 </Button>
               )}
 
-              {dirty && <Badge variant="secondary" className="text-xs font-normal">{t('projects.flow.unsaved')}</Badge>}
+              {dirty && (
+                <Badge variant="secondary" className="text-xs font-normal">
+                  {t('projects.flow.unsaved')}
+                </Badge>
+              )}
             </ProjectRow>
 
             <ProjectRow className="shrink-0 flex-wrap gap-2">
@@ -650,7 +722,7 @@ function ProjectFlowsContent({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t('projects.flow.allEpicsFullApp')}</SelectItem>
-                    {vm.epicList.map(epic => (
+                    {vm.epicList.map((epic) => (
                       <SelectItem key={epic.id} value={epic.id}>
                         {`${epic.featureCode ?? epic.key} · ${epic.title}`}
                       </SelectItem>
@@ -736,9 +808,7 @@ function ProjectFlowsContent({
                       data-testid="product-flow-copy-mermaid"
                     >
                       {copiedMermaid ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5 text-muted-foreground" />}
-                      <ProjectText className="text-xs">
-                        {copiedMermaid ? t('common.copied') : t('projects.flow.copyMermaid')}
-                      </ProjectText>
+                      <ProjectText className="text-xs">{copiedMermaid ? t('common.copied') : t('projects.flow.copyMermaid')}</ProjectText>
                     </Button>
                     {canEditFlow && (
                       <>
@@ -795,20 +865,13 @@ function ProjectFlowsContent({
             </Alert>
           )}
 
-          {vm.updateProductFlow.error && !versionConflict && (
-            <FieldError>{vm.updateProductFlow.error.message}</FieldError>
-          )}
+          {vm.updateProductFlow.error && !versionConflict && <FieldError>{vm.updateProductFlow.error.message}</FieldError>}
 
           {connectingFromId && (
             <Alert data-testid="product-flow-connecting-banner">
               <AlertTitle>{t('projects.flow.connectingTitle')}</AlertTitle>
               <AlertDescription>{t('projects.flow.connectingDescription')}</AlertDescription>
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-2 cursor-pointer"
-                onClick={() => setConnectingFromId(null)}
-              >
+              <Button size="sm" variant="outline" className="mt-2 cursor-pointer" onClick={() => setConnectingFromId(null)}>
                 {t('common.cancel')}
               </Button>
             </Alert>
@@ -827,13 +890,13 @@ function ProjectFlowsContent({
                 selectedActorId={selectedActorId}
                 selectedStepId={selectedSeqStepId}
                 emptyLabel={t('projects.flow.emptyCanvas')}
-                onSelectActor={id => {
+                onSelectActor={(id) => {
                   setSelectedActorId(id)
                   setSelectedSeqStepId(null)
                   setSeqStepPopoverOpen(false)
                   setActorPopoverOpen(Boolean(id))
                 }}
-                onSelectStep={id => {
+                onSelectStep={(id) => {
                   setSelectedSeqStepId(id)
                   setSelectedActorId(null)
                   setActorPopoverOpen(false)
@@ -847,7 +910,7 @@ function ProjectFlowsContent({
                     <ProjectPane
                       style={{ left: barLeft, top: barTop }}
                       className="absolute z-30 flex items-center gap-1 rounded-md border border-border bg-card p-1 shadow-md"
-                      onPointerDown={event => event.stopPropagation()}
+                      onPointerDown={(event) => event.stopPropagation()}
                       data-testid="seq-actor-floating-bar"
                     >
                       <Popover open={actorPopoverOpen} onOpenChange={setActorPopoverOpen}>
@@ -857,13 +920,20 @@ function ProjectFlowsContent({
                             <ProjectText className="text-xs">{t('projects.editAction')}</ProjectText>
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" side="bottom" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => event.preventDefault()} className="w-60 p-3">
+                        <PopoverContent
+                          align="start"
+                          side="bottom"
+                          sideOffset={6}
+                          collisionPadding={16}
+                          onOpenAutoFocus={(event) => event.preventDefault()}
+                          className="w-60 p-3"
+                        >
                           <Field>
                             <FieldLabel className="text-xs">{t('projects.flow.sequence.actorNameLabel')}</FieldLabel>
                             <Input
                               value={selectedActor.name}
                               disabled={!canEditFlow}
-                              onChange={event => updateActorById(selectedActor.id, event.target.value)}
+                              onChange={(event) => updateActorById(selectedActor.id, event.target.value)}
                               className="h-8 text-xs"
                               data-testid="seq-actor-name-input"
                             />
@@ -873,20 +943,10 @@ function ProjectFlowsContent({
 
                       {canEditFlow && (
                         <>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="size-7 cursor-pointer"
-                            onClick={() => moveActor(actor.id, -1)}
-                          >
+                          <Button variant="ghost" size="icon-sm" className="size-7 cursor-pointer" onClick={() => moveActor(actor.id, -1)}>
                             <ArrowLeft className="size-3.5" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="size-7 cursor-pointer"
-                            onClick={() => moveActor(actor.id, 1)}
-                          >
+                          <Button variant="ghost" size="icon-sm" className="size-7 cursor-pointer" onClick={() => moveActor(actor.id, 1)}>
                             <ArrowRight className="size-3.5" />
                           </Button>
                           {draftActors.length > 1 && (
@@ -913,17 +973,29 @@ function ProjectFlowsContent({
                     <ProjectPane
                       style={{ left: barLeft, top: barTop }}
                       className="absolute z-30 flex items-center gap-1 rounded-md border border-border bg-card p-1 shadow-md"
-                      onPointerDown={event => event.stopPropagation()}
+                      onPointerDown={(event) => event.stopPropagation()}
                       data-testid="seq-step-floating-bar"
                     >
                       <Popover open={seqStepPopoverOpen} onOpenChange={setSeqStepPopoverOpen}>
                         <PopoverTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-7 cursor-pointer gap-1 px-2 text-xs" data-testid="seq-step-edit-button">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 cursor-pointer gap-1 px-2 text-xs"
+                            data-testid="seq-step-edit-button"
+                          >
                             <Pencil className="size-3" />
                             <ProjectText className="text-xs">{t('projects.editAction')}</ProjectText>
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" side="bottom" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => event.preventDefault()} className="w-80 p-3.5">
+                        <PopoverContent
+                          align="start"
+                          side="bottom"
+                          sideOffset={6}
+                          collisionPadding={16}
+                          onOpenAutoFocus={(event) => event.preventDefault()}
+                          className="w-80 p-3.5"
+                        >
                           <ProjectStack className="gap-2.5">
                             <ProjectRow className="grid grid-cols-2 gap-2">
                               <Field>
@@ -931,12 +1003,16 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedSeqStep.kind}
                                   disabled={!canEditFlow}
-                                  onValueChange={v => updateSeqStepById(selectedSeqStep.id, { kind: v as SequenceStepKind })}
+                                  onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { kind: v as SequenceStepKind })}
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
-                                    {SEQUENCE_STEP_KINDS.map(kind => (
-                                      <SelectItem key={kind} value={kind}>{t(`projects.flow.sequence.kind.${kind}`)}</SelectItem>
+                                    {SEQUENCE_STEP_KINDS.map((kind) => (
+                                      <SelectItem key={kind} value={kind}>
+                                        {t(`projects.flow.sequence.kind.${kind}`)}
+                                      </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
@@ -947,12 +1023,16 @@ function ProjectFlowsContent({
                                   <Select
                                     value={selectedSeqStep.style}
                                     disabled={!canEditFlow}
-                                    onValueChange={v => updateSeqStepById(selectedSeqStep.id, { style: v as SequenceArrowStyle })}
+                                    onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { style: v as SequenceArrowStyle })}
                                   >
-                                    <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-8 text-xs">
+                                      <SelectValue />
+                                    </SelectTrigger>
                                     <SelectContent>
-                                      {SEQUENCE_ARROW_STYLES.map(st => (
-                                        <SelectItem key={st} value={st}>{t(`projects.flow.sequence.style.${st}`)}</SelectItem>
+                                      {SEQUENCE_ARROW_STYLES.map((st) => (
+                                        <SelectItem key={st} value={st}>
+                                          {t(`projects.flow.sequence.style.${st}`)}
+                                        </SelectItem>
                                       ))}
                                     </SelectContent>
                                   </Select>
@@ -965,7 +1045,7 @@ function ProjectFlowsContent({
                               <Input
                                 value={selectedSeqStep.label}
                                 disabled={!canEditFlow}
-                                onChange={event => updateSeqStepById(selectedSeqStep.id, { label: event.target.value })}
+                                onChange={(event) => updateSeqStepById(selectedSeqStep.id, { label: event.target.value })}
                                 className="h-8 text-xs"
                                 data-testid="seq-step-label-input"
                               />
@@ -977,12 +1057,16 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedSeqStep.fromActorId}
                                   disabled={!canEditFlow}
-                                  onValueChange={v => updateSeqStepById(selectedSeqStep.id, { fromActorId: v })}
+                                  onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { fromActorId: v })}
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
-                                    {draftActors.map(actor => (
-                                      <SelectItem key={actor.id} value={actor.id}>{actor.name}</SelectItem>
+                                    {draftActors.map((actor) => (
+                                      <SelectItem key={actor.id} value={actor.id}>
+                                        {actor.name}
+                                      </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
@@ -992,12 +1076,16 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedSeqStep.toActorId}
                                   disabled={!canEditFlow}
-                                  onValueChange={v => updateSeqStepById(selectedSeqStep.id, { toActorId: v })}
+                                  onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { toActorId: v })}
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
-                                    {draftActors.map(actor => (
-                                      <SelectItem key={actor.id} value={actor.id}>{actor.name}</SelectItem>
+                                    {draftActors.map((actor) => (
+                                      <SelectItem key={actor.id} value={actor.id}>
+                                        {actor.name}
+                                      </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
@@ -1011,13 +1099,17 @@ function ProjectFlowsContent({
                               <Select
                                 value={selectedSeqStep.targetFlowId ?? NONE_VALUE}
                                 disabled={!canEditFlow}
-                                onValueChange={v => updateSeqStepById(selectedSeqStep.id, { targetFlowId: v === NONE_VALUE ? null : v })}
+                                onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { targetFlowId: v === NONE_VALUE ? null : v })}
                               >
-                                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value={NONE_VALUE}>{t('projects.flow.noneLinked')}</SelectItem>
-                                  {otherFlows.map(item => (
-                                    <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                                  {otherFlows.map((item) => (
+                                    <SelectItem key={item.id} value={item.id}>
+                                      {item.name}
+                                    </SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
@@ -1029,12 +1121,14 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedSeqStep.epicId ?? NONE_VALUE}
                                   disabled={!canEditFlow}
-                                  onValueChange={v => updateSeqStepById(selectedSeqStep.id, { epicId: v === NONE_VALUE ? null : v })}
+                                  onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { epicId: v === NONE_VALUE ? null : v })}
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value={NONE_VALUE}>{t('projects.noEpic')}</SelectItem>
-                                    {vm.epicList.map(epic => (
+                                    {vm.epicList.map((epic) => (
                                       <SelectItem key={epic.id} value={epic.id}>{`${epic.featureCode ?? epic.key}`}</SelectItem>
                                     ))}
                                   </SelectContent>
@@ -1045,12 +1139,14 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedSeqStep.issueId ?? NONE_VALUE}
                                   disabled={!canEditFlow}
-                                  onValueChange={v => updateSeqStepById(selectedSeqStep.id, { issueId: v === NONE_VALUE ? null : v })}
+                                  onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { issueId: v === NONE_VALUE ? null : v })}
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value={NONE_VALUE}>{t('projects.flow.noneLinked')}</SelectItem>
-                                    {allIssuesList.map(issue => (
+                                    {allIssuesList.map((issue) => (
                                       <SelectItem key={issue.id} value={issue.id}>{`${issue.ticketCode ?? issue.key}`}</SelectItem>
                                     ))}
                                   </SelectContent>
@@ -1063,12 +1159,14 @@ function ProjectFlowsContent({
                               <Select
                                 value={selectedSeqStep.requestId ?? NONE_VALUE}
                                 disabled={!canEditFlow}
-                                onValueChange={v => updateSeqStepById(selectedSeqStep.id, { requestId: v === NONE_VALUE ? null : v })}
+                                onValueChange={(v) => updateSeqStepById(selectedSeqStep.id, { requestId: v === NONE_VALUE ? null : v })}
                               >
-                                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value={NONE_VALUE}>{t('projects.flow.noneLinked')}</SelectItem>
-                                  {requestOptions.map(req => (
+                                  {requestOptions.map((req) => (
                                     <SelectItem key={req.id} value={req.id}>{`${req.method} · ${req.name}`}</SelectItem>
                                   ))}
                                 </SelectContent>
@@ -1133,7 +1231,13 @@ function ProjectFlowsContent({
                 bottomDock={
                   canEditFlow ? (
                     <ProjectRow className="flex-wrap gap-1 rounded-lg border border-border bg-card p-1 shadow-md">
-                      <Button variant="ghost" size="sm" className="h-7 cursor-pointer gap-1 px-2.5 text-xs" onClick={handleAddActor} data-testid="seq-add-actor">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 cursor-pointer gap-1 px-2.5 text-xs"
+                        onClick={handleAddActor}
+                        data-testid="seq-add-actor"
+                      >
                         <Plus className="size-3" />
                         <ProjectText className="text-xs">{t('projects.flow.sequence.addActor')}</ProjectText>
                       </Button>
@@ -1196,18 +1300,18 @@ function ProjectFlowsContent({
                 connectingFromId={connectingFromId}
                 editable={canEditFlow}
                 emptyLabel={t('projects.flow.emptyCanvas')}
-                onSelectNode={id => {
+                onSelectNode={(id) => {
                   setSelectedNodeId(id)
                   setNodePopoverOpen(Boolean(id))
                   if (id) setSelectedEdgeId(null)
                 }}
-                onSelectEdge={id => {
+                onSelectEdge={(id) => {
                   setSelectedEdgeId(id)
                   setNodePopoverOpen(false)
                   if (id) setSelectedNodeId(null)
                 }}
                 onMoveNode={(id, x, y) => {
-                  setDraftNodes(prev => prev.map(node => (node.id === id ? { ...node, x, y } : node)))
+                  setDraftNodes((prev) => prev.map((node) => (node.id === id ? { ...node, x, y } : node)))
                   setDirty(true)
                 }}
                 onConnectNode={handleConnect}
@@ -1221,17 +1325,30 @@ function ProjectFlowsContent({
                     <ProjectPane
                       style={{ left: barLeft, top: barTop }}
                       className="absolute z-30 flex flex-wrap items-center gap-1 rounded-md border border-border bg-card p-1 shadow-md"
-                      onPointerDown={event => event.stopPropagation()}
+                      onPointerDown={(event) => event.stopPropagation()}
                       data-testid="flow-node-floating-bar"
                     >
                       <Popover open={nodePopoverOpen} onOpenChange={setNodePopoverOpen}>
                         <PopoverTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-7 cursor-pointer gap-1 px-2 text-xs" data-testid="flow-node-edit-button">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 cursor-pointer gap-1 px-2 text-xs"
+                            data-testid="flow-node-edit-button"
+                          >
                             <Pencil className="size-3" />
                             <ProjectText className="text-xs">{t('projects.editAction')}</ProjectText>
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" side="bottom" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => event.preventDefault()} className="w-80 p-3.5" data-testid="product-flow-inspector">
+                        <PopoverContent
+                          align="start"
+                          side="bottom"
+                          sideOffset={6}
+                          collisionPadding={16}
+                          onOpenAutoFocus={(event) => event.preventDefault()}
+                          className="w-80 p-3.5"
+                          data-testid="product-flow-inspector"
+                        >
                           <ProjectStack className="gap-2.5">
                             <ProjectRow className="grid grid-cols-2 gap-2">
                               <Field>
@@ -1239,14 +1356,16 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedNode.kind}
                                   disabled={!canEditFlow}
-                                  onValueChange={value => updateNodeById(selectedNode.id, { kind: value as ProductFlowNodeKind })}
+                                  onValueChange={(value) => updateNodeById(selectedNode.id, { kind: value as ProductFlowNodeKind })}
                                 >
                                   <SelectTrigger className="h-8 text-xs" data-testid="flow-node-kind-select">
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {PRODUCT_FLOW_NODE_KINDS.map(kind => (
-                                      <SelectItem key={kind} value={kind}>{t(`projects.flow.nodeKind.${kind}`)}</SelectItem>
+                                    {PRODUCT_FLOW_NODE_KINDS.map((kind) => (
+                                      <SelectItem key={kind} value={kind}>
+                                        {t(`projects.flow.nodeKind.${kind}`)}
+                                      </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
@@ -1256,7 +1375,7 @@ function ProjectFlowsContent({
                                 <Input
                                   value={selectedNode.label}
                                   disabled={!canEditFlow}
-                                  onChange={event => updateNodeById(selectedNode.id, { label: event.target.value })}
+                                  onChange={(event) => updateNodeById(selectedNode.id, { label: event.target.value })}
                                   className="h-8 text-xs"
                                   data-testid="flow-node-label-input"
                                 />
@@ -1269,7 +1388,7 @@ function ProjectFlowsContent({
                                 rows={2}
                                 value={selectedNode.description}
                                 disabled={!canEditFlow}
-                                onChange={event => updateNodeById(selectedNode.id, { description: event.target.value })}
+                                onChange={(event) => updateNodeById(selectedNode.id, { description: event.target.value })}
                                 className="text-xs"
                               />
                             </Field>
@@ -1280,15 +1399,19 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedNode.targetFlowId ?? NONE_VALUE}
                                   disabled={!canEditFlow}
-                                  onValueChange={value => updateNodeById(selectedNode.id, { targetFlowId: value === NONE_VALUE ? null : value })}
+                                  onValueChange={(value) =>
+                                    updateNodeById(selectedNode.id, { targetFlowId: value === NONE_VALUE ? null : value })
+                                  }
                                 >
                                   <SelectTrigger className="h-8 text-xs" data-testid="flow-node-target-flow-select">
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value={NONE_VALUE}>{t('projects.flow.noneLinked')}</SelectItem>
-                                    {otherFlows.map(item => (
-                                      <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                                    {otherFlows.map((item) => (
+                                      <SelectItem key={item.id} value={item.id}>
+                                        {item.name}
+                                      </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
@@ -1303,12 +1426,16 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedNode.epicId ?? NONE_VALUE}
                                   disabled={!canEditFlow}
-                                  onValueChange={value => updateNodeById(selectedNode.id, { epicId: value === NONE_VALUE ? null : value })}
+                                  onValueChange={(value) =>
+                                    updateNodeById(selectedNode.id, { epicId: value === NONE_VALUE ? null : value })
+                                  }
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value={NONE_VALUE}>{t('projects.noEpic')}</SelectItem>
-                                    {vm.epicList.map(epic => (
+                                    {vm.epicList.map((epic) => (
                                       <SelectItem key={epic.id} value={epic.id}>{`${epic.featureCode ?? epic.key}`}</SelectItem>
                                     ))}
                                   </SelectContent>
@@ -1319,12 +1446,16 @@ function ProjectFlowsContent({
                                 <Select
                                   value={selectedNode.issueId ?? NONE_VALUE}
                                   disabled={!canEditFlow}
-                                  onValueChange={value => updateNodeById(selectedNode.id, { issueId: value === NONE_VALUE ? null : value })}
+                                  onValueChange={(value) =>
+                                    updateNodeById(selectedNode.id, { issueId: value === NONE_VALUE ? null : value })
+                                  }
                                 >
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value={NONE_VALUE}>{t('projects.flow.noneLinked')}</SelectItem>
-                                    {allIssuesList.map(issue => (
+                                    {allIssuesList.map((issue) => (
                                       <SelectItem key={issue.id} value={issue.id}>{`${issue.ticketCode ?? issue.key}`}</SelectItem>
                                     ))}
                                   </SelectContent>
@@ -1337,12 +1468,16 @@ function ProjectFlowsContent({
                               <Select
                                 value={selectedNode.requestId ?? NONE_VALUE}
                                 disabled={!canEditFlow}
-                                onValueChange={value => updateNodeById(selectedNode.id, { requestId: value === NONE_VALUE ? null : value })}
+                                onValueChange={(value) =>
+                                  updateNodeById(selectedNode.id, { requestId: value === NONE_VALUE ? null : value })
+                                }
                               >
-                                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value={NONE_VALUE}>{t('projects.flow.noneLinked')}</SelectItem>
-                                  {requestOptions.map(req => (
+                                  {requestOptions.map((req) => (
                                     <SelectItem key={req.id} value={req.id}>{`${req.method} · ${req.name}`}</SelectItem>
                                   ))}
                                 </SelectContent>
@@ -1429,7 +1564,7 @@ function ProjectFlowsContent({
                     <ProjectPane
                       style={{ left, top }}
                       className="absolute z-30 flex items-center gap-1.5 rounded-md border border-border bg-card p-1.5 shadow-md"
-                      onPointerDown={event => event.stopPropagation()}
+                      onPointerDown={(event) => event.stopPropagation()}
                       data-testid="flow-edge-floating-bar"
                     >
                       <Input
@@ -1437,11 +1572,9 @@ function ProjectFlowsContent({
                         value={selectedEdge.label}
                         disabled={!canEditFlow}
                         placeholder={t('projects.flow.edgeLabelPlaceholder')}
-                        onChange={event => {
+                        onChange={(event) => {
                           const value = event.target.value
-                          setDraftEdges(prev =>
-                            prev.map(item => (item.id === selectedEdge.id ? { ...item, label: value } : item)),
-                          )
+                          setDraftEdges((prev) => prev.map((item) => (item.id === selectedEdge.id ? { ...item, label: value } : item)))
                           setDirty(true)
                         }}
                         className="h-7 w-44 text-xs"
@@ -1453,7 +1586,7 @@ function ProjectFlowsContent({
                           size="icon-sm"
                           className="size-7 cursor-pointer text-destructive"
                           onClick={() => {
-                            setDraftEdges(prev => prev.filter(item => item.id !== selectedEdge.id))
+                            setDraftEdges((prev) => prev.filter((item) => item.id !== selectedEdge.id))
                             setSelectedEdgeId(null)
                             setDirty(true)
                           }}
@@ -1468,7 +1601,7 @@ function ProjectFlowsContent({
                 bottomDock={
                   canEditFlow ? (
                     <ProjectRow className="flex-wrap gap-1 rounded-lg border border-border bg-card p-1 shadow-md">
-                      {PRODUCT_FLOW_NODE_KINDS.map(kind => (
+                      {PRODUCT_FLOW_NODE_KINDS.map((kind) => (
                         <Button
                           key={kind}
                           variant="ghost"
@@ -1500,7 +1633,7 @@ function ProjectFlowsContent({
             <Field>
               <FieldLabel>{t('projects.flow.diagramKindLabel')}</FieldLabel>
               <ProjectRow className="grid grid-cols-2 items-stretch gap-2">
-                {(['flowchart', 'sequence'] as const).map(kind => {
+                {(['flowchart', 'sequence'] as const).map((kind) => {
                   const active = newDiagramKind === kind
                   return (
                     <Card
@@ -1508,12 +1641,10 @@ function ProjectFlowsContent({
                       role="button"
                       tabIndex={0}
                       className={`min-w-0 cursor-pointer gap-1 rounded-md p-3 shadow-none transition-colors ${
-                        active
-                          ? 'border-primary bg-selected text-selected-foreground'
-                          : 'border-border bg-background hover:bg-accent/50'
+                        active ? 'border-primary bg-selected text-selected-foreground' : 'border-border bg-background hover:bg-accent/50'
                       }`}
                       onClick={() => setNewDiagramKind(kind)}
-                      onKeyDown={event => {
+                      onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
                           setNewDiagramKind(kind)
@@ -1537,7 +1668,7 @@ function ProjectFlowsContent({
               <FieldLabel>{t('projects.flow.nameLabel')}</FieldLabel>
               <Input
                 value={newName}
-                onChange={event => setNewName(event.target.value)}
+                onChange={(event) => setNewName(event.target.value)}
                 placeholder={t('projects.flow.namePlaceholder')}
                 data-testid="product-flow-create-name"
               />
@@ -1547,7 +1678,7 @@ function ProjectFlowsContent({
               <Textarea
                 rows={2}
                 value={newDescription}
-                onChange={event => setNewDescription(event.target.value)}
+                onChange={(event) => setNewDescription(event.target.value)}
                 placeholder={t('projects.descriptionPlaceholder')}
               />
             </Field>
@@ -1589,7 +1720,7 @@ function ProjectFlowsContent({
               <FieldLabel>{t('projects.flow.nameLabel')}</FieldLabel>
               <Input
                 value={draftName}
-                onChange={event => {
+                onChange={(event) => {
                   setDraftName(event.target.value)
                   setDirty(true)
                 }}
@@ -1601,7 +1732,7 @@ function ProjectFlowsContent({
               <Textarea
                 rows={3}
                 value={draftDescription}
-                onChange={event => {
+                onChange={(event) => {
                   setDraftDescription(event.target.value)
                   setDirty(true)
                 }}

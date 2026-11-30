@@ -60,25 +60,11 @@ const VALID_VIEWS = new Set<ProjectSubTab>([
   'settings',
 ])
 
-const VALID_EPIC_TABS = new Set<EpicDetailTab>([
-  'spec',
-  'criteria',
-  'design',
-  'contract',
-  'tickets',
-])
+const VALID_EPIC_TABS = new Set<EpicDetailTab>(['spec', 'criteria', 'design', 'contract', 'tickets'])
 
-const VALID_RAIL_TABS = new Set<EpicRailTab>([
-  'pipeline',
-  'criteria',
-  'discussion',
-])
+const VALID_RAIL_TABS = new Set<EpicRailTab>(['pipeline', 'criteria', 'discussion'])
 
-const VALID_REPORT_TABS = new Set<ProjectReportTab>([
-  'burndown',
-  'velocity',
-  'flow',
-])
+const VALID_REPORT_TABS = new Set<ProjectReportTab>(['burndown', 'velocity', 'flow'])
 
 export function readProjectUrlState(search: string): ProjectUrlState {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
@@ -210,9 +196,7 @@ export function buildProjectBreadcrumbs(input: ProjectBreadcrumbInput): ProjectB
       {
         id: 'spec-epic',
         label: input.activeEpicLabel,
-        ...(activeTab !== 'spec'
-          ? { action: { type: 'epicTab', tab: 'spec' } as const, testId: 'breadcrumb-project-epic-link' }
-          : {}),
+        ...(activeTab !== 'spec' ? { action: { type: 'epicTab', tab: 'spec' } as const, testId: 'breadcrumb-project-epic-link' } : {}),
       },
       { id: 'spec-tab', label: t(EPIC_TAB_LABEL_KEY[activeTab]) },
     ]

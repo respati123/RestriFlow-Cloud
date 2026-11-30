@@ -1,6 +1,6 @@
-import { useMemo, useState, type RefObject } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Archive, ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { type RefObject, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,8 +8,8 @@ import { ProgressBar } from '@/components/ui/issue-indicators'
 import { IssueDropZone } from '@/components/ui/project-dnd'
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { STORY_POINTS, type Issue, type MemberOption, type SprintWithIssues, type StoryPoints } from '../models/portal.model'
 import type { CreateIssueError, ProjectsViewModel } from '../hooks/use-projects.viewmodel'
+import { type Issue, type MemberOption, type SprintWithIssues, STORY_POINTS, type StoryPoints } from '../models/portal.model'
 import { computeSprintProgress } from '../utils/project-issues.utils'
 import { InlineIssueRow } from './project-issues.view'
 import { EmptyView, ErrorView, RowsSkeleton } from './state.view'
@@ -25,9 +25,9 @@ export function ProjectBacklogView({
 }) {
   const { t } = useTranslation()
   const [backlogQuickTitle, setBacklogQuickTitle] = useState('')
-  const epicsById = useMemo(() => new Map(vm.epicList.map(epic => [epic.id, epic])), [vm.epicList])
+  const epicsById = useMemo(() => new Map(vm.epicList.map((epic) => [epic.id, epic])), [vm.epicList])
 
-  const assignableSprints = vm.sprints.filter(sprint => sprint.status !== 'closed')
+  const assignableSprints = vm.sprints.filter((sprint) => sprint.status !== 'closed')
   // Closed sprints are the archive: hidden until asked for, so the backlog starts with the work in progress.
   const [showArchived, setShowArchived] = useState(false)
   const archivedCount = vm.sprints.length - assignableSprints.length
@@ -36,7 +36,7 @@ export function ProjectBacklogView({
 
   const handleDropToBacklog = (issueId: string) => {
     if (!vm.canEdit) return
-    const issue = vm.allWorkIssues.find(item => item.id === issueId)
+    const issue = vm.allWorkIssues.find((item) => item.id === issueId)
     if (!issue) return
     void vm.moveIssueToSprint(issue, null)
   }
@@ -44,10 +44,7 @@ export function ProjectBacklogView({
   const submitQuickBacklog = () => {
     const trimmed = backlogQuickTitle.trim()
     if (!trimmed) return
-    vm.createIssue.mutate(
-      { type: 'task', title: trimmed, priority: 'medium' },
-      { onSuccess: () => setBacklogQuickTitle('') },
-    )
+    vm.createIssue.mutate({ type: 'task', title: trimmed, priority: 'medium' }, { onSuccess: () => setBacklogQuickTitle('') })
   }
 
   return (
@@ -57,12 +54,12 @@ export function ProjectBacklogView({
           <Input
             ref={searchInputRef}
             value={vm.search}
-            onChange={event => vm.setSearch(event.target.value)}
+            onChange={(event) => vm.setSearch(event.target.value)}
             placeholder={t('projects.searchPlaceholder')}
             className="h-8 w-full bg-card sm:w-52"
             data-testid="project-search-input"
           />
-          <Select value={vm.typeFilter} onValueChange={value => vm.setTypeFilter(value as typeof vm.typeFilter)}>
+          <Select value={vm.typeFilter} onValueChange={(value) => vm.setTypeFilter(value as typeof vm.typeFilter)}>
             <SelectTrigger className="h-8 w-32 bg-card text-xs" data-testid="project-type-filter">
               <SelectValue />
             </SelectTrigger>
@@ -79,7 +76,7 @@ export function ProjectBacklogView({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('projects.allEpics')}</SelectItem>
-              {vm.epicList.map(epic => (
+              {vm.epicList.map((epic) => (
                 <SelectItem key={epic.id} value={epic.id}>
                   {`${epic.featureCode ?? epic.key} · ${epic.title}`}
                 </SelectItem>
@@ -95,7 +92,7 @@ export function ProjectBacklogView({
               size="sm"
               className="h-8 cursor-pointer gap-1.5 text-xs"
               aria-pressed={showArchived}
-              onClick={() => setShowArchived(value => !value)}
+              onClick={() => setShowArchived((value) => !value)}
               data-testid="project-backlog-archive-toggle"
             >
               <Archive className="size-3.5" />
@@ -133,104 +130,90 @@ export function ProjectBacklogView({
         <ErrorView error={vm.backlog.error} retry={() => void vm.backlog.refetch()} />
       ) : (
         <>
-      {visibleSprints.map(sprint => (
-        <SprintContainer
-          key={sprint.id}
-          vm={vm}
-          sprint={sprint}
-          members={members}
-          epicsById={epicsById}
-        />
-      ))}
+          {visibleSprints.map((sprint) => (
+            <SprintContainer key={sprint.id} vm={vm} sprint={sprint} members={members} epicsById={epicsById} />
+          ))}
 
-      <IssueDropZone
-        disabled={!vm.canEdit}
-        onDropIssue={handleDropToBacklog}
-        className="overflow-hidden rounded-lg border border-border bg-card"
-        data-testid="project-backlog-card"
-      >
-        <ProjectRow className="justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2.5">
-          <ProjectRow className="gap-2">
-            <ProjectText className="text-sm font-medium text-foreground">{t('projects.backlogLabel')}</ProjectText>
-            <Badge variant="secondary" className="font-mono text-xs font-normal">
-              {filteredBacklog.length}
-            </Badge>
-          </ProjectRow>
-          {vm.canEdit && (
-            <ProjectText className="hidden text-xs text-muted-foreground sm:inline">
-              {t('projects.dragToSprintHint')}
-            </ProjectText>
-          )}
-        </ProjectRow>
+          <IssueDropZone
+            disabled={!vm.canEdit}
+            onDropIssue={handleDropToBacklog}
+            className="overflow-hidden rounded-lg border border-border bg-card"
+            data-testid="project-backlog-card"
+          >
+            <ProjectRow className="justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2.5">
+              <ProjectRow className="gap-2">
+                <ProjectText className="text-sm font-medium text-foreground">{t('projects.backlogLabel')}</ProjectText>
+                <Badge variant="secondary" className="font-mono text-xs font-normal">
+                  {filteredBacklog.length}
+                </Badge>
+              </ProjectRow>
+              {vm.canEdit && (
+                <ProjectText className="hidden text-xs text-muted-foreground sm:inline">{t('projects.dragToSprintHint')}</ProjectText>
+              )}
+            </ProjectRow>
 
-        {filteredBacklog.length === 0 ? (
-          <ProjectPane className="p-6">
-            <EmptyView title={t('projects.emptyBacklogTitle')} description={t('projects.emptyBacklogDescription')} />
-          </ProjectPane>
-        ) : (
-          <ProjectStack>
-            {filteredBacklog.map(issue => (
-              <InlineIssueRow
-                key={issue.id}
-                issue={issue}
-                vm={vm}
-                members={members}
-                epicsById={epicsById}
-                draggable
-                testId={`project-backlog-row-${issue.key}`}
-                trailing={
-                  vm.isApprover && assignableSprints.length > 0 ? (
-                    <ProjectPane onClick={event => event.stopPropagation()}>
-                      <Select
-                        value=""
-                        onValueChange={sprintId => vm.addSprintItem.mutate({ sprintId, issueId: issue.id })}
-                      >
-                        <SelectTrigger className="h-7 w-32 text-xs" data-testid={`project-assign-sprint-${issue.key}`}>
-                          <SelectValue placeholder={t('projects.moveToSprint')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {assignableSprints.map(sprint => (
-                            <SelectItem key={sprint.id} value={sprint.id}>{sprint.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </ProjectPane>
-                  ) : null
-                }
-              />
-            ))}
-          </ProjectStack>
-        )}
-
-        {vm.canEdit && (
-          <ProjectRow className="gap-2 border-t border-border/70 bg-muted/20 px-3 py-2">
-            <Plus className="size-3.5 shrink-0 text-muted-foreground" />
-            <Input
-              value={backlogQuickTitle}
-              onChange={event => setBacklogQuickTitle(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  submitQuickBacklog()
-                }
-              }}
-              placeholder={t('projects.quickAddPlaceholder')}
-              className="h-7 flex-1 border-0 bg-transparent px-1 text-xs shadow-none focus-visible:ring-0"
-              data-testid="project-backlog-quick-add"
-            />
-            {backlogQuickTitle.trim() && (
-              <Button
-                size="sm"
-                className="h-7 cursor-pointer text-xs"
-                disabled={vm.createIssue.isPending}
-                onClick={submitQuickBacklog}
-              >
-                {t('projects.addChecklistItem')}
-              </Button>
+            {filteredBacklog.length === 0 ? (
+              <ProjectPane className="p-6">
+                <EmptyView title={t('projects.emptyBacklogTitle')} description={t('projects.emptyBacklogDescription')} />
+              </ProjectPane>
+            ) : (
+              <ProjectStack>
+                {filteredBacklog.map((issue) => (
+                  <InlineIssueRow
+                    key={issue.id}
+                    issue={issue}
+                    vm={vm}
+                    members={members}
+                    epicsById={epicsById}
+                    draggable
+                    testId={`project-backlog-row-${issue.key}`}
+                    trailing={
+                      vm.isApprover && assignableSprints.length > 0 ? (
+                        <ProjectPane onClick={(event) => event.stopPropagation()}>
+                          <Select value="" onValueChange={(sprintId) => vm.addSprintItem.mutate({ sprintId, issueId: issue.id })}>
+                            <SelectTrigger className="h-7 w-32 text-xs" data-testid={`project-assign-sprint-${issue.key}`}>
+                              <SelectValue placeholder={t('projects.moveToSprint')} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {assignableSprints.map((sprint) => (
+                                <SelectItem key={sprint.id} value={sprint.id}>
+                                  {sprint.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </ProjectPane>
+                      ) : null
+                    }
+                  />
+                ))}
+              </ProjectStack>
             )}
-          </ProjectRow>
-        )}
-      </IssueDropZone>
+
+            {vm.canEdit && (
+              <ProjectRow className="gap-2 border-t border-border/70 bg-muted/20 px-3 py-2">
+                <Plus className="size-3.5 shrink-0 text-muted-foreground" />
+                <Input
+                  value={backlogQuickTitle}
+                  onChange={(event) => setBacklogQuickTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      submitQuickBacklog()
+                    }
+                  }}
+                  placeholder={t('projects.quickAddPlaceholder')}
+                  className="h-7 flex-1 border-0 bg-transparent px-1 text-xs shadow-none focus-visible:ring-0"
+                  data-testid="project-backlog-quick-add"
+                />
+                {backlogQuickTitle.trim() && (
+                  <Button size="sm" className="h-7 cursor-pointer text-xs" disabled={vm.createIssue.isPending} onClick={submitQuickBacklog}>
+                    {t('projects.addChecklistItem')}
+                  </Button>
+                )}
+              </ProjectRow>
+            )}
+          </IssueDropZone>
         </>
       )}
     </ProjectStack>
@@ -260,7 +243,7 @@ function SprintContainer({
 
   const handleDropToSprint = (issueId: string) => {
     if (!vm.canEdit || sprint.status === 'closed') return
-    const issue = vm.allWorkIssues.find(item => item.id === issueId)
+    const issue = vm.allWorkIssues.find((item) => item.id === issueId)
     if (!issue) return
     void vm.moveIssueToSprint(issue, sprint.id)
   }
@@ -276,7 +259,7 @@ function SprintContainer({
           setQuickTitle('')
           setQuickPoints(null)
         },
-        onError: error => setQuickError({ message: error.message, issueId: (error as CreateIssueError).createdIssue?.id ?? null }),
+        onError: (error) => setQuickError({ message: error.message, issueId: (error as CreateIssueError).createdIssue?.id ?? null }),
       },
     )
   }
@@ -295,7 +278,7 @@ function SprintContainer({
             variant="ghost"
             size="icon-sm"
             className="size-6 shrink-0 cursor-pointer"
-            onClick={() => setCollapsed(value => !value)}
+            onClick={() => setCollapsed((value) => !value)}
           >
             {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
           </Button>
@@ -311,9 +294,7 @@ function SprintContainer({
         <ProjectRow className="shrink-0 gap-3">
           <ProjectStack className="w-32 gap-1">
             <ProjectRow className="justify-between gap-2">
-              <ProjectText className="text-xs text-muted-foreground">
-                {`${progress.done}/${progress.total}`}
-              </ProjectText>
+              <ProjectText className="text-xs text-muted-foreground">{`${progress.done}/${progress.total}`}</ProjectText>
               <ProjectText className="font-mono text-xs text-muted-foreground">
                 {t('projects.pointsShort', { count: progress.pointsTotal })}
               </ProjectText>
@@ -354,7 +335,7 @@ function SprintContainer({
             </ProjectPane>
           ) : (
             <ProjectStack>
-              {issues.map(issue => (
+              {issues.map((issue) => (
                 <InlineIssueRow
                   key={issue.id}
                   issue={issue}
@@ -369,7 +350,7 @@ function SprintContainer({
                         variant="ghost"
                         size="sm"
                         className="h-7 cursor-pointer text-xs text-muted-foreground"
-                        onClick={event => {
+                        onClick={(event) => {
                           event.stopPropagation()
                           vm.removeSprintItem.mutate({ sprintId: sprint.id, issueRef: issue.id })
                         }}
@@ -389,8 +370,8 @@ function SprintContainer({
               <Plus className="size-3.5 shrink-0 text-muted-foreground" />
               <Input
                 value={quickTitle}
-                onChange={event => setQuickTitle(event.target.value)}
-                onKeyDown={event => {
+                onChange={(event) => setQuickTitle(event.target.value)}
+                onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault()
                     submitQuickSprintIssue()
@@ -401,13 +382,22 @@ function SprintContainer({
               />
               {quickTitle.trim() && (
                 <>
-                  <Select value={quickPoints === null ? undefined : String(quickPoints)} onValueChange={value => setQuickPoints(Number(value) as StoryPoints)}>
-                    <SelectTrigger className="h-7 w-28 bg-card text-xs" aria-label={t('projects.pointsLabel')} data-testid={`sprint-quick-points-${sprint.id}`}>
+                  <Select
+                    value={quickPoints === null ? undefined : String(quickPoints)}
+                    onValueChange={(value) => setQuickPoints(Number(value) as StoryPoints)}
+                  >
+                    <SelectTrigger
+                      className="h-7 w-28 bg-card text-xs"
+                      aria-label={t('projects.pointsLabel')}
+                      data-testid={`sprint-quick-points-${sprint.id}`}
+                    >
                       <SelectValue placeholder={t('projects.quickAddPointsPlaceholder')} />
                     </SelectTrigger>
                     <SelectContent>
-                      {STORY_POINTS.map(point => (
-                        <SelectItem key={point} value={String(point)}>{t('projects.pointsShort', { count: point })}</SelectItem>
+                      {STORY_POINTS.map((point) => (
+                        <SelectItem key={point} value={String(point)}>
+                          {t('projects.pointsShort', { count: point })}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -425,7 +415,11 @@ function SprintContainer({
             </ProjectRow>
           )}
           {quickError && (
-            <ProjectRow className="flex-wrap gap-2 border-t border-border/70 bg-muted/20 px-3 py-2" role="alert" data-testid={`sprint-quick-error-${sprint.id}`}>
+            <ProjectRow
+              className="flex-wrap gap-2 border-t border-border/70 bg-muted/20 px-3 py-2"
+              role="alert"
+              data-testid={`sprint-quick-error-${sprint.id}`}
+            >
               <ProjectText className="min-w-0 flex-1 text-xs text-destructive">
                 {quickError.issueId
                   ? t('projects.quickAddNotInSprint', { sprint: sprint.name, reason: quickError.message })

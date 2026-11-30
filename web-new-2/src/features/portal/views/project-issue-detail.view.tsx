@@ -1,5 +1,4 @@
-import { useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
+import { cn } from 'cn'
 import {
   AlignLeft,
   CalendarDays,
@@ -18,21 +17,15 @@ import {
   UserRound,
   Zap,
 } from 'lucide-react'
-import { cn } from 'cn'
+import { type ComponentType, type ReactNode, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AttachmentTile } from '@/components/ui/attachment-tile'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -43,9 +36,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { issueTypeTone, priorityTone, roleTone, statusTone, toneChip, toneText } from '@/components/ui/tone'
-import { STORY_POINTS } from '../models/portal.model'
-import type { Issue, IssuePriority, IssueStatus, MemberOption, StoryPoints } from '../models/portal.model'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
+import type { Issue, IssuePriority, IssueStatus, MemberOption, StoryPoints } from '../models/portal.model'
+import { STORY_POINTS } from '../models/portal.model'
 import { agentBrief } from '../utils/agent-brief.utils'
 import { ReadinessBadge } from './epic-tickets.view'
 import { IssueActivityView } from './issue-activity.view'
@@ -61,13 +54,7 @@ const INLINE_TRIGGER =
 const INLINE_INPUT =
   'h-8 w-fit border-transparent bg-transparent px-2 text-sm shadow-none hover:bg-accent focus-visible:border-ring disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent dark:bg-transparent'
 
-export function ProjectIssueDetailView({
-  vm,
-  members,
-}: {
-  vm: ProjectsViewModel
-  members: MemberOption[]
-}) {
+export function ProjectIssueDetailView({ vm, members }: { vm: ProjectsViewModel; members: MemberOption[] }) {
   const issue = vm.selectedIssue
   if (!issue) return null
   return <ProjectIssueDetailContent key={issue.id} vm={vm} members={members} issue={issue} />
@@ -108,9 +95,9 @@ function IssueTitleInput({
     <Textarea
       value={title}
       rows={1}
-      onChange={event => setDraft(event.target.value.replace(/\n/g, ' '))}
+      onChange={(event) => setDraft(event.target.value.replace(/\n/g, ' '))}
       onBlur={submit}
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault()
           submit()
@@ -152,7 +139,7 @@ function IssueTextareaField({
       </ProjectRow>
       <Textarea
         value={value}
-        onChange={event => setDraft(event.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
           if (value !== serverValue) onCommit(value, () => setDraft(null))
           else setDraft(null)
@@ -180,8 +167,8 @@ function ChecklistAddRow({ issueId, vm }: { issueId: string; vm: ProjectsViewMod
       <Plus className="size-4 shrink-0 text-muted-foreground" />
       <Input
         value={draft}
-        onChange={event => setDraft(event.target.value)}
-        onKeyDown={event => {
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
           if (event.key === 'Enter' && draft.trim()) {
             event.preventDefault()
             submit()
@@ -192,7 +179,13 @@ function ChecklistAddRow({ issueId, vm }: { issueId: string; vm: ProjectsViewMod
         data-testid="project-checklist-input"
       />
       {draft.trim() && (
-        <Button size="sm" className="h-7 cursor-pointer text-xs" disabled={vm.addChecklistItem.isPending} onClick={submit} data-testid="project-checklist-add">
+        <Button
+          size="sm"
+          className="h-7 cursor-pointer text-xs"
+          disabled={vm.addChecklistItem.isPending}
+          onClick={submit}
+          data-testid="project-checklist-add"
+        >
           {t('projects.addChecklistItem')}
         </Button>
       )}
@@ -211,7 +204,12 @@ function ReadinessOverrideDialogBody({ issueId, vm, onClose }: { issueId: string
       </DialogHeader>
       <Field>
         <FieldLabel>{t('projects.reasonLabel')}</FieldLabel>
-        <Textarea value={overrideReason} onChange={event => setOverrideReason(event.target.value)} rows={3} data-testid="project-override-reason-input" />
+        <Textarea
+          value={overrideReason}
+          onChange={(event) => setOverrideReason(event.target.value)}
+          rows={3}
+          data-testid="project-override-reason-input"
+        />
       </Field>
       {vm.setReadinessOverride.error && <FieldError>{vm.setReadinessOverride.error.message}</FieldError>}
       <DialogFooter>
@@ -239,8 +237,12 @@ function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
   const [files, setFiles] = useState<Array<{ id: string; name: string; size: number }>>([])
   const addFiles = (list: FileList | null) => {
     if (!list) return
-    const picked = Array.from(list).map(file => ({ id: `${file.name}-${file.size}-${file.lastModified}`, name: file.name, size: file.size }))
-    setFiles(current => [...current, ...picked.filter(file => !current.some(item => item.id === file.id))])
+    const picked = Array.from(list).map((file) => ({
+      id: `${file.name}-${file.size}-${file.lastModified}`,
+      name: file.name,
+      size: file.size,
+    }))
+    setFiles((current) => [...current, ...picked.filter((file) => !current.some((item) => item.id === file.id))])
   }
   return (
     <ProjectStack className="gap-2.5" data-testid="project-detail-attachments">
@@ -249,19 +251,25 @@ function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
           <Paperclip className="size-4" />
           <ProjectText>{t('projects.detail.attachments', { count: files.length })}</ProjectText>
         </ProjectRow>
-        <Button variant="ghost" size="sm" className="h-7 cursor-pointer gap-1.5 text-xs text-primary" disabled title={t('projects.detail.attachmentsSoon')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 cursor-pointer gap-1.5 text-xs text-primary"
+          disabled
+          title={t('projects.detail.attachmentsSoon')}
+        >
           <Download className="size-3.5" />
           {t('projects.detail.downloadAll')}
         </Button>
       </ProjectRow>
       <ProjectRow className="flex-wrap gap-2">
-        {files.map(file => (
+        {files.map((file) => (
           <AttachmentTile
             key={file.id}
             name={file.name}
             size={file.size}
             meta={<ProjectText className={cn('text-xs', toneText.amber)}>{t('projects.detail.notUploaded')}</ProjectText>}
-            onRemove={() => setFiles(current => current.filter(item => item.id !== file.id))}
+            onRemove={() => setFiles((current) => current.filter((item) => item.id !== file.id))}
             removeLabel={t('projects.detail.removeAttachment')}
           />
         ))}
@@ -277,7 +285,16 @@ function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
             >
               <Plus className="size-4" />
             </Button>
-            <Input ref={pickerRef} type="file" multiple className="hidden" onChange={event => { addFiles(event.target.files); event.target.value = '' }} />
+            <Input
+              ref={pickerRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(event) => {
+                addFiles(event.target.files)
+                event.target.value = ''
+              }}
+            />
           </>
         )}
       </ProjectRow>
@@ -290,8 +307,8 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   const { t } = useTranslation()
   const ticket = vm.selectedTicket.data
   const project = vm.activeProject
-  const parentEpic = issue.parentId ? vm.epicList.find(epic => epic.id === issue.parentId) ?? null : null
-  const currentSprintId = vm.sprints.find(s => s.issues.some(item => item.id === issue.id))?.id ?? issue.sprintId ?? null
+  const parentEpic = issue.parentId ? (vm.epicList.find((epic) => epic.id === issue.parentId) ?? null) : null
+  const currentSprintId = vm.sprints.find((s) => s.issues.some((item) => item.id === issue.id))?.id ?? issue.sprintId ?? null
 
   const [briefCopied, setBriefCopied] = useState(false)
   const [overrideOpen, setOverrideOpen] = useState(false)
@@ -300,8 +317,8 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   const [dueDateDraft, setDueDateDraft] = useState<string | null>(null)
   const [dateOrderError, setDateOrderError] = useState(false)
 
-  const startDate = startDateDraft ?? (issue.startDate ?? '')
-  const dueDate = dueDateDraft ?? (issue.dueDate ?? '')
+  const startDate = startDateDraft ?? issue.startDate ?? ''
+  const dueDate = dueDateDraft ?? issue.dueDate ?? ''
 
   const patchField = (patch: Parameters<typeof vm.updateIssue.mutate>[0]['patch']) => {
     if (patch.status === 'in_progress' && ticket && !ticket.readiness.startable) setHumanNotReadyWarning(true)
@@ -318,7 +335,15 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
     if (nextStart !== (issue.startDate ?? '')) patch.startDate = nextStart || null
     if (nextDue !== (issue.dueDate ?? '')) patch.dueDate = nextDue || null
     if (Object.keys(patch).length > 0) {
-      vm.updateIssue.mutate({ ref: issue.id, patch }, { onSettled: () => { setStartDateDraft(null); setDueDateDraft(null) } })
+      vm.updateIssue.mutate(
+        { ref: issue.id, patch },
+        {
+          onSettled: () => {
+            setStartDateDraft(null)
+            setDueDateDraft(null)
+          },
+        },
+      )
     }
   }
 
@@ -336,7 +361,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   }
 
   const checklistItems = vm.checklist.data ?? []
-  const checklistDone = checklistItems.filter(item => item.done).length
+  const checklistDone = checklistItems.filter((item) => item.done).length
   const checklistPercent = checklistItems.length > 0 ? Math.round((checklistDone / checklistItems.length) * 100) : 0
   const commentCount = vm.selectedIssueComments.data?.length ?? 0
   const canOverride = !!ticket && vm.isTechLead && !ticket.readiness.ready && !ticket.readiness.override
@@ -345,11 +370,16 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
   return (
     <>
-      <Dialog open onOpenChange={open => { if (!open) vm.setSelectedIssueId(null) }}>
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) vm.setSelectedIssueId(null)
+        }}
+      >
         <DialogContent
           className="flex h-[min(90vh,860px)] flex-col gap-0 p-0 sm:max-w-4xl"
           // Opening the popup should not light up the first breadcrumb link; focus stays inside it for the keyboard.
-          onOpenAutoFocus={event => event.preventDefault()}
+          onOpenAutoFocus={(event) => event.preventDefault()}
           data-testid="project-issue-detail-sheet"
         >
           <ProjectRow className="min-h-14 flex-wrap justify-between gap-2 border-b border-border px-6 py-3 pr-14">
@@ -358,16 +388,30 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
               {parentEpic && (
                 <>
                   <ProjectText className="text-xs">/</ProjectText>
-                  <Button type="button" variant="ghost" size="sm" className="h-6 cursor-pointer px-1.5 font-mono text-xs text-muted-foreground" onClick={openEpic}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 cursor-pointer px-1.5 font-mono text-xs text-muted-foreground"
+                    onClick={openEpic}
+                  >
                     {parentEpic.featureCode ?? parentEpic.key}
                   </Button>
                 </>
               )}
               <ProjectText className="text-xs">/</ProjectText>
               <IssueTypeIcon type={issue.type} />
-              <ProjectText className="font-mono text-xs font-medium text-foreground">{issue.ticketCode ?? issue.featureCode ?? issue.key}</ProjectText>
-              <Badge variant="secondary" className={`text-xs font-normal ${toneChip[issueTypeTone(issue.type)]}`}>{t(`projects.type.${issue.type}`)}</Badge>
-              {!issue.publishedAt && <Badge variant="outline" className="text-xs font-normal">{t('projects.draftBadge')}</Badge>}
+              <ProjectText className="font-mono text-xs font-medium text-foreground">
+                {issue.ticketCode ?? issue.featureCode ?? issue.key}
+              </ProjectText>
+              <Badge variant="secondary" className={`text-xs font-normal ${toneChip[issueTypeTone(issue.type)]}`}>
+                {t(`projects.type.${issue.type}`)}
+              </Badge>
+              {!issue.publishedAt && (
+                <Badge variant="outline" className="text-xs font-normal">
+                  {t('projects.draftBadge')}
+                </Badge>
+              )}
               {ticket && <ReadinessBadge readiness={ticket.readiness} />}
             </ProjectRow>
             <ProjectRow className="gap-1.5">
@@ -375,14 +419,27 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                 {vm.updateIssue.isPending ? t('common.saving') : t('projects.savedIndicator')}
               </ProjectText>
               {!issue.publishedAt && vm.isApprover && (
-                <Button variant="outline" size="sm" className="h-7 cursor-pointer text-xs" disabled={vm.publishIssue.isPending} onClick={() => vm.publishIssue.mutate(issue.id)} data-testid="project-detail-publish">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 cursor-pointer text-xs"
+                  disabled={vm.publishIssue.isPending}
+                  onClick={() => vm.publishIssue.mutate(issue.id)}
+                  data-testid="project-detail-publish"
+                >
                   {t('projects.publishAction')}
                 </Button>
               )}
               {hasMenu && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="icon" variant="ghost" className="size-8 cursor-pointer text-muted-foreground" aria-label={t('projects.comments.moreActions')} data-testid="project-detail-menu">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8 cursor-pointer text-muted-foreground"
+                      aria-label={t('projects.comments.moreActions')}
+                      data-testid="project-detail-menu"
+                    >
                       <Ellipsis className="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -393,12 +450,23 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                       </DropdownMenuItem>
                     )}
                     {canOverride && (
-                      <DropdownMenuItem onSelect={() => { vm.setReadinessOverride.reset(); setOverrideOpen(true) }} data-testid="project-detail-override-open">
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          vm.setReadinessOverride.reset()
+                          setOverrideOpen(true)
+                        }}
+                        data-testid="project-detail-override-open"
+                      >
                         {t('projects.overrideReadinessAction')}
                       </DropdownMenuItem>
                     )}
                     {canClearOverride && (
-                      <DropdownMenuItem variant="destructive" disabled={vm.clearReadinessOverride.isPending} onSelect={() => vm.clearReadinessOverride.mutate(issue.id)} data-testid="project-detail-override-clear">
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={vm.clearReadinessOverride.isPending}
+                        onSelect={() => vm.clearReadinessOverride.mutate(issue.id)}
+                        data-testid="project-detail-override-clear"
+                      >
                         {t('projects.clearOverrideAction')}
                       </DropdownMenuItem>
                     )}
@@ -423,22 +491,33 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
               <IssueTitleInput
                 value={issue.title}
                 canEdit={vm.canEdit}
-                onCommit={(nextTitle, clearDraft) => vm.updateIssue.mutate({ ref: issue.id, patch: { title: nextTitle } }, { onSettled: clearDraft })}
+                onCommit={(nextTitle, clearDraft) =>
+                  vm.updateIssue.mutate({ ref: issue.id, patch: { title: nextTitle } }, { onSettled: clearDraft })
+                }
               />
 
-              <ProjectPane className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5" data-testid="project-detail-properties">
+              <ProjectPane
+                className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5"
+                data-testid="project-detail-properties"
+              >
                 {issue.type !== 'epic' && (
                   <PropertyRow icon={CircleDot} label={t('projects.statusLabel')}>
-                    <Select value={issue.status ?? ''} disabled={!vm.canEdit} onValueChange={value => patchField({ status: value as IssueStatus })}>
+                    <Select
+                      value={issue.status ?? ''}
+                      disabled={!vm.canEdit}
+                      onValueChange={(value) => patchField({ status: value as IssueStatus })}
+                    >
                       <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-status">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {statusesForType(issue.type).map(status => (
+                        {statusesForType(issue.type).map((status) => (
                           <SelectItem key={status} value={status}>
                             <ProjectRow className="gap-2">
                               <StatusIcon status={status} />
-                              <ProjectText className={cn('font-medium', toneText[statusTone(status)])}>{t(`projects.status.${status}`)}</ProjectText>
+                              <ProjectText className={cn('font-medium', toneText[statusTone(status)])}>
+                                {t(`projects.status.${status}`)}
+                              </ProjectText>
                             </ProjectRow>
                           </SelectItem>
                         ))}
@@ -448,12 +527,16 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                 )}
 
                 <PropertyRow icon={Flag} label={t('projects.priorityLabel')}>
-                  <Select value={issue.priority} disabled={!vm.canEdit} onValueChange={value => patchField({ priority: value as IssuePriority })}>
+                  <Select
+                    value={issue.priority}
+                    disabled={!vm.canEdit}
+                    onValueChange={(value) => patchField({ priority: value as IssuePriority })}
+                  >
                     <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-priority">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {PRIORITIES.map(priority => (
+                      {PRIORITIES.map((priority) => (
                         <SelectItem key={priority} value={priority}>
                           <Badge variant="secondary" className={cn('gap-1 font-normal', toneChip[priorityTone(priority)])}>
                             <PriorityIcon priority={priority} className="size-3" />
@@ -466,7 +549,11 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                 </PropertyRow>
 
                 <PropertyRow icon={UserRound} label={t('projects.assigneeLabel')}>
-                  <Select value={issue.assigneeId ?? 'unassigned'} disabled={!vm.canEdit} onValueChange={value => patchField({ assigneeId: value === 'unassigned' ? null : value })}>
+                  <Select
+                    value={issue.assigneeId ?? 'unassigned'}
+                    disabled={!vm.canEdit}
+                    onValueChange={(value) => patchField({ assigneeId: value === 'unassigned' ? null : value })}
+                  >
                     <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-assignee">
                       <SelectValue />
                     </SelectTrigger>
@@ -474,7 +561,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                       <SelectItem value="unassigned">
                         <ProjectText className="text-muted-foreground">{t('projects.unassigned')}</ProjectText>
                       </SelectItem>
-                      {members.map(member => (
+                      {members.map((member) => (
                         <SelectItem key={member.id} value={member.id}>
                           <ProjectRow className="gap-2">
                             <Avatar name={member.email} size="sm" className="size-6" />
@@ -494,7 +581,10 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                     max={dueDate || undefined}
                     disabled={!vm.canEdit}
                     aria-label={t('projects.startDateLabel')}
-                    onChange={event => { setStartDateDraft(event.target.value); saveDates(event.target.value, dueDate) }}
+                    onChange={(event) => {
+                      setStartDateDraft(event.target.value)
+                      saveDates(event.target.value, dueDate)
+                    }}
                     className={INLINE_INPUT}
                     data-testid="project-detail-start-date"
                   />
@@ -506,24 +596,39 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                     min={startDate || undefined}
                     disabled={!vm.canEdit}
                     aria-label={t('projects.dueDateLabel')}
-                    onChange={event => { setDueDateDraft(event.target.value); saveDates(startDate, event.target.value) }}
+                    onChange={(event) => {
+                      setDueDateDraft(event.target.value)
+                      saveDates(startDate, event.target.value)
+                    }}
                     className={INLINE_INPUT}
                     data-testid="project-detail-due-date"
                   />
-                  {dateOrderError && <FieldError className="w-full px-2" data-testid="project-detail-date-error">{t('projects.dateOrderError')}</FieldError>}
+                  {dateOrderError && (
+                    <FieldError className="w-full px-2" data-testid="project-detail-date-error">
+                      {t('projects.dateOrderError')}
+                    </FieldError>
+                  )}
                 </PropertyRow>
 
                 {project?.mode === 'scrum' && issue.type !== 'epic' && (
                   <PropertyRow icon={Zap} label={t('projects.sprintLabel')}>
-                    <Select value={currentSprintId ?? 'backlog'} disabled={!vm.isApprover} onValueChange={value => void vm.moveIssueToSprint(issue, value === 'backlog' ? null : value)}>
+                    <Select
+                      value={currentSprintId ?? 'backlog'}
+                      disabled={!vm.isApprover}
+                      onValueChange={(value) => void vm.moveIssueToSprint(issue, value === 'backlog' ? null : value)}
+                    >
                       <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-sprint">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="backlog">{t('projects.noSprint')}</SelectItem>
-                        {vm.sprints.filter(s => s.status !== 'closed').map(sprint => (
-                          <SelectItem key={sprint.id} value={sprint.id}>{sprint.name}</SelectItem>
-                        ))}
+                        {vm.sprints
+                          .filter((s) => s.status !== 'closed')
+                          .map((sprint) => (
+                            <SelectItem key={sprint.id} value={sprint.id}>
+                              {sprint.name}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                   </PropertyRow>
@@ -531,16 +636,22 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
                 {issue.type !== 'epic' && (
                   <PropertyRow icon={Layers} label={t('projects.epicLabel')}>
-                    <Select value={issue.parentId ?? 'none'} disabled={!vm.canEdit} onValueChange={value => patchField({ parentId: value === 'none' ? null : value })}>
+                    <Select
+                      value={issue.parentId ?? 'none'}
+                      disabled={!vm.canEdit}
+                      onValueChange={(value) => patchField({ parentId: value === 'none' ? null : value })}
+                    >
                       <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-epic">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">{t('projects.noEpic')}</SelectItem>
-                        {vm.epicList.map(epic => (
+                        {vm.epicList.map((epic) => (
                           <SelectItem key={epic.id} value={epic.id}>
                             <ProjectRow className="min-w-0 gap-2">
-                              <Badge variant="secondary" className={`font-mono font-normal ${toneChip.violet}`}>{epic.featureCode ?? epic.key}</Badge>
+                              <Badge variant="secondary" className={`font-mono font-normal ${toneChip.violet}`}>
+                                {epic.featureCode ?? epic.key}
+                              </Badge>
                               <ProjectText className="truncate">{epic.title}</ProjectText>
                             </ProjectRow>
                           </SelectItem>
@@ -555,17 +666,22 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                     {vm.isApprover ? (
                       <Select
                         value={issue.releaseId ?? 'none'}
-                        disabled={vm.releaseList.find(rel => rel.id === issue.releaseId)?.status === 'released'}
-                        onValueChange={value => patchField({ releaseId: value === 'none' ? null : value })}
+                        disabled={vm.releaseList.find((rel) => rel.id === issue.releaseId)?.status === 'released'}
+                        onValueChange={(value) => patchField({ releaseId: value === 'none' ? null : value })}
                       >
                         <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-release">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none">{t('projects.releases.unreleased')}</SelectItem>
-                          {vm.releaseList.filter(rel => rel.status === 'planned' || rel.id === issue.releaseId).map(rel => (
-                            <SelectItem key={rel.id} value={rel.id}>{`${rel.name} (${t(`projects.releases.status.${rel.status}`)})`}</SelectItem>
-                          ))}
+                          {vm.releaseList
+                            .filter((rel) => rel.status === 'planned' || rel.id === issue.releaseId)
+                            .map((rel) => (
+                              <SelectItem
+                                key={rel.id}
+                                value={rel.id}
+                              >{`${rel.name} (${t(`projects.releases.status.${rel.status}`)})`}</SelectItem>
+                            ))}
                         </SelectContent>
                       </Select>
                     ) : (
@@ -576,14 +692,20 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
                 {issue.type !== 'epic' && issue.type !== 'subtask' && (
                   <PropertyRow icon={Gauge} label={t('projects.pointsLabel')}>
-                    <Select value={issue.points ? String(issue.points) : 'none'} disabled={!vm.canEdit} onValueChange={value => patchField({ points: value === 'none' ? null : (Number(value) as StoryPoints) })}>
+                    <Select
+                      value={issue.points ? String(issue.points) : 'none'}
+                      disabled={!vm.canEdit}
+                      onValueChange={(value) => patchField({ points: value === 'none' ? null : (Number(value) as StoryPoints) })}
+                    >
                       <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-points">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">{t('projects.noPoints')}</SelectItem>
-                        {STORY_POINTS.map(point => (
-                          <SelectItem key={point} value={String(point)}>{t('projects.pointsShort', { count: point })}</SelectItem>
+                        {STORY_POINTS.map((point) => (
+                          <SelectItem key={point} value={String(point)}>
+                            {t('projects.pointsShort', { count: point })}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -591,9 +713,19 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                 )}
 
                 <PropertyRow icon={Tag} label={t('projects.detail.tags')}>
-                  <Badge variant="secondary" className={cn('mx-1 font-normal', toneChip[issueTypeTone(issue.type)])}>{t(`projects.type.${issue.type}`)}</Badge>
-                  {issue.role && <Badge variant="secondary" className={cn('font-normal', toneChip[roleTone(issue.role)])}>{t(`projects.discipline.${issue.role}`)}</Badge>}
-                  {issue.size && <Badge variant="outline" className="font-mono font-normal">{issue.size}</Badge>}
+                  <Badge variant="secondary" className={cn('mx-1 font-normal', toneChip[issueTypeTone(issue.type)])}>
+                    {t(`projects.type.${issue.type}`)}
+                  </Badge>
+                  {issue.role && (
+                    <Badge variant="secondary" className={cn('font-normal', toneChip[roleTone(issue.role)])}>
+                      {t(`projects.discipline.${issue.role}`)}
+                    </Badge>
+                  )}
+                  {issue.size && (
+                    <Badge variant="outline" className="font-mono font-normal">
+                      {issue.size}
+                    </Badge>
+                  )}
                 </PropertyRow>
               </ProjectPane>
 
@@ -605,7 +737,9 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                 rows={3}
                 canEdit={vm.canEdit}
                 testId="project-detail-description"
-                onCommit={(next, clearDraft) => vm.updateIssue.mutate({ ref: issue.id, patch: { description: next } }, { onSettled: clearDraft })}
+                onCommit={(next, clearDraft) =>
+                  vm.updateIssue.mutate({ ref: issue.id, patch: { description: next } }, { onSettled: clearDraft })
+                }
               />
 
               {issue.type === 'story' && (
@@ -616,7 +750,9 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                   rows={3}
                   canEdit={vm.canEdit}
                   testId="project-detail-ac"
-                  onCommit={(next, clearDraft) => vm.updateIssue.mutate({ ref: issue.id, patch: { acceptanceCriteria: next } }, { onSettled: clearDraft })}
+                  onCommit={(next, clearDraft) =>
+                    vm.updateIssue.mutate({ ref: issue.id, patch: { acceptanceCriteria: next } }, { onSettled: clearDraft })
+                  }
                 />
               )}
 
@@ -629,10 +765,15 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                     </Button>
                   </ProjectRow>
                   {ticket.readiness.override && (
-                    <FieldDescription className={cn('text-xs', toneText.amber)}>{t('projects.readiness.overrideReason', { reason: ticket.readiness.override.reason })}</FieldDescription>
+                    <FieldDescription className={cn('text-xs', toneText.amber)}>
+                      {t('projects.readiness.overrideReason', { reason: ticket.readiness.override.reason })}
+                    </FieldDescription>
                   )}
-                  {ticket.readiness.failing.map(miss => (
-                    <FieldDescription key={miss.item} className="text-xs text-destructive">{`${miss.item}. ${miss.reason}`}</FieldDescription>
+                  {ticket.readiness.failing.map((miss) => (
+                    <FieldDescription
+                      key={miss.item}
+                      className="text-xs text-destructive"
+                    >{`${miss.item}. ${miss.reason}`}</FieldDescription>
                   ))}
                   {ticket.details.goal && (
                     <ProjectStack className="gap-0.5">
@@ -651,17 +792,29 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
               <AttachmentsSection canEdit={vm.canEdit} />
 
-              {(vm.updateIssue.error || vm.publishIssue.error) && <FieldError>{(vm.updateIssue.error ?? vm.publishIssue.error)?.message}</FieldError>}
+              {(vm.updateIssue.error || vm.publishIssue.error) && (
+                <FieldError>{(vm.updateIssue.error ?? vm.publishIssue.error)?.message}</FieldError>
+              )}
 
               <Tabs defaultValue="checklist" className="gap-4">
-                <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border px-0" data-testid="project-issue-feed-tabs">
+                <TabsList
+                  variant="line"
+                  className="w-full justify-start gap-4 border-b border-border px-0"
+                  data-testid="project-issue-feed-tabs"
+                >
                   <TabsTrigger value="checklist" className="flex-none cursor-pointer px-0" data-testid="project-issue-tab-checklist">
                     {t('projects.checklistTitle')}
                   </TabsTrigger>
                   {vm.selectedCommentKind && (
-                    <TabsTrigger value="discussion" className="flex-none cursor-pointer gap-1.5 px-0" data-testid="project-issue-tab-discussion">
+                    <TabsTrigger
+                      value="discussion"
+                      className="flex-none cursor-pointer gap-1.5 px-0"
+                      data-testid="project-issue-tab-discussion"
+                    >
                       {t('projects.comments.title')}
-                      <Badge variant="secondary" className={cn('h-4 px-1.5 text-xs font-normal', commentCount > 0 && toneChip.blue)}>{commentCount}</Badge>
+                      <Badge variant="secondary" className={cn('h-4 px-1.5 text-xs font-normal', commentCount > 0 && toneChip.blue)}>
+                        {commentCount}
+                      </Badge>
                     </TabsTrigger>
                   )}
                   <TabsTrigger value="activity" className="flex-none cursor-pointer px-0" data-testid="project-issue-tab-activity">
@@ -681,15 +834,21 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                       )}
                     </ProjectRow>
                     {checklistItems.length === 0 && <FieldDescription className="text-sm">{t('projects.checklistEmpty')}</FieldDescription>}
-                    {checklistItems.map(item => (
+                    {checklistItems.map((item) => (
                       <ProjectRow key={item.id} className="group/check gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
                         <Checkbox
                           checked={item.done}
                           disabled={!vm.canEdit}
-                          onCheckedChange={checked => vm.toggleChecklistItem.mutate({ ref: issue.id, itemId: item.id, done: checked === true })}
+                          onCheckedChange={(checked) =>
+                            vm.toggleChecklistItem.mutate({ ref: issue.id, itemId: item.id, done: checked === true })
+                          }
                           data-testid={`project-checklist-toggle-${item.id}`}
                         />
-                        <ProjectText className={cn('min-w-0 flex-1', item.done ? 'text-muted-foreground line-through' : 'font-medium text-foreground')}>{item.title}</ProjectText>
+                        <ProjectText
+                          className={cn('min-w-0 flex-1', item.done ? 'text-muted-foreground line-through' : 'font-medium text-foreground')}
+                        >
+                          {item.title}
+                        </ProjectText>
                         {vm.canEdit && (
                           <Button
                             variant="ghost"
@@ -710,7 +869,13 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
                 {vm.selectedCommentKind && (
                   <TabsContent value="discussion">
-                    <IssueCommentsSection vm={vm} targetKind={vm.selectedCommentKind} targetId={issue.id} members={members} showTitle={false} />
+                    <IssueCommentsSection
+                      vm={vm}
+                      targetKind={vm.selectedCommentKind}
+                      targetId={issue.id}
+                      members={members}
+                      showTitle={false}
+                    />
                   </TabsContent>
                 )}
 

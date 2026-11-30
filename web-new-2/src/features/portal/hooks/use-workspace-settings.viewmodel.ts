@@ -6,7 +6,6 @@ export function useWorkspaceSettingsViewModel(workspaceId: string, onDeleted: ()
   const queryClient = useQueryClient()
 
   const rename = useMutation({
-
     meta: { success: 'toast.workspaceRenamed' },
     mutationFn: (name: string) => service.renameWorkspace(workspaceId, name),
     onSuccess: async () => {

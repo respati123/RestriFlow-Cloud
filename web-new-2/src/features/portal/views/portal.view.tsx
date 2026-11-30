@@ -1,21 +1,14 @@
+import type { TFunction } from 'i18next'
 import { Fragment } from 'react'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import { useTranslation } from 'react-i18next'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel, FieldTitle, FieldDescription } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
-import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { WorkspaceSection } from '../models/portal.model'
 import { buildProjectBreadcrumbs, type ProjectBreadcrumbAction } from '../utils/project-url.utils'
@@ -43,10 +36,13 @@ function sectionCopy(t: TFunction): Record<WorkspaceSection, { title: string; de
 }
 
 export function PortalView({ vm }: { vm: PortalViewModel }) {
+  const { t } = useTranslation()
   if (vm.me.isPending) {
     return (
       <Card className="m-8">
-        <CardContent><LoadingView /></CardContent>
+        <CardContent>
+          <LoadingView />
+        </CardContent>
       </Card>
     )
   }
@@ -56,7 +52,9 @@ export function PortalView({ vm }: { vm: PortalViewModel }) {
       <AuthView vm={vm} />
     ) : (
       <Card className="m-8">
-        <CardContent><ErrorView error={vm.me.error!} retry={() => void vm.me.refetch()} /></CardContent>
+        <CardContent>
+          <ErrorView error={vm.me.error ?? new Error(t('common.actionFailed'))} retry={() => void vm.me.refetch()} />
+        </CardContent>
       </Card>
     )
   }
@@ -71,31 +69,32 @@ export function PortalView({ vm }: { vm: PortalViewModel }) {
 function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
   const { t } = useTranslation()
   const { isMobile } = useSidebar()
-  const current = vm.snapshot.data ?? vm.items.find(workspace => workspace.id === vm.workspaceId)
+  const current = vm.snapshot.data ?? vm.items.find((workspace) => workspace.id === vm.workspaceId)
   const section = sectionCopy(t)[vm.tab]
   const globalSection = vm.tab === 'mcp-key' || vm.tab === 'admin-mcp-keys' || vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'
   const showWorkspaceSearch = isMobile && vm.workspaceId && vm.tab === 'collections'
-  const sectionGroup = vm.tab === 'collections' || vm.tab === 'history'
-    ? t('group.api')
-    : vm.tab === 'design-ui' || vm.tab === 'design-database'
-      ? t('group.design')
-      : globalSection
-        ? (vm.tab === 'admin-users' || vm.tab === 'admin-workspaces' ? t('group.admin') : t('group.account'))
-      : null
+  const sectionGroup =
+    vm.tab === 'collections' || vm.tab === 'history'
+      ? t('group.api')
+      : vm.tab === 'design-ui' || vm.tab === 'design-database'
+        ? t('group.design')
+        : globalSection
+          ? vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'
+            ? t('group.admin')
+            : t('group.account')
+          : null
   const selectedRequest = vm.tab === 'collections' ? vm.selected : null
   const selectedCommit = vm.tab === 'history' && vm.selectedCommitId ? vm.selectedCommitId : null
   const isProjectsTab = Boolean(vm.workspaceId) && vm.tab === 'projects'
   const pvm = vm.projects
-  const activeEpic = isProjectsTab ? pvm.epicList.find(epic => epic.id === pvm.selectedEpicId) ?? null : null
+  const activeEpic = isProjectsTab ? (pvm.epicList.find((epic) => epic.id === pvm.selectedEpicId) ?? null) : null
   const activeFlow = isProjectsTab
-    ? pvm.selectedProductFlow.data ?? pvm.productFlowList.find(flow => flow.id === pvm.selectedFlowId) ?? null
+    ? (pvm.selectedProductFlow.data ?? pvm.productFlowList.find((flow) => flow.id === pvm.selectedFlowId) ?? null)
     : null
   const activeRelease = isProjectsTab
-    ? pvm.selectedRelease.data ?? pvm.releaseList.find(release => release.id === pvm.selectedReleaseId) ?? null
+    ? (pvm.selectedRelease.data ?? pvm.releaseList.find((release) => release.id === pvm.selectedReleaseId) ?? null)
     : null
-  const activeReportSprint = isProjectsTab
-    ? pvm.reportSprints.find(sprint => sprint.id === pvm.reportSprintId) ?? null
-    : null
+  const activeReportSprint = isProjectsTab ? (pvm.reportSprints.find((sprint) => sprint.id === pvm.reportSprintId) ?? null) : null
   const projectBreadcrumbs = isProjectsTab
     ? buildProjectBreadcrumbs({
         hasActiveProject: Boolean(pvm.activeProject),
@@ -151,12 +150,18 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
               </BreadcrumbItem>
               <BreadcrumbSeparator className="hidden sm:flex" />
               {!vm.workspaceId && !globalSection ? (
-                <BreadcrumbItem><BreadcrumbPage>{t('shell.workspaces')}</BreadcrumbPage></BreadcrumbItem>
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{t('shell.workspaces')}</BreadcrumbPage>
+                </BreadcrumbItem>
               ) : !vm.workspaceId ? (
                 <>
-                  <BreadcrumbItem><FieldDescription>{t('group.account')}</FieldDescription></BreadcrumbItem>
+                  <BreadcrumbItem>
+                    <FieldDescription>{t('group.account')}</FieldDescription>
+                  </BreadcrumbItem>
                   <BreadcrumbSeparator />
-                  <BreadcrumbItem><BreadcrumbPage>{section.title}</BreadcrumbPage></BreadcrumbItem>
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>{section.title}</BreadcrumbPage>
+                  </BreadcrumbItem>
                 </>
               ) : (
                 <>
@@ -177,7 +182,9 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
                   <BreadcrumbSeparator />
                   {sectionGroup && (
                     <>
-                      <BreadcrumbItem className="hidden sm:inline-flex"><FieldDescription>{sectionGroup}</FieldDescription></BreadcrumbItem>
+                      <BreadcrumbItem className="hidden sm:inline-flex">
+                        <FieldDescription>{sectionGroup}</FieldDescription>
+                      </BreadcrumbItem>
                       <BreadcrumbSeparator className="hidden sm:flex" />
                     </>
                   )}
@@ -245,7 +252,9 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
                   {selectedRequest && (
                     <>
                       <BreadcrumbSeparator />
-                      <BreadcrumbItem><BreadcrumbPage>{selectedRequest.name}</BreadcrumbPage></BreadcrumbItem>
+                      <BreadcrumbItem>
+                        <BreadcrumbPage>{selectedRequest.name}</BreadcrumbPage>
+                      </BreadcrumbItem>
                     </>
                   )}
                   {selectedCommit && (
@@ -264,7 +273,10 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
           </Breadcrumb>
         </FieldGroup>
 
-        <FieldGroup role="main" className={isProjectsTab ? 'min-w-0 flex-1 bg-background' : 'min-w-0 gap-6 bg-background p-4 md:p-7 xl:p-8'}>
+        <FieldGroup
+          role="main"
+          className={isProjectsTab ? 'min-w-0 flex-1 bg-background' : 'min-w-0 gap-6 bg-background p-4 md:p-7 xl:p-8'}
+        >
           {!isProjectsTab && (
             <FieldGroup className="gap-3">
               <FieldTitle role="heading" aria-level={1} className="text-2xl leading-tight tracking-tight">
@@ -288,17 +300,13 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
                       id="portal-search-input-mobile"
                       placeholder={vm.workspaceId ? t('shell.searchRequestPlaceholder') : t('shell.searchWorkspacesPlaceholder')}
                       value={vm.search}
-                      onChange={event => vm.setSearch(event.target.value)}
+                      onChange={(event) => vm.setSearch(event.target.value)}
                       data-testid="portal-search-input"
                     />
                   </Field>
                 )}
                 {!vm.workspaceId && !globalSection && (
-                  <Button
-                    className="cursor-pointer"
-                    onClick={() => vm.setCreateOpen(true)}
-                    data-testid="workspace-create-button"
-                  >
+                  <Button className="cursor-pointer" onClick={() => vm.setCreateOpen(true)} data-testid="workspace-create-button">
                     {t('shell.newWorkspace')}
                   </Button>
                 )}
@@ -312,10 +320,7 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
             ) : vm.workspaces.error ? (
               <ErrorView error={vm.workspaces.error} retry={() => void vm.workspaces.refetch()} />
             ) : !vm.items.length ? (
-              <EmptyView
-                title={t('empty.noWorkspacesTitle')}
-                description={t('empty.noWorkspacesDescription')}
-              />
+              <EmptyView title={t('empty.noWorkspacesTitle')} description={t('empty.noWorkspacesDescription')} />
             ) : (
               <WorkspaceDirectoryView vm={vm} />
             )}
@@ -335,17 +340,13 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
               id="workspace-name"
               value={vm.name}
               maxLength={120}
-              onChange={event => vm.setName(event.target.value)}
+              onChange={(event) => vm.setName(event.target.value)}
               data-testid="workspace-name-input"
             />
           </Field>
           {vm.create.error && <ErrorView error={vm.create.error} />}
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => vm.setCreateOpen(false)}
-              data-testid="workspace-cancel-button"
-            >
+            <Button variant="outline" onClick={() => vm.setCreateOpen(false)} data-testid="workspace-cancel-button">
               {t('common.cancel')}
             </Button>
             <Button

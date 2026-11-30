@@ -21,7 +21,7 @@ const LABELED_LINE = /^\*\*([^*\n]+?):?\*\*:?\s*(.+)$/
 export function parseDocumentation(raw: string): ParsedDocumentation {
   const lines = raw
     .split(/\r?\n/)
-    .map(line => line.trim())
+    .map((line) => line.trim())
     .filter(Boolean)
 
   let lead: string | null = null

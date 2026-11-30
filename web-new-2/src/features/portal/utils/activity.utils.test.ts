@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { IssueActivityEvent } from '../models/portal.model'
-import { describeActivity, type ActivityLookups } from './activity.utils'
+import { type ActivityLookups, describeActivity } from './activity.utils'
 
 const look: ActivityLookups = {
-  member: id => (id === 'u1' ? 'ana@corp.test' : null),
-  epic: id => (id === 'e1' ? 'AUTH-001' : null),
-  sprint: id => (id === 's1' ? 'Sprint 2' : null),
-  status: status => `[${status}]`,
-  priority: priority => `<${priority}>`,
-  field: field => field.toUpperCase(),
-  issueId: key => (key === 'AD-2' ? 'i2' : null),
+  member: (id) => (id === 'u1' ? 'ana@corp.test' : null),
+  epic: (id) => (id === 'e1' ? 'AUTH-001' : null),
+  sprint: (id) => (id === 's1' ? 'Sprint 2' : null),
+  status: (status) => `[${status}]`,
+  priority: (priority) => `<${priority}>`,
+  field: (field) => field.toUpperCase(),
+  issueId: (key) => (key === 'AD-2' ? 'i2' : null),
 }
 
 const event = (action: string, details: IssueActivityEvent['details'] = {}): IssueActivityEvent => ({
@@ -53,13 +53,21 @@ describe('describeActivity', () => {
 
   it('describes sprint, dependency and unknown events', () => {
     expect(describeActivity(event('issue.sprint_added', { sprintId: 's1' }), look)).toEqual([
-      { key: 'projects.activity.sprintAdded', values: { sprint: 'Sprint 2' }, links: [{ label: 'Sprint 2', target: { kind: 'sprint', id: 's1' } }] },
+      {
+        key: 'projects.activity.sprintAdded',
+        values: { sprint: 'Sprint 2' },
+        links: [{ label: 'Sprint 2', target: { kind: 'sprint', id: 's1' } }],
+      },
     ])
     expect(describeActivity(event('issue.sprint_removed', { sprintId: 'gone' }), look)[0].values).toEqual({ sprint: '–' })
-    expect(describeActivity(event('issue.dependencies_set', { dependsOn: [] }), look)).toEqual([{ key: 'projects.activity.dependenciesCleared' }])
+    expect(describeActivity(event('issue.dependencies_set', { dependsOn: [] }), look)).toEqual([
+      { key: 'projects.activity.dependenciesCleared' },
+    ])
     expect(describeActivity(event('issue.dependencies_set', { dependsOn: ['AD-2', 'AD-9'] }), look)[0].links).toEqual([
       { label: 'AD-2', target: { kind: 'issue', id: 'i2' } },
     ])
-    expect(describeActivity(event('issue.mystery'), look)).toEqual([{ key: 'projects.activity.other', values: { action: 'issue.mystery' } }])
+    expect(describeActivity(event('issue.mystery'), look)).toEqual([
+      { key: 'projects.activity.other', values: { action: 'issue.mystery' } },
+    ])
   })
 })

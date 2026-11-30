@@ -118,7 +118,7 @@ export function spanOf(issue: Issue, sprint: Sprint | undefined): TimelineSpan |
   const end = issue.dueDate ?? sprint?.endsOn ?? issue.startDate
   if (!start || !end) return null
   const fromSprint = (!issue.startDate && !!sprint) || (!issue.dueDate && !!sprint)
-  return { start, end: end < start ? start : end, fromSprint }
+  return { start, end: end.localeCompare(start) < 0 ? start : end, fromSprint }
 }
 
 export function placement(start: string, end: string, rangeStart: string, days: number): TimelinePlacement | null {
@@ -152,8 +152,8 @@ export function buildTimeline(input: {
   const { issues, sprints, rangeStart, days, today } = input
   const filters = input.filters ?? ALL_FILTERS
   const groupBy = input.groupBy ?? 'epic'
-  const sprintById = new Map(sprints.map(sprint => [sprint.id, sprint]))
-  const epics = new Map(issues.filter(issue => issue.type === 'epic').map(epic => [epic.id, epic]))
+  const sprintById = new Map(sprints.map((sprint) => [sprint.id, sprint]))
+  const epics = new Map(issues.filter((issue) => issue.type === 'epic').map((epic) => [epic.id, epic]))
 
   const dayList: TimelineDay[] = Array.from({ length: days }, (_, index) => {
     const date = addDays(rangeStart, index)
@@ -185,7 +185,7 @@ export function buildTimeline(input: {
     const key = groupBy === 'assignee' ? (issue.assigneeId ?? '') : issue.parentId && epics.has(issue.parentId) ? issue.parentId : ''
     const group = grouped.get(key) ?? {
       id: key,
-      epic: groupBy === 'epic' && key ? epics.get(key) ?? null : null,
+      epic: groupBy === 'epic' && key ? (epics.get(key) ?? null) : null,
       assigneeId: groupBy === 'assignee' && key ? key : null,
       bars: [],
     }
@@ -197,7 +197,7 @@ export function buildTimeline(input: {
   for (const group of groups) group.bars.sort((a, b) => a.start.localeCompare(b.start) || a.issue.number - b.issue.number)
   // Work without an epic or an assignee goes last; the rest sorts by epic code or by assignee email.
   const sortKey = (group: TimelineGroup) =>
-    group.epic ? group.epic.featureCode ?? group.epic.key : group.bars[0]?.issue.assigneeEmail ?? group.id
+    group.epic ? (group.epic.featureCode ?? group.epic.key) : (group.bars[0]?.issue.assigneeEmail ?? group.id)
   groups.sort((a, b) => {
     if (!a.id) return 1
     if (!b.id) return -1

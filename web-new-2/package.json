@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "biome check src/app src/features src/shared",
+    "format": "biome check --write src/app src/features src/shared"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.0",
@@ -24,6 +26,7 @@
     "tailwindcss": "^4.1.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.3",
     "@playwright/test": "^1.56.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",

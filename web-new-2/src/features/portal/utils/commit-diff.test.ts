@@ -21,7 +21,7 @@ it('detects added, modified, and removed nodes across two trees', () => {
   ]
 
   const diffs = diffTrees(parent, current)
-  expect(diffs.map(item => [item.id, item.status])).toEqual([
+  expect(diffs.map((item) => [item.id, item.status])).toEqual([
     ['r1', 'modified'],
     ['r3', 'added'],
     ['r2', 'removed'],
@@ -48,7 +48,9 @@ it('masks secrets in the serialized request', () => {
     headers: [{ id: 'h1', name: 'Authorization', value: 'Bearer sk_live_999', enabled: true }],
     body: '{"password":"hunter2","user":"ana"}',
   }
-  const text = diffTrees([], [secret])[0].lines.map(line => line.text).join('\n')
+  const text = diffTrees([], [secret])[0]
+    .lines.map((line) => line.text)
+    .join('\n')
   expect(text).not.toMatch(/abc123|sk_live_999|hunter2/)
   expect(text).toContain('ana')
 })

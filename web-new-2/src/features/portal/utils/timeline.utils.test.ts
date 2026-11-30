@@ -92,7 +92,11 @@ describe('date math', () => {
 
 describe('spanOf', () => {
   it('prefers the dates of the issue and falls back to the sprint', () => {
-    expect(spanOf(issue({ startDate: '2026-03-03', dueDate: '2026-03-05' }), sprint)).toEqual({ start: '2026-03-03', end: '2026-03-05', fromSprint: false })
+    expect(spanOf(issue({ startDate: '2026-03-03', dueDate: '2026-03-05' }), sprint)).toEqual({
+      start: '2026-03-03',
+      end: '2026-03-05',
+      fromSprint: false,
+    })
     expect(spanOf(issue({ dueDate: '2026-03-05' }), sprint)).toEqual({ start: '2026-03-02', end: '2026-03-05', fromSprint: true })
     expect(spanOf(issue({}), sprint)).toEqual({ start: '2026-03-02', end: '2026-03-13', fromSprint: true })
   })
@@ -131,9 +135,9 @@ describe('buildTimeline', () => {
 
   it('groups bars under their epic, lists undated work, and skips sub-tasks', () => {
     const layout = buildTimeline({ issues, sprints: [sprint], rangeStart: '2026-03-02', days: 14, today: '2026-03-06' })
-    expect(layout.groups.map(group => group.epic?.id ?? null)).toEqual([epic.id, null])
-    expect(layout.groups[0].bars.map(bar => bar.issue.id)).toEqual([login.id, late.id])
-    expect(layout.unscheduled.map(item => item.id)).toEqual([loose.id])
+    expect(layout.groups.map((group) => group.epic?.id ?? null)).toEqual([epic.id, null])
+    expect(layout.groups[0].bars.map((bar) => bar.issue.id)).toEqual([login.id, late.id])
+    expect(layout.unscheduled.map((item) => item.id)).toEqual([loose.id])
     expect(layout.bands).toHaveLength(1)
     expect(layout.todayOffset).toBe(4)
     expect(layout.days[0]).toMatchObject({ date: '2026-03-02', weekStart: true, weekend: false })
@@ -142,10 +146,10 @@ describe('buildTimeline', () => {
 
   it('marks open work past its end as overdue, but not finished work', () => {
     const layout = buildTimeline({ issues, sprints: [sprint], rangeStart: '2026-03-02', days: 14, today: '2026-03-06' })
-    const bars = layout.groups.flatMap(group => group.bars)
-    expect(bars.find(bar => bar.issue.id === late.id)?.overdue).toBe(true)
-    expect(bars.find(bar => bar.issue.id === finished.id)?.overdue).toBe(false)
-    expect(bars.find(bar => bar.issue.id === login.id)?.overdue).toBe(false)
+    const bars = layout.groups.flatMap((group) => group.bars)
+    expect(bars.find((bar) => bar.issue.id === late.id)?.overdue).toBe(true)
+    expect(bars.find((bar) => bar.issue.id === finished.id)?.overdue).toBe(false)
+    expect(bars.find((bar) => bar.issue.id === login.id)?.overdue).toBe(false)
   })
 
   it('filters by epic, role, sprint, and assignee', () => {
@@ -157,7 +161,7 @@ describe('buildTimeline', () => {
         days: 14,
         today: '2026-03-06',
         filters: { epicId: 'all', assigneeId: 'all', role: 'all', sprintId: 'all', ...filters },
-      }).groups.flatMap(group => group.bars.map(bar => bar.issue.id))
+      }).groups.flatMap((group) => group.bars.map((bar) => bar.issue.id))
     expect(run({ role: 'BE' })).toEqual([login.id])
     expect(run({ assigneeId: 'u2' })).toEqual([login.id])
     expect(run({ assigneeId: 'unassigned' })).not.toContain(login.id)
@@ -171,8 +175,15 @@ describe('buildTimeline by assignee', () => {
     const mine = issue({ assigneeId: 'u2', assigneeEmail: 'budi@corp.test', startDate: '2026-03-02', dueDate: '2026-03-03' })
     const theirs = issue({ assigneeId: 'u1', assigneeEmail: 'ana@corp.test', startDate: '2026-03-02', dueDate: '2026-03-03' })
     const nobody = issue({ startDate: '2026-03-02', dueDate: '2026-03-03' })
-    const layout = buildTimeline({ issues: [mine, theirs, nobody], sprints: [], rangeStart: '2026-03-02', days: 14, today: '2026-03-02', groupBy: 'assignee' })
-    expect(layout.groups.map(group => group.assigneeId)).toEqual(['u1', 'u2', null])
-    expect(layout.groups.every(group => group.epic === null)).toBe(true)
+    const layout = buildTimeline({
+      issues: [mine, theirs, nobody],
+      sprints: [],
+      rangeStart: '2026-03-02',
+      days: 14,
+      today: '2026-03-02',
+      groupBy: 'assignee',
+    })
+    expect(layout.groups.map((group) => group.assigneeId)).toEqual(['u1', 'u2', null])
+    expect(layout.groups.every((group) => group.epic === null)).toBe(true)
   })
 })
