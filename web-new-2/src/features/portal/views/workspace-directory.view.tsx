@@ -43,7 +43,7 @@ export function WorkspaceDirectoryView({ vm }: { vm: PortalViewModel }) {
           <CardHeader className="px-4 pt-4">
             <CardTitle className="text-base">{t('dir.yourWorkspaces')}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 px-0">
+          <CardContent className="space-y-4 px-2">
             {visibleWorkspaces.length ? (
               <Table>
                 <TableHeader>
@@ -97,7 +97,7 @@ export function WorkspaceDirectoryView({ vm }: { vm: PortalViewModel }) {
             <CardTitle className="text-base">{t('dir.recent')}</CardTitle>
             <CardDescription>{t('dir.recentDescription')}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2 px-0">
+          <CardContent className="space-y-2 px-1">
             {recentWorkspaces.length ? (
               recentWorkspaces.map((workspace) => (
                 <FieldGroup key={workspace.id} className="gap-1 border-b border-border/70 pb-3 last:border-0">
