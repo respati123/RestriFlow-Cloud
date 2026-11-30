@@ -19,7 +19,7 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
   // Only one sprint can be active in a project, so each test works in a project of its own.
   async function freshProject() {
     const id = randomUUID()
-    const key = `KP${randomUUID().replace(/[^a-f]/g, '').toUpperCase().slice(0, 6)}`
+    const key = `KP${Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => String.fromCharCode(65 + (b % 26))).join('')}`
     await world.db`INSERT INTO projects (id, workspace_id, name, created_by, key) VALUES (${id}, ${world.workspaceId}, ${key}, ${world.ownerId}, ${key})`
     for (const who of ['pm', 'lead', 'dev', 'qa'] as const) {
       const discipline = { pm: 'pm', lead: 'tech_lead', dev: 'backend', qa: 'qa' }[who]
