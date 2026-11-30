@@ -2,14 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { DataCellText, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
-import type { MemberRole } from '../models/portal.model'
+import type { Member, MemberRole } from '../models/portal.model'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
 
 export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
@@ -50,70 +50,73 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
             <EmptyView title={t('team.noMembers')} description={t('team.noMembersDescription')} testId="workspace-members-empty-state" />
           ) : (
             <>
-              <Table className="hidden sm:table">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('team.colMember')}</TableHead>
-                    <TableHead>{t('team.colRole')}</TableHead>
-                    <TableHead className="text-right">{t('team.colActions')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {members.map((member) => {
-                    const isOwner = member.role === 'owner'
-                    const isSelf = member.id === currentUserId
-                    const canChangeRole = team.canManage && !isOwner
-                    const canRemove = (team.canManage && !isOwner) || (isSelf && !isOwner)
-
-                    return (
-                      <TableRow key={member.id} data-testid={`workspace-member-${member.id}`}>
-                        <TableCell className="whitespace-normal">
-                          <FieldGroup className="gap-1">
-                            <CardDescription className="font-medium break-all text-foreground">
-                              {member.email}
-                              {isSelf && (
-                                <Badge className="ml-2" variant="outline">
-                                  {t('team.you')}
-                                </Badge>
-                              )}
-                            </CardDescription>
-                            <CardDescription className="text-xs">
-                              {t('team.joined', { date: new Date(member.joinedAt).toLocaleDateString() })}
-                            </CardDescription>
-                          </FieldGroup>
-                        </TableCell>
-                        <TableCell>
-                          {canChangeRole ? (
-                            <MemberRoleSelect
-                              memberId={member.id}
-                              email={member.email}
-                              role={member.role as MemberRole}
-                              disabled={team.changeRole.isPending}
-                              onChange={(role) => team.changeRole.mutate({ memberId: member.id, role })}
-                            />
-                          ) : (
-                            <Badge variant="secondary">{t(`role.${member.role}`)}</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {canRemove && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="cursor-pointer text-destructive hover:text-destructive"
-                              disabled={team.removeMember.isPending}
-                              onClick={() => team.setRemoveTarget(member)}
-                              data-testid={`workspace-member-${member.id}-remove-button`}
-                            >
-                              {isSelf ? t('team.leave') : t('team.remove')}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+              <DataTable<Member>
+                className="hidden sm:table"
+                testId="workspace-members-table"
+                rows={members}
+                getRowKey={(member) => member.id}
+                getRowTestId={(member) => `workspace-member-${member.id}`}
+                columns={[
+                  {
+                    key: 'member',
+                    header: t('team.colMember'),
+                    cell: (member) => (
+                      <DataCellText
+                        title={
+                          <>
+                            {member.email}
+                            {member.id === currentUserId && (
+                              <Badge className="ml-2" variant="outline">
+                                {t('team.you')}
+                              </Badge>
+                            )}
+                          </>
+                        }
+                        detail={t('team.joined', { date: new Date(member.joinedAt).toLocaleDateString() })}
+                      />
+                    ),
+                  },
+                  {
+                    key: 'role',
+                    header: t('team.colRole'),
+                    cell: (member) =>
+                      team.canManage && member.role !== 'owner' ? (
+                        <MemberRoleSelect
+                          memberId={member.id}
+                          email={member.email}
+                          role={member.role as MemberRole}
+                          disabled={team.changeRole.isPending}
+                          onChange={(role) => team.changeRole.mutate({ memberId: member.id, role })}
+                        />
+                      ) : (
+                        <Badge variant="secondary">{t(`role.${member.role}`)}</Badge>
+                      ),
+                  },
+                  {
+                    key: 'actions',
+                    header: t('team.colActions'),
+                    align: 'end',
+                    cell: (member) => {
+                      const isOwner = member.role === 'owner'
+                      const isSelf = member.id === currentUserId
+                      const canRemove = (team.canManage && !isOwner) || (isSelf && !isOwner)
+                      if (!canRemove) return null
+                      return (
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto cursor-pointer p-0 text-destructive hover:text-destructive"
+                          disabled={team.removeMember.isPending}
+                          onClick={() => team.setRemoveTarget(member)}
+                          data-testid={`workspace-member-${member.id}-remove-button`}
+                        >
+                          {isSelf ? t('team.leave') : t('team.remove')}
+                        </Button>
+                      )
+                    },
+                  },
+                ]}
+              />
               <FieldGroup className="gap-0 sm:hidden" data-testid="workspace-members-list">
                 {members.map((member) => {
                   const isOwner = member.role === 'owner'
