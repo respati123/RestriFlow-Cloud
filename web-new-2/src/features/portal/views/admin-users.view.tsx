@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/data-table'
@@ -240,12 +241,13 @@ function EditRolesDialog({ vm, user }: { vm: AdminUsersViewModel; user: NonNulla
               <Button
                 key={role.id}
                 type="button"
-                variant={on ? 'secondary' : 'outline'}
+                variant={on ? 'default' : 'outline'}
                 aria-pressed={on}
-                className="cursor-pointer"
+                className="cursor-pointer gap-1.5"
                 onClick={() => toggle(role.id)}
                 data-testid={`admin-edit-role-${role.id}`}
               >
+                {on && <Check aria-hidden="true" className="size-3.5" />}
                 {role.name}
               </Button>
             )
