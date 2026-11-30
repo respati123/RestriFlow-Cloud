@@ -72,6 +72,8 @@ export function useProjectsViewModel(input: {
   authenticated: boolean
   active: boolean
   canEdit: boolean
+  // The current route, including the search, so a link to a project or an issue can be applied.
+  location: string
 }) {
   const client = useQueryClient()
   const { workspaceId, workspaceRole, currentUserId, authenticated, active, canEdit } = input
@@ -90,11 +92,13 @@ export function useProjectsViewModel(input: {
             reportTab: 'burndown' as ProjectReportTab,
             reportSprintId: null,
             releaseId: null,
+            projectId: null,
+            issueId: null,
           },
     [],
   )
 
-  const [rawSelectedProjectId, setSelectedProjectId] = useState('')
+  const [rawSelectedProjectId, setSelectedProjectId] = useState(initialUrl.projectId ?? '')
   const [rawSubTab, setSubTab] = useState<ProjectSubTab>(initialUrl.view)
   const [rawSelectedEpicId, setSelectedEpicId] = useState('')
   const [rawEpicViewMode, setRawEpicViewMode] = useState<'list' | 'detail' | null>(null)
@@ -116,7 +120,16 @@ export function useProjectsViewModel(input: {
   const [priorityFilter, setPriorityFilter] = useState<'all' | IssuePriority>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | BoardColumnKey>('all')
 
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null)
+  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(initialUrl.issueId)
+  // A notification can name an issue while this page is already open, so the URL is read again whenever it changes.
+  // Applied once per URL: a later change in the page writes the same ids back, so nothing is applied twice.
+  const [appliedLocation, setAppliedLocation] = useState(input.location)
+  if (input.location !== appliedLocation) {
+    setAppliedLocation(input.location)
+    const link = readProjectUrlState(input.location.includes('?') ? input.location.slice(input.location.indexOf('?')) : '')
+    if (link.projectId) setSelectedProjectId(link.projectId)
+    if (link.issueId) setSelectedIssueId(link.issueId)
+  }
   const [commandBarOpen, setCommandBarOpen] = useState(false)
   const [createIssueOpen, setCreateIssueOpen] = useState(false)
   const [createIssueDefaultType, setCreateIssueDefaultType] = useState<IssueType>('task')
@@ -400,6 +413,7 @@ export function useProjectsViewModel(input: {
   // issue, fine until the server takes status and sprint in the create request.
   const createdBeforeFailure = useRef<{ request: string; issue: Issue } | null>(null)
   const createIssue = useMutation({
+    meta: { success: 'toast.issueCreated' },
     mutationFn: async ({ sprintId, initialStatus, ...payload }: CreateIssueExtendedInput) => {
       const request = JSON.stringify({ workspaceId, projectId, payload })
       let created = await createOnce(createdBeforeFailure, request, () => projectService.createIssue(workspaceId, projectId, payload))
@@ -463,11 +477,15 @@ export function useProjectsViewModel(input: {
   })
 
   const publishIssue = useMutation({
+
+    meta: { success: 'toast.issuePublished' },
     mutationFn: (ref: string) => projectService.publishIssue(workspaceId, projectId, ref),
     onSuccess: invalidateProjectData,
   })
 
   const createSprint = useMutation({
+
+    meta: { success: 'toast.sprintCreated' },
     mutationFn: (payload: CreateSprintInput) => projectService.createSprint(workspaceId, projectId, payload),
     onSuccess: async () => {
       setCreateSprintOpen(false)
@@ -476,11 +494,15 @@ export function useProjectsViewModel(input: {
   })
 
   const startSprint = useMutation({
+
+    meta: { success: 'toast.sprintStarted' },
     mutationFn: (sprintId: string) => projectService.startSprint(workspaceId, projectId, sprintId),
     onSuccess: invalidateProjectData,
   })
 
   const closeSprint = useMutation({
+
+    meta: { success: 'toast.sprintClosed' },
     mutationFn: ({ sprintId, carryTo }: { sprintId: string; carryTo: string }) =>
       projectService.closeSprint(workspaceId, projectId, sprintId, carryTo),
     onSuccess: async () => {
@@ -490,12 +512,16 @@ export function useProjectsViewModel(input: {
   })
 
   const addSprintItem = useMutation({
+
+    meta: { success: 'toast.addedToSprint' },
     mutationFn: ({ sprintId, issueId }: { sprintId: string; issueId: string }) =>
       projectService.addSprintItem(workspaceId, projectId, sprintId, issueId),
     onSuccess: invalidateProjectData,
   })
 
   const removeSprintItem = useMutation({
+
+    meta: { success: 'toast.removedFromSprint' },
     mutationFn: ({ sprintId, issueRef }: { sprintId: string; issueRef: string }) =>
       projectService.removeSprintItem(workspaceId, projectId, sprintId, issueRef),
     onSuccess: invalidateProjectData,
@@ -520,18 +546,24 @@ export function useProjectsViewModel(input: {
   }
 
   const updateSettings = useMutation({
+
+    meta: { success: 'toast.settingsSaved' },
     mutationFn: (patch: { key?: string; mode?: ProjectMode; productGoal?: string }) =>
       projectService.updateSettings(workspaceId, projectId, patch),
     onSuccess: invalidateProjectData,
   })
 
   const assignProjectMember = useMutation({
+
+    meta: { success: 'toast.disciplinesSaved' },
     mutationFn: ({ userId, disciplines }: { userId: string; disciplines: ProjectDiscipline[] }) =>
       projectService.assignProjectMember(workspaceId, projectId, userId, disciplines),
     onSuccess: () => client.invalidateQueries({ queryKey: portalKeys.projectMembers(workspaceId, projectId) }),
   })
 
   const setWipLimit = useMutation({
+
+    meta: { success: 'toast.wipLimitSaved' },
     mutationFn: ({ status, limit }: { status: string; limit: number | null }) =>
       projectService.setWipLimit(workspaceId, projectId, status, limit),
     onSuccess: () => client.invalidateQueries({ queryKey: portalKeys.wipLimits(workspaceId, projectId) }),
@@ -605,6 +637,8 @@ export function useProjectsViewModel(input: {
     reportTab: effectiveReportTab,
     reportSprintId: subTab === 'reports' && effectiveReportTab === 'burndown' && reportSprintId ? reportSprintId : null,
     releaseId: subTab === 'releases' && selectedReleaseId ? selectedReleaseId : null,
+    projectId: rawSelectedProjectId || null,
+    issueId: selectedIssueId,
   })
   useSyncUrlSearch(active && epicUrlReady && flowUrlReady && reportUrlReady, nextUrlSearch)
 
@@ -721,6 +755,8 @@ export function useProjectsViewModel(input: {
   })
 
   const addIssueComment = useMutation({
+
+    meta: { success: 'toast.commentPosted' },
     mutationFn: ({ targetKind, targetId, input }: { targetKind: CommentTargetKind; targetId: string; input: AddPlanningCommentInput }) =>
       projectService.addIssueComment(workspaceId, targetKind, targetId, input),
     onSuccess: (_data, variables) => {
@@ -729,6 +765,8 @@ export function useProjectsViewModel(input: {
   })
 
   const resolveIssueComment = useMutation({
+
+    meta: { success: 'toast.commentResolved' },
     mutationFn: ({ commentId }: { commentId: string; targetKind: CommentTargetKind; targetId: string }) =>
       projectService.resolveIssueComment(workspaceId, commentId),
     onSuccess: (_data, variables) => {
@@ -744,6 +782,8 @@ export function useProjectsViewModel(input: {
   })
 
   const setReadinessOverride = useMutation({
+
+    meta: { success: 'toast.overrideSet' },
     mutationFn: ({ ref, reason }: { ref: string; reason: string }) =>
       projectService.setReadinessOverride(workspaceId, projectId, ref, reason),
     onSuccess: async (_data, variables) => {
@@ -756,6 +796,8 @@ export function useProjectsViewModel(input: {
   })
 
   const clearReadinessOverride = useMutation({
+
+    meta: { success: 'toast.overrideCleared' },
     mutationFn: (ref: string) => projectService.clearReadinessOverride(workspaceId, projectId, ref),
     onSuccess: async (_data, ref) => {
       await invalidateProjectData()
@@ -767,6 +809,8 @@ export function useProjectsViewModel(input: {
   })
 
   const createProductFlow = useMutation({
+
+    meta: { success: 'toast.flowCreated' },
     mutationFn: (input: CreateProductFlowInput) => projectService.createProductFlow(workspaceId, projectId, input),
     onSuccess: async created => {
       setSelectedFlowId(created.id)
@@ -785,6 +829,8 @@ export function useProjectsViewModel(input: {
   })
 
   const deleteProductFlow = useMutation({
+
+    meta: { success: 'toast.flowDeleted' },
     mutationFn: (flowId: string) => projectService.deleteProductFlow(workspaceId, projectId, flowId),
     onSuccess: async (_data, flowId) => {
       if (selectedFlowId === flowId) setSelectedFlowId('')
@@ -801,6 +847,8 @@ export function useProjectsViewModel(input: {
   }
 
   const createRelease = useMutation({
+
+    meta: { success: 'toast.releaseCreated' },
     mutationFn: (input: CreateReleaseInput) => projectService.createRelease(workspaceId, projectId, input),
     onSuccess: syncReleaseCache,
   })
@@ -812,33 +860,45 @@ export function useProjectsViewModel(input: {
   })
 
   const assignReleaseIssues = useMutation({
+
+    meta: { success: 'toast.releaseIssuesAdded' },
     mutationFn: ({ releaseId, input }: { releaseId: string; input: AssignReleaseIssuesInput }) =>
       projectService.assignReleaseIssues(workspaceId, projectId, releaseId, input),
     onSuccess: syncReleaseCache,
   })
 
   const publishRelease = useMutation({
+
+    meta: { success: 'toast.releasePublished' },
     mutationFn: ({ releaseId, input }: { releaseId: string; input?: PublishReleaseInput }) =>
       projectService.publishRelease(workspaceId, projectId, releaseId, input),
     onSuccess: syncReleaseCache,
   })
 
   const reopenRelease = useMutation({
+
+    meta: { success: 'toast.releaseReopened' },
     mutationFn: (releaseId: string) => projectService.reopenRelease(workspaceId, projectId, releaseId),
     onSuccess: syncReleaseCache,
   })
 
   const archiveRelease = useMutation({
+
+    meta: { success: 'toast.releaseArchived' },
     mutationFn: (releaseId: string) => projectService.archiveRelease(workspaceId, projectId, releaseId),
     onSuccess: syncReleaseCache,
   })
 
   const generateReleaseNotes = useMutation({
+
+    meta: { success: 'toast.releaseNotesGenerated' },
     mutationFn: (releaseId: string) => projectService.generateReleaseNotes(workspaceId, projectId, releaseId),
     onSuccess: syncReleaseCache,
   })
 
   const deleteRelease = useMutation({
+
+    meta: { success: 'toast.releaseDeleted' },
     mutationFn: (releaseId: string) => projectService.deleteRelease(workspaceId, projectId, releaseId),
     onSuccess: async (_data, releaseId) => {
       if (selectedReleaseId === releaseId) setSelectedReleaseId(null)

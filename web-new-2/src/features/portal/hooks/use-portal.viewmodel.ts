@@ -1,7 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
-import type { ApiNode, WorkspaceSection } from '../models/portal.model'
+import type { ApiNode, AppNotification, WorkspaceSection } from '../models/portal.model'
 import { findRequestById, readRoute, routeUrl, type PortalRoute } from '../utils/portal-route'
 import { portalService as service } from '../services/portal.service'
 import { portalKeys } from './portal.keys'
@@ -14,6 +14,9 @@ import { useAdminWorkspacesViewModel } from './use-admin-workspaces.viewmodel'
 import { useProjectsViewModel } from './use-projects.viewmodel'
 import { usePortalRealtime } from './use-portal-realtime'
 import { useAutoAcceptInvite } from './use-auto-accept-invite'
+import i18n from '@/shared/i18n'
+import { toast } from '@/components/ui/toast'
+import { notificationMessage } from '../utils/notification-message.utils'
 
 function subscribeLocation(onStoreChange: () => void) {
   window.addEventListener('popstate', onStoreChange)
@@ -61,14 +64,43 @@ export function usePortalViewModel() {
 
   const me = useQuery({ queryKey: portalKeys.me, queryFn: service.me, staleTime: 300000, retry: false })
   const authenticated = me.isSuccess
-  const realtime = usePortalRealtime(authenticated, me.data?.id)
+  // A notification that arrives while the app is open pops up as a toast; clicking it opens what it is about.
+  // Opens the page a notification names, with the project and issue in its link. Every notification opens through here.
+  const openNotification = (notification: AppNotification) => {
+    // Notifications made before links named the issue keep its id in their data, so they open the issue too.
+    const issueId = typeof notification.data?.issueId === 'string' ? notification.data.issueId : ''
+    const named = notification.link.includes('issue=') || !issueId
+    const link = named ? notification.link : `${notification.link}${notification.link.includes('?') ? '&' : '?'}issue=${encodeURIComponent(issueId)}`
+    const [path, query] = link.split('?')
+    const search = query ? `?${query}` : ''
+    navigate(readRoute(path, search), false, search)
+  }
+  const realtime = usePortalRealtime(authenticated, me.data?.id, notification =>
+    toast.notify(notificationMessage(i18n.t, notification), {
+      onOpen: () => {
+        openNotification(notification)
+        notifications.markRead.mutate(notification.id)
+      },
+    }),
+  )
   const auth = useMutation({
-    mutationFn: () => service.authenticate(mode, email, password, params.get('token') ?? ''),
+    meta: { silent: true },
+    mutationFn: () => service.authenticate(mode, formEmail, password, params.get('token') ?? ''),
     onSuccess: async () => {
       setPassword('')
       await client.invalidateQueries({ queryKey: portalKeys.me })
     },
   })
+  // An invite link fixes the address: it is the one the invitation was sent to, so the form shows it and does not take another.
+  const inviteToken = mode === 'register' ? params.get('token') ?? '' : ''
+  const invite = useQuery({
+    queryKey: portalKeys.authInvite(inviteToken),
+    queryFn: () => service.inviteEmail(inviteToken),
+    enabled: !!inviteToken,
+    retry: false,
+    staleTime: Infinity,
+  })
+  const formEmail = invite.data ?? email
   const workspaces = useInfiniteQuery({
     queryKey: portalKeys.workspaces,
     queryFn: ({ pageParam }) => service.workspaces(pageParam),
@@ -85,8 +117,9 @@ export function usePortalViewModel() {
     staleTime: 30000,
   })
   // Moves to a route and writes its URL. Browser back/forward updates route via useSyncExternalStore.
-  const navigate = (next: PortalRoute, replace = false) => {
-    const url = routeUrl(next)
+  // search keeps the query of a link the route alone cannot rebuild, such as the project and issue of a notification.
+  const navigate = (next: PortalRoute, replace = false, search = '') => {
+    const url = `${routeUrl(next)}${search}`
     if (replace) window.history.replaceState({}, '', url)
     else window.history.pushState({}, '', url)
     window.dispatchEvent(new Event('portal-locationchange'))
@@ -194,8 +227,10 @@ export function usePortalViewModel() {
     authenticated,
     active: tab === 'projects',
     canEdit: workspace?.role === 'owner' || workspace?.role === 'editor',
+    location: currentLocation,
   })
   const acceptWorkspaceInvite = useMutation({
+    meta: { success: 'toast.inviteAccepted' },
     mutationFn: (token: string) => service.acceptInvite(token),
     onSuccess: async workspaceResult => {
       setPendingInviteToken('')
@@ -205,6 +240,7 @@ export function usePortalViewModel() {
   })
   useAutoAcceptInvite(authenticated, pendingInviteToken, acceptWorkspaceInvite.mutate)
   const create = useMutation({
+    meta: { success: 'toast.workspaceCreated' },
     mutationFn: () => service.create(name.trim()),
     onSuccess: async workspaceResult => {
       setCreateOpen(false)
@@ -243,7 +279,9 @@ export function usePortalViewModel() {
     authenticated,
     mode,
     changeMode,
-    email,
+    email: formEmail,
+    emailLocked: !!invite.data,
+    inviteError: invite.error,
     setEmail,
     password,
     setPassword,
@@ -252,6 +290,7 @@ export function usePortalViewModel() {
     items,
     workspaceId,
     openWorkspace,
+    openNotification,
     tab,
     setTab,
     search,

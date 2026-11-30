@@ -43,6 +43,9 @@ export interface ProjectUrlState {
   reportTab: ProjectReportTab
   reportSprintId: string | null
   releaseId: string | null
+  // Which project and which issue are open. A notification links to both.
+  projectId: string | null
+  issueId: string | null
 }
 
 const VALID_VIEWS = new Set<ProjectSubTab>([
@@ -87,6 +90,8 @@ export function readProjectUrlState(search: string): ProjectUrlState {
   const rawReport = params.get('report') as ProjectReportTab | null
   const rawReportSprint = params.get('sprint')?.trim() || null
   const rawRelease = params.get('release')?.trim() || null
+  const rawProject = params.get('project')?.trim() || null
+  const rawIssue = params.get('issue')?.trim() || null
 
   const view: ProjectSubTab = rawView && VALID_VIEWS.has(rawView) ? rawView : 'issues'
   const epicTab: EpicDetailTab = rawTab && VALID_EPIC_TABS.has(rawTab) ? rawTab : 'spec'
@@ -102,11 +107,15 @@ export function readProjectUrlState(search: string): ProjectUrlState {
     reportTab: view === 'reports' ? reportTab : 'burndown',
     reportSprintId: view === 'reports' ? rawReportSprint : null,
     releaseId: view === 'releases' ? rawRelease : null,
+    projectId: rawProject,
+    issueId: rawIssue,
   }
 }
 
 export function buildProjectUrlSearch(state: ProjectUrlState): string {
   const params = new URLSearchParams()
+  if (state.projectId) params.set('project', state.projectId)
+  if (state.issueId) params.set('issue', state.issueId)
   if (state.view !== 'issues') {
     params.set('view', state.view)
   }

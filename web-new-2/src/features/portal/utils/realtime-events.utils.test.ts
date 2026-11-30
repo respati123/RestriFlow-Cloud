@@ -84,3 +84,15 @@ describe('extractMentionHandle', () => {
     expect(extractMentionHandle('plainhandle')).toBe('plainhandle')
   })
 })
+
+describe('notification payload', () => {
+  it('reads the notification a notification.created event carries, and ignores a broken one', () => {
+    const event = parseRealtimeEvent(JSON.stringify({
+      type: 'notification.created',
+      notification: { id: 'n1', kind: 'issue_updated', link: '/w/ws/projects', data: { key: 'AD-12' }, readAt: null, createdAt: '2026-11-30T10:00:00Z' },
+    }))
+    expect(event?.notification).toMatchObject({ id: 'n1', kind: 'issue_updated', link: '/w/ws/projects', data: { key: 'AD-12' } })
+    expect(parseRealtimeEvent(JSON.stringify({ type: 'notification.created', notification: { kind: 'x' } }))?.notification).toBeUndefined()
+    expect(parseRealtimeEvent(JSON.stringify({ type: 'planning.changed' }))?.notification).toBeUndefined()
+  })
+})

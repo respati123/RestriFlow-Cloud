@@ -80,6 +80,7 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
                   placeholder="you@example.com"
                   className="h-11"
                   value={vm.email}
+                  readOnly={vm.emailLocked}
                   onChange={event => vm.setEmail(event.target.value)}
                 />
               </Field>
@@ -133,6 +134,7 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
               </Field>
             )}
 
+            {vm.inviteError && <ErrorView error={vm.inviteError} />}
             {vm.auth.error && <ErrorView error={vm.auth.error} />}
             {vm.auth.isSuccess && (vm.mode === 'forgot' || vm.mode === 'reset') && (
               <CardDescription role="status" data-testid="auth-success-message">

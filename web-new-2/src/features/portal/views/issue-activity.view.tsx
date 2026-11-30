@@ -1,17 +1,51 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { FieldDescription, FieldError } from '@/components/ui/field'
 import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { toneChip } from '@/components/ui/tone'
 import type { MemberOption } from '../models/portal.model'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import { describeActivity, type ActivityLookups } from '../utils/activity.utils'
+import { describeActivity, type ActivityLink, type ActivityLookups, type ActivityTarget } from '../utils/activity.utils'
 import { formatRelativeTime } from '../utils/comments.utils'
 import { RowsSkeleton } from './state.view'
 
 // The audit trail of the selected issue: who changed what and when, newest first. Changes made through an MCP key say so.
+// Clicking a name in an event opens what it names, in the same way the detail header's epic link does.
+function openTarget(vm: ProjectsViewModel, target: ActivityTarget) {
+  if (target.kind === 'issue') return vm.setSelectedIssueId(target.id)
+  vm.setSelectedIssueId(null)
+  if (target.kind === 'epic') return vm.openEpicWorkspace(target.id)
+  vm.setSubTab('backlog')
+}
+
+// Splits the sentence at each linked name, in order, so a name that appears twice still links both times.
+function withLinks(text: string, links: ActivityLink[] | undefined, open: (target: ActivityTarget) => void): ReactNode[] {
+  const nodes: ReactNode[] = []
+  let cursor = 0
+  for (const [index, link] of (links ?? []).entries()) {
+    const at = text.indexOf(link.label, cursor)
+    if (at === -1) continue
+    if (at > cursor) nodes.push(text.slice(cursor, at))
+    nodes.push(
+      <Button
+        key={index}
+        type="button"
+        variant="link"
+        onClick={() => open(link.target)}
+        className="h-auto cursor-pointer p-0 align-baseline font-medium"
+      >
+        {link.label}
+      </Button>,
+    )
+    cursor = at + link.label.length
+  }
+  if (cursor < text.length) nodes.push(text.slice(cursor))
+  return nodes
+}
+
 export function IssueActivityView({ vm, members }: { vm: ProjectsViewModel; members: MemberOption[] }) {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage === 'id' ? 'id-ID' : 'en-US'
@@ -29,8 +63,9 @@ export function IssueActivityView({ vm, members }: { vm: ProjectsViewModel; memb
       status: status => t(`projects.status.${status}`, { defaultValue: status }),
       priority: priority => t(`projects.priority.${priority}`, { defaultValue: priority }),
       field: field => t(`projects.activity.field.${field}`, { defaultValue: field }),
+      issueId: key => vm.allIssues.data?.find(issue => issue.key === key)?.id ?? null,
     }
-  }, [members, vm.epicList, vm.sprints, vm.timelineSprints.data, t])
+  }, [members, vm.allIssues.data, vm.epicList, vm.sprints, vm.timelineSprints.data, t])
 
   if (query.isPending) return <RowsSkeleton rows={4} testId="project-issue-activity-loading" />
   if (query.error) return <FieldError>{query.error.message}</FieldError>
@@ -59,7 +94,7 @@ export function IssueActivityView({ vm, members }: { vm: ProjectsViewModel; memb
               </ProjectRow>
               {lines.map((line, index) => (
                 <ProjectText key={index} className="text-foreground/75">
-                  {t(line.key, line.values)}
+                  {withLinks(t(line.key, line.values), line.links, target => openTarget(vm, target))}
                 </ProjectText>
               ))}
             </ProjectStack>

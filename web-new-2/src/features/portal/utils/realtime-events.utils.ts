@@ -1,4 +1,5 @@
 import { portalKeys } from '../hooks/portal.keys'
+import type { AppNotification } from '../models/portal.model'
 
 export interface RealtimeEvent {
   type: string
@@ -6,6 +7,8 @@ export interface RealtimeEvent {
   scope?: string
   reason?: string
   actorId?: string
+  // The notification a `notification.created` event carries, for the pop-up toast.
+  notification?: AppNotification
 }
 
 const LOCAL_WRITE_SUPPRESS_MS = 1500
@@ -45,6 +48,21 @@ export function shouldSkipRealtimeEvent(
   return lastWrite !== undefined && now - lastWrite <= LOCAL_WRITE_SUPPRESS_MS
 }
 
+function parseNotification(value: unknown): AppNotification | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (typeof record.id !== 'string' || typeof record.kind !== 'string' || typeof record.link !== 'string') return undefined
+  const data = record.data && typeof record.data === 'object' && !Array.isArray(record.data) ? (record.data as Record<string, unknown>) : {}
+  return {
+    id: record.id,
+    kind: record.kind as AppNotification['kind'],
+    link: record.link,
+    data,
+    readAt: typeof record.readAt === 'string' ? record.readAt : null,
+    createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
+  } as AppNotification
+}
+
 export function parseRealtimeEvent(raw: string): RealtimeEvent | null {
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -57,6 +75,7 @@ export function parseRealtimeEvent(raw: string): RealtimeEvent | null {
       scope: typeof record.scope === 'string' ? record.scope : undefined,
       reason: typeof record.reason === 'string' ? record.reason : undefined,
       actorId: typeof record.actorId === 'string' ? record.actorId : undefined,
+      notification: parseNotification(record.notification),
     }
   } catch {
     return null

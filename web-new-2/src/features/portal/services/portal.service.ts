@@ -54,6 +54,9 @@ export const portalService = {
     await request(`/api/auth/${path}`, 'POST', body)
   },
 
+  // The address an invitation was sent to, so the register form can show it instead of asking for it again.
+  inviteEmail: async (token: string) => data<{ email: string }>(await request(`/api/auth/invite?token=${encodeURIComponent(token)}`)).email,
+
   logout: () => request('/api/auth/logout', 'POST'),
 
   workspaces: (cursor?: string | null) => page<Workspace>('/api/workspaces', 'workspaces', cursor),

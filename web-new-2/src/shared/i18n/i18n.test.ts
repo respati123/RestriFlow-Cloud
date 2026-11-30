@@ -41,6 +41,8 @@ describe('portal locale', () => {
     for (const file of sourceFiles(resolve('src/features'))) {
       const text = readFileSync(file, 'utf8')
       for (const match of text.matchAll(/\bt\(\s*'([A-Za-z][\w.]*)'/g)) used.add(match[1])
+      // Toast keys are named in mutation meta and translated by the query client.
+      for (const match of text.matchAll(/\bsuccess:\s*'([A-Za-z][\w.]*)'/g)) used.add(match[1])
     }
     const missing = [...used].filter(key => !(key in english))
     expect(missing).toEqual([])

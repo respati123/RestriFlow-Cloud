@@ -36,8 +36,13 @@ export interface TimelineBar extends TimelineSpan, TimelinePlacement {
   overdue: boolean
 }
 
+export type TimelineGroupBy = 'epic' | 'assignee'
+
 export interface TimelineGroup {
+  // Stable key: the epic id or the assignee id, or '' for work without one.
+  id: string
   epic: Issue | null
+  assigneeId: string | null
   bars: TimelineBar[]
 }
 
@@ -93,9 +98,11 @@ export function shiftAnchor(anchor: string, scale: TimelineScale, direction: -1 
   return formatDay(Date.UTC(year, month - 1 + direction, 1))
 }
 
+// The first day shown. A few days before the anchor stay visible, so today never sits on the left edge and late work
+// just before it is still on screen: three days in the week view, the previous week in the month view.
 export function rangeStartFor(anchor: string, scale: TimelineScale): string {
-  if (scale === 'week') return startOfWeek(anchor)
-  return startOfWeek(`${anchor.slice(0, 8)}01`)
+  if (scale === 'week') return addDays(anchor, -3)
+  return addDays(startOfWeek(anchor), -7)
 }
 
 export function statusCategory(status: IssueStatus | null): StatusCategory {
@@ -140,9 +147,11 @@ export function buildTimeline(input: {
   days: number
   today: string
   filters?: TimelineFilters
+  groupBy?: TimelineGroupBy
 }): TimelineLayout {
   const { issues, sprints, rangeStart, days, today } = input
   const filters = input.filters ?? ALL_FILTERS
+  const groupBy = input.groupBy ?? 'epic'
   const sprintById = new Map(sprints.map(sprint => [sprint.id, sprint]))
   const epics = new Map(issues.filter(issue => issue.type === 'epic').map(epic => [epic.id, epic]))
 
@@ -173,18 +182,26 @@ export function buildTimeline(input: {
     const place = placement(span.start, span.end, rangeStart, days)
     if (!place) continue
     const category = statusCategory(issue.status)
-    const key = issue.parentId && epics.has(issue.parentId) ? issue.parentId : ''
-    const group = grouped.get(key) ?? { epic: key ? epics.get(key) ?? null : null, bars: [] }
+    const key = groupBy === 'assignee' ? (issue.assigneeId ?? '') : issue.parentId && epics.has(issue.parentId) ? issue.parentId : ''
+    const group = grouped.get(key) ?? {
+      id: key,
+      epic: groupBy === 'epic' && key ? epics.get(key) ?? null : null,
+      assigneeId: groupBy === 'assignee' && key ? key : null,
+      bars: [],
+    }
     group.bars.push({ issue, ...span, ...place, category, overdue: category !== 'done' && span.end < today })
     grouped.set(key, group)
   }
 
   const groups = [...grouped.values()]
   for (const group of groups) group.bars.sort((a, b) => a.start.localeCompare(b.start) || a.issue.number - b.issue.number)
+  // Work without an epic or an assignee goes last; the rest sorts by epic code or by assignee email.
+  const sortKey = (group: TimelineGroup) =>
+    group.epic ? group.epic.featureCode ?? group.epic.key : group.bars[0]?.issue.assigneeEmail ?? group.id
   groups.sort((a, b) => {
-    if (!a.epic) return 1
-    if (!b.epic) return -1
-    return (a.epic.featureCode ?? a.epic.key).localeCompare(b.epic.featureCode ?? b.epic.key)
+    if (!a.id) return 1
+    if (!b.id) return -1
+    return sortKey(a).localeCompare(sortKey(b))
   })
   unscheduled.sort((a, b) => a.number - b.number)
 

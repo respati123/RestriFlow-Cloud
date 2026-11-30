@@ -39,6 +39,8 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
   const refreshRoles = () => queryClient.invalidateQueries({ queryKey: portalKeys.adminRoles })
 
   const saveRoles = useMutation({
+
+    meta: { success: 'toast.rolesSaved' },
     mutationFn: ({ userId, roleIds, appAdmin }: { userId: string; roleIds: string[]; appAdmin?: boolean }) =>
       portalService.updateAdminUser(userId, appAdmin === undefined ? { roles: roleIds } : { roles: roleIds, isAdmin: appAdmin }),
     onSuccess: async () => {
@@ -47,6 +49,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     },
   })
   const createRole = useMutation({
+    meta: { success: 'toast.roleCreated' },
     mutationFn: (name: string) => portalService.createAdminRole(name),
     onSuccess: async () => {
       setNewRoleName('')
@@ -55,6 +58,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     },
   })
   const deleteRole = useMutation({
+    meta: { success: 'toast.roleDeleted' },
     mutationFn: (role: RoleMaster) => portalService.deleteAdminRole(role.id),
     onSuccess: async () => {
       setRoleToDelete(null)
@@ -62,6 +66,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     },
   })
   const sendInvite = useMutation({
+    meta: { success: 'toast.inviteSent' },
     mutationFn: (email: string) => portalService.inviteUser(email),
     onSuccess: async result => {
       setInviteResult(result)
@@ -70,6 +75,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     },
   })
   const cancelInvite = useMutation({
+    meta: { success: 'toast.inviteCancelled' },
     mutationFn: (invite: UserInvite) => portalService.cancelUserInvite(invite.id),
     onSuccess: refreshInvites,
   })

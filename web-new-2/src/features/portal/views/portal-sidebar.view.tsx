@@ -93,16 +93,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
     if (isMobile) toggleSidebar()
   }
   const openNotification = (notification: AppNotification) => {
-    const match = notification.link.match(/^\/w\/([^/]+)\/projects\/?$/)
-    if (!match) return
-    let id: string
-    try {
-      id = decodeURIComponent(match[1])
-    } catch {
-      return
-    }
-    vm.openWorkspace(id)
-    vm.setTab('projects')
+    vm.openNotification(notification)
     if (isMobile) toggleSidebar()
   }
 

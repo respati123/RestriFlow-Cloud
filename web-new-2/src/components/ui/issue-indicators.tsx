@@ -91,4 +91,28 @@ function IssueTypeIcon({
   return <CheckSquare className={tone} />
 }
 
-export { IssueTypeIcon, PriorityIcon, ProgressBar, StatusIcon }
+// A small ring that fills with progress, for counts such as "2/4" next to a checklist.
+function ProgressRing({ value, className }: { value: number; className?: string }) {
+  const clamped = Math.max(0, Math.min(100, value))
+  const radius = 7
+  const circumference = 2 * Math.PI * radius
+  return (
+    <svg viewBox="0 0 18 18" className={cn("size-4.5 shrink-0 -rotate-90", className)} aria-hidden>
+      <circle cx="9" cy="9" r={radius} fill="none" stroke="var(--border)" strokeWidth="2.25" />
+      <circle
+        cx="9"
+        cy="9"
+        r={radius}
+        fill="none"
+        stroke={clamped === 100 ? "var(--tone-green)" : "var(--tone-blue)"}
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - clamped / 100)}
+        className="transition-[stroke-dashoffset] duration-200"
+      />
+    </svg>
+  )
+}
+
+export { IssueTypeIcon, PriorityIcon, ProgressBar, ProgressRing, StatusIcon }

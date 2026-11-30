@@ -1,6 +1,7 @@
 export const portalKeys = {
   all: ['portal'] as const,
   me: ['portal', 'me'] as const,
+  authInvite: (token: string) => ['portal', 'auth', 'invite', token] as const,
   workspaces: ['portal', 'workspaces'] as const,
   notifications: ['portal', 'notifications'] as const,
   workspace: (id: string) => ['portal', id] as const,

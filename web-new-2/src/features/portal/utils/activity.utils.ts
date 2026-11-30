@@ -1,8 +1,18 @@
 import type { IssueActivityEvent } from '../models/portal.model'
 
+// Where a name in the sentence leads when clicked.
+export type ActivityTarget = { kind: 'issue' | 'epic' | 'sprint'; id: string }
+
+// A name shown in the sentence that opens its target. The label is text already present in `values`.
+export interface ActivityLink {
+  label: string
+  target: ActivityTarget
+}
+
 export interface ActivityLine {
   key: string
   values?: Record<string, string>
+  links?: ActivityLink[]
 }
 
 // Names the view knows and the event only holds ids or codes for.
@@ -13,10 +23,22 @@ export interface ActivityLookups {
   status: (status: string) => string
   priority: (priority: string) => string
   field: (field: string) => string
+  issueId: (key: string) => string | null
 }
 
 const DASH = '–'
 const text = (value: unknown) => (value === null || value === undefined || value === '' ? DASH : String(value))
+
+// Adds a link only when the name resolved, so an unknown id stays plain text.
+function linked(line: ActivityLine, label: string | null, target: ActivityTarget): ActivityLine {
+  return label ? { ...line, links: [{ label, target }] } : line
+}
+
+function sprintLine(key: string, details: IssueActivityEvent['details'], look: ActivityLookups): ActivityLine {
+  const id = details.sprintId ?? ''
+  const name = id ? look.sprint(id) : null
+  return linked({ key, values: { sprint: name ?? DASH } }, name, { kind: 'sprint', id })
+}
 
 function changeLines(changes: NonNullable<IssueActivityEvent['details']['changes']>, look: ActivityLookups): ActivityLine[] {
   const lines: ActivityLine[] = []
@@ -41,9 +63,15 @@ function changeLines(changes: NonNullable<IssueActivityEvent['details']['changes
           to ? { key: 'projects.activity.assigned', values: { to: look.member(String(to)) ?? DASH } } : { key: 'projects.activity.unassigned' },
         )
         break
-      case 'parentId':
-        lines.push(to ? { key: 'projects.activity.epicSet', values: { to: look.epic(String(to)) ?? DASH } } : { key: 'projects.activity.epicRemoved' })
+      case 'parentId': {
+        if (!to) {
+          lines.push({ key: 'projects.activity.epicRemoved' })
+          break
+        }
+        const epic = look.epic(String(to))
+        lines.push(linked({ key: 'projects.activity.epicSet', values: { to: epic ?? DASH } }, epic, { kind: 'epic', id: String(to) }))
         break
+      }
       case 'title':
         lines.push({ key: 'projects.activity.renamed', values: { to: text(to) } })
         break
@@ -74,9 +102,9 @@ export function describeActivity(event: IssueActivityEvent, look: ActivityLookup
     case 'issue.published':
       return [{ key: 'projects.activity.published' }]
     case 'issue.sprint_added':
-      return [{ key: 'projects.activity.sprintAdded', values: { sprint: (details.sprintId && look.sprint(details.sprintId)) || DASH } }]
+      return [sprintLine('projects.activity.sprintAdded', details, look)]
     case 'issue.sprint_removed':
-      return [{ key: 'projects.activity.sprintRemoved', values: { sprint: (details.sprintId && look.sprint(details.sprintId)) || DASH } }]
+      return [sprintLine('projects.activity.sprintRemoved', details, look)]
     case 'issue.ticket_saved':
       return [{ key: 'projects.activity.ticketSaved' }]
     case 'issue.readiness_override_set':
@@ -84,9 +112,12 @@ export function describeActivity(event: IssueActivityEvent, look: ActivityLookup
     case 'issue.readiness_override_cleared':
       return [{ key: 'projects.activity.overrideCleared' }]
     case 'issue.dependencies_set':
-      return details.dependsOn?.length
-        ? [{ key: 'projects.activity.dependenciesSet', values: { list: details.dependsOn.join(', ') } }]
-        : [{ key: 'projects.activity.dependenciesCleared' }]
+      if (!details.dependsOn?.length) return [{ key: 'projects.activity.dependenciesCleared' }]
+      const links = details.dependsOn.flatMap(key => {
+        const id = look.issueId(key)
+        return id ? [{ label: key, target: { kind: 'issue' as const, id } }] : []
+      })
+      return [{ key: 'projects.activity.dependenciesSet', values: { list: details.dependsOn.join(', ') }, links: links.length ? links : undefined }]
     case 'issue.acceptance_criteria_set':
       return details.numbers?.length
         ? [{ key: 'projects.activity.criteriaSet', values: { list: details.numbers.map(number => `AC${number}`).join(', ') } }]

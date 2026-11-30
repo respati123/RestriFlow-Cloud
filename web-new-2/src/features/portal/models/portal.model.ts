@@ -29,6 +29,8 @@ export type NotificationKind =
   | 'task_comment'
   | 'task_assigned'
   | 'design_approved'
+  | 'issue_assigned'
+  | 'issue_updated'
 
 export interface AppNotification {
   id: string

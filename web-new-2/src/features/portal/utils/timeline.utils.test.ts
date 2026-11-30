@@ -68,11 +68,11 @@ describe('date math', () => {
     expect(daysBetween('2026-03-02', '2026-03-13')).toBe(11)
   })
 
-  it('starts a week on Monday and a month view on the week of the first', () => {
+  it('starts a week on Monday, and keeps a few days before the anchor in view', () => {
     expect(startOfWeek('2026-03-08')).toBe('2026-03-02')
     expect(startOfWeek('2026-03-02')).toBe('2026-03-02')
-    expect(rangeStartFor('2026-03-18', 'week')).toBe('2026-03-16')
-    expect(rangeStartFor('2026-03-18', 'month')).toBe('2026-02-23')
+    expect(rangeStartFor('2026-03-18', 'week')).toBe('2026-03-15')
+    expect(rangeStartFor('2026-03-18', 'month')).toBe('2026-03-09')
   })
 
   it('pages a week by seven days and a month by calendar month', () => {
@@ -163,5 +163,16 @@ describe('buildTimeline', () => {
     expect(run({ assigneeId: 'unassigned' })).not.toContain(login.id)
     expect(run({ sprintId: 's1' })).toEqual([login.id])
     expect(run({ epicId: epic.id })).toEqual([login.id, late.id])
+  })
+})
+
+describe('buildTimeline by assignee', () => {
+  it('groups bars by assignee with unassigned work last', () => {
+    const mine = issue({ assigneeId: 'u2', assigneeEmail: 'budi@corp.test', startDate: '2026-03-02', dueDate: '2026-03-03' })
+    const theirs = issue({ assigneeId: 'u1', assigneeEmail: 'ana@corp.test', startDate: '2026-03-02', dueDate: '2026-03-03' })
+    const nobody = issue({ startDate: '2026-03-02', dueDate: '2026-03-03' })
+    const layout = buildTimeline({ issues: [mine, theirs, nobody], sprints: [], rangeStart: '2026-03-02', days: 14, today: '2026-03-02', groupBy: 'assignee' })
+    expect(layout.groups.map(group => group.assigneeId)).toEqual(['u1', 'u2', null])
+    expect(layout.groups.every(group => group.epic === null)).toBe(true)
   })
 })

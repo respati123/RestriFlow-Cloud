@@ -9,6 +9,7 @@ const look: ActivityLookups = {
   status: status => `[${status}]`,
   priority: priority => `<${priority}>`,
   field: field => field.toUpperCase(),
+  issueId: key => (key === 'AD-2' ? 'i2' : null),
 }
 
 const event = (action: string, details: IssueActivityEvent['details'] = {}): IssueActivityEvent => ({
@@ -52,10 +53,13 @@ describe('describeActivity', () => {
 
   it('describes sprint, dependency and unknown events', () => {
     expect(describeActivity(event('issue.sprint_added', { sprintId: 's1' }), look)).toEqual([
-      { key: 'projects.activity.sprintAdded', values: { sprint: 'Sprint 2' } },
+      { key: 'projects.activity.sprintAdded', values: { sprint: 'Sprint 2' }, links: [{ label: 'Sprint 2', target: { kind: 'sprint', id: 's1' } }] },
     ])
     expect(describeActivity(event('issue.sprint_removed', { sprintId: 'gone' }), look)[0].values).toEqual({ sprint: '–' })
     expect(describeActivity(event('issue.dependencies_set', { dependsOn: [] }), look)).toEqual([{ key: 'projects.activity.dependenciesCleared' }])
+    expect(describeActivity(event('issue.dependencies_set', { dependsOn: ['AD-2', 'AD-9'] }), look)[0].links).toEqual([
+      { label: 'AD-2', target: { kind: 'issue', id: 'i2' } },
+    ])
     expect(describeActivity(event('issue.mystery'), look)).toEqual([{ key: 'projects.activity.other', values: { action: 'issue.mystery' } }])
   })
 })

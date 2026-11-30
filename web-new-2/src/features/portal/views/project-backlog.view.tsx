@@ -1,6 +1,6 @@
 import { useMemo, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +28,10 @@ export function ProjectBacklogView({
   const epicsById = useMemo(() => new Map(vm.epicList.map(epic => [epic.id, epic])), [vm.epicList])
 
   const assignableSprints = vm.sprints.filter(sprint => sprint.status !== 'closed')
+  // Closed sprints are the archive: hidden until asked for, so the backlog starts with the work in progress.
+  const [showArchived, setShowArchived] = useState(false)
+  const archivedCount = vm.sprints.length - assignableSprints.length
+  const visibleSprints = showArchived ? vm.sprints : assignableSprints
   const filteredBacklog = vm.backlogItems.filter(vm.matchesFilter)
 
   const handleDropToBacklog = (issueId: string) => {
@@ -85,6 +89,19 @@ export function ProjectBacklogView({
         </ProjectRow>
 
         <ProjectRow className="gap-2">
+          {archivedCount > 0 && (
+            <Button
+              variant={showArchived ? 'secondary' : 'outline'}
+              size="sm"
+              className="h-8 cursor-pointer gap-1.5 text-xs"
+              aria-pressed={showArchived}
+              onClick={() => setShowArchived(value => !value)}
+              data-testid="project-backlog-archive-toggle"
+            >
+              <Archive className="size-3.5" />
+              {t('projects.showArchivedSprints', { count: archivedCount })}
+            </Button>
+          )}
           {vm.canEdit && vm.isApprover && (
             <Button
               variant="outline"
@@ -116,7 +133,7 @@ export function ProjectBacklogView({
         <ErrorView error={vm.backlog.error} retry={() => void vm.backlog.refetch()} />
       ) : (
         <>
-      {vm.sprints.map(sprint => (
+      {visibleSprints.map(sprint => (
         <SprintContainer
           key={sprint.id}
           vm={vm}

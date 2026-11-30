@@ -35,6 +35,7 @@ export function useMcpKeysViewModel({ authenticated, isAdmin, active, onKeyPage 
     enabled: authenticated && active,
   })
   const create = useMutation({
+    meta: { success: 'toast.keyCreated' },
     mutationFn: () => portalService.createMcpKey({ name: name.trim(), validDays }),
     onSuccess: async result => {
       setCreatedSecret({ name: result.key.name, secret: result.secret })
@@ -50,6 +51,7 @@ export function useMcpKeysViewModel({ authenticated, isAdmin, active, onKeyPage 
     create.reset()
   }, [create.reset])
   const revoke = useMutation({
+    meta: { success: 'toast.keyRevoked' },
     mutationFn: (key: McpKey) => portalService.revokeMcpKey(key.id),
     onSuccess: async () => {
       await Promise.all([
@@ -66,6 +68,7 @@ export function useMcpKeysViewModel({ authenticated, isAdmin, active, onKeyPage 
     enabled: authenticated && isAdmin && active,
   })
   const adminRevoke = useMutation({
+    meta: { success: 'toast.keyRevoked' },
     mutationFn: (key: AdminMcpKey) => portalService.revokeAdminMcpKey(key.id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['portal', 'admin-mcp-keys'] })

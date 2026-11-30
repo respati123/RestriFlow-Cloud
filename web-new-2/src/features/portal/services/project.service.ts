@@ -74,7 +74,8 @@ export const projectService = {
     ).project,
 
   backlog: async (workspaceId: string, projectId: string, cursor?: string | null) => {
-    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+    // Closed sprints are sent too, so the backlog can show them when the archive is opened.
+    const query = `?archived=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
     const result = await request<{ data?: BacklogData } & BacklogData>(
       `${projectBase(workspaceId, projectId)}/backlog${query}`,
     )

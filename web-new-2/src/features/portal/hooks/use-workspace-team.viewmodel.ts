@@ -50,6 +50,8 @@ export function useWorkspaceTeamViewModel({
   })
 
   const addMember = useMutation({
+
+    meta: { success: 'toast.memberAdded' },
     mutationFn: () => service.addMember(workspaceId, selectedUserId, role),
     onSuccess: async () => {
       setAddDialogOpen(false)
@@ -63,11 +65,13 @@ export function useWorkspaceTeamViewModel({
     },
   })
   const changeRole = useMutation({
+    meta: { success: 'toast.roleChanged' },
     mutationFn: ({ memberId, role: nextRole }: { memberId: string; role: MemberRole }) =>
       service.changeMemberRole(workspaceId, memberId, nextRole),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: portalKeys.workspace(workspaceId) }),
   })
   const removeMember = useMutation({
+    meta: { success: 'toast.memberRemoved' },
     mutationFn: (member: Member) => service.removeMember(workspaceId, member.id),
     onSuccess: async (_result, member) => {
       if (member.id === currentUserId) {
@@ -79,6 +83,7 @@ export function useWorkspaceTeamViewModel({
     },
   })
   const cancelInvite = useMutation({
+    meta: { success: 'toast.inviteCancelled' },
     mutationFn: (inviteId: string) => service.cancelInvite(workspaceId, inviteId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: portalKeys.detail(workspaceId, 'invites') }),
   })

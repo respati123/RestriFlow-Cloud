@@ -65,7 +65,7 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
     return (
       <>
         {snapshot?.adminView && (
-          <Alert role="status" className="m-4" data-testid="workspace-admin-view-notice">
+          <Alert role="status" className="mx-4 mt-4 w-auto" data-testid="workspace-admin-view-notice">
             <AlertDescription>{t('admin.readOnlyNotice')}</AlertDescription>
           </Alert>
         )}

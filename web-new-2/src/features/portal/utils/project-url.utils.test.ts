@@ -12,6 +12,8 @@ describe('project-url.utils', () => {
       reportTab: 'burndown',
       reportSprintId: null,
       releaseId: null,
+      projectId: null,
+      issueId: null,
     })
 
     expect(readProjectUrlState('?view=invalid&epic=AUTH-001&tab=bogus&rail=other&flow=f1&report=bad&sprint=s1&release=r1')).toEqual({
@@ -23,6 +25,8 @@ describe('project-url.utils', () => {
       reportTab: 'burndown',
       reportSprintId: null,
       releaseId: null,
+      projectId: null,
+      issueId: null,
     })
 
     expect(readProjectUrlState('?view=specs&epic=AUTH-001&tab=design&rail=criteria')).toEqual({
@@ -34,6 +38,8 @@ describe('project-url.utils', () => {
       reportTab: 'burndown',
       reportSprintId: null,
       releaseId: null,
+      projectId: null,
+      issueId: null,
     })
 
     expect(readProjectUrlState('?view=productFlow&flow=flow-123')).toEqual({
@@ -45,6 +51,8 @@ describe('project-url.utils', () => {
       reportTab: 'burndown',
       reportSprintId: null,
       releaseId: null,
+      projectId: null,
+      issueId: null,
     })
 
     expect(readProjectUrlState('?view=reports&report=velocity&sprint=s2')).toEqual({
@@ -56,6 +64,8 @@ describe('project-url.utils', () => {
       reportTab: 'velocity',
       reportSprintId: 's2',
       releaseId: null,
+      projectId: null,
+      issueId: null,
     })
 
     expect(readProjectUrlState('?view=releases&release=rel-7')).toEqual({
@@ -67,6 +77,8 @@ describe('project-url.utils', () => {
       reportTab: 'burndown',
       reportSprintId: null,
       releaseId: 'rel-7',
+      projectId: null,
+      issueId: null,
     })
   })
 
@@ -81,6 +93,8 @@ describe('project-url.utils', () => {
         reportTab: 'velocity',
         reportSprintId: 's1',
         releaseId: 'r1',
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('')
 
@@ -94,6 +108,8 @@ describe('project-url.utils', () => {
         reportTab: 'burndown',
         reportSprintId: null,
         releaseId: null,
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('?view=specs')
 
@@ -107,6 +123,8 @@ describe('project-url.utils', () => {
         reportTab: 'burndown',
         reportSprintId: null,
         releaseId: null,
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('?view=specs&epic=AUTH-001&tab=tickets&rail=discussion')
 
@@ -120,6 +138,8 @@ describe('project-url.utils', () => {
         reportTab: 'burndown',
         reportSprintId: null,
         releaseId: null,
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('?view=productFlow&flow=flow-abc')
 
@@ -133,6 +153,8 @@ describe('project-url.utils', () => {
         reportTab: 'burndown',
         reportSprintId: 's-9',
         releaseId: null,
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('?view=reports&sprint=s-9')
 
@@ -146,6 +168,8 @@ describe('project-url.utils', () => {
         reportTab: 'flow',
         reportSprintId: 's-9',
         releaseId: null,
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('?view=reports&report=flow')
 
@@ -159,6 +183,8 @@ describe('project-url.utils', () => {
         reportTab: 'burndown',
         reportSprintId: null,
         releaseId: 'rel-9',
+        projectId: null,
+        issueId: null,
       }),
     ).toBe('?view=releases&release=rel-9')
   })
@@ -295,5 +321,10 @@ describe('project-url.utils', () => {
       { id: 'report-burndown', label: 'projects.reports.tabs.burndown' },
       { id: 'report-sprint', label: 'Sprint 4' },
     ])
+  })
+
+  it('keeps the project and the issue a notification names', () => {
+    expect(readProjectUrlState('?project=p2&issue=i9')).toMatchObject({ projectId: 'p2', issueId: 'i9' })
+    expect(buildProjectUrlSearch({ ...readProjectUrlState(''), projectId: 'p2', issueId: 'i9' })).toBe('?project=p2&issue=i9')
   })
 })

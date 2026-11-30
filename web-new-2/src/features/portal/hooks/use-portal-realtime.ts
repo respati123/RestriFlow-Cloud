@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
+import type { AppNotification } from '../models/portal.model'
 import { portalService } from '../services/portal.service'
 import {
   parseRealtimeEvent,
@@ -11,9 +12,16 @@ import {
 const MIN_RECONNECT_MS = 1000
 const MAX_RECONNECT_MS = 30000
 
-export function usePortalRealtime(authenticated: boolean, currentUserId?: string) {
+export function usePortalRealtime(
+  authenticated: boolean,
+  currentUserId?: string,
+  onNotification?: (notification: AppNotification) => void,
+) {
   const client = useQueryClient()
   const [connected, setConnected] = useState(false)
+  // The latest handler, read when a message arrives, so a new callback each render does not reopen the socket.
+  const onNotificationRef = useRef(onNotification)
+  onNotificationRef.current = onNotification
 
   useEffect(() => {
     if (!authenticated || typeof window === 'undefined' || typeof WebSocket === 'undefined') {
@@ -61,6 +69,7 @@ export function usePortalRealtime(authenticated: boolean, currentUserId?: string
           for (const queryKey of queryKeysForRealtimeEvent(event)) {
             void client.invalidateQueries({ queryKey })
           }
+          if (event.notification) onNotificationRef.current?.(event.notification)
         }
 
         ws.onclose = () => {
