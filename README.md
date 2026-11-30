@@ -2,20 +2,20 @@
 
 Cloud side of API Documentation. It has two apps that run independently:
 
-- `web/`: the browser portal (React, Vite).
+- `web-new-2/`: the browser portal (React, Vite).
 - `server/`: the API (Bun, PostgreSQL), including the sync logic in `server/shared/`.
 
-Each app has its own guide for contributors: `web/AGENTS.md` and `server/AGENTS.md`.
+The portal's design rules are in `web-new-2/DESIGN_RULES.md`, and the server's guide is `server/AGENTS.md`.
 
 ## Local development
 
 ```
-bun install --cwd web
+bun install --cwd web-new-2
 bun install --cwd server
 cp .env.example .env
 docker compose up -d postgres mailpit
 bun run api:dev       # API on http://localhost:3001
-bun run cloud:dev     # web portal on http://localhost:5174
+bun run cloud:dev     # web portal on http://localhost:5176
 ```
 
 ## Checks
@@ -31,4 +31,4 @@ bun run cloud:build
 
 ## Docker
 
-`docker compose up -d --build` starts PostgreSQL, Mailpit, the API, and the web portal (nginx on port 3000 by default). The web image is built from `web/` and the API image from `server/`.
+`docker compose up -d --build` starts PostgreSQL, Mailpit, the API, and the web portal (nginx on port 3000 by default). The web image is built from `web-new-2/` and the API image from `server/`.
