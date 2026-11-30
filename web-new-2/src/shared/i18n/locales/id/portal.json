@@ -95,7 +95,14 @@
     "titleForgot": "Atur ulang kata sandi Anda",
     "titleLogin": "Selamat datang kembali",
     "titleRegister": "Bergabung ke tim Anda",
-    "titleReset": "Pilih kata sandi baru"
+    "titleReset": "Pilih kata sandi baru",
+    "panelHeadline": "Rencanakan dan dokumentasikan API bersama tim",
+    "panelItem1Title": "Dokumentasi API",
+    "panelItem1Description": "Koleksi, endpoint, dan spesifikasi dalam satu tempat",
+    "panelItem2Title": "Role workspace",
+    "panelItem2Description": "Setiap anggota mendapat akses sesuai role-nya",
+    "panelItem3Title": "Pembaruan langsung",
+    "panelItem3Description": "Perubahan dan notifikasi sampai ke tim saat terjadi"
   },
   "body": {
     "file": "Unggah berkas",

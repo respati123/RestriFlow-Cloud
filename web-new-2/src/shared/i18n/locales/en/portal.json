@@ -95,7 +95,14 @@
     "titleForgot": "Reset your password",
     "titleLogin": "Welcome back",
     "titleRegister": "Join your team",
-    "titleReset": "Choose a new password"
+    "titleReset": "Choose a new password",
+    "panelHeadline": "Plan and document your APIs together",
+    "panelItem1Title": "API documentation",
+    "panelItem1Description": "Collections, endpoints, and specs in one place",
+    "panelItem2Title": "Workspace roles",
+    "panelItem2Description": "Each member gets the access their role needs",
+    "panelItem3Title": "Live updates",
+    "panelItem3Description": "Changes and notifications reach your team as they happen"
   },
   "body": {
     "file": "File upload",
