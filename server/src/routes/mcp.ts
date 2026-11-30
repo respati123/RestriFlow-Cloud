@@ -838,7 +838,7 @@ function promptArgumentsSchema(prompt: GuidePrompt): Record<string, unknown> {
 // One MCP server per request, built from the key that made it: the tools, prompts, and documents it may use.
 async function mcpServerFor(ctx: AppContext, principal: McpPrincipal): Promise<McpServer> {
   const server = new McpServer(
-    { name: 'api-documentation-cloud', title: 'API Documentation cloud', version: '1.1.0' },
+    { name: 'restriflow', title: 'RestriFlow', version: '1.1.0' },
     {
       instructions: serverInstructions(principal.roles),
       // Advertised as before, whatever the key holds, so clients that check these up front keep working.
