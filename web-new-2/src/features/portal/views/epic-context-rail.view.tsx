@@ -136,7 +136,7 @@ export function EpicContextRail({
                   {ownerBadgeLabel}
                 </Badge>
               </ProjectRow>
-              <ProjectText className="text-xs leading-relaxed text-foreground">
+              <ProjectText className="text-xs/4 text-foreground">
                 {t(`projects.nextStep.${nextStep.kind}`, { count: nextStep.count ?? 0 })}
               </ProjectText>
               {nextStep.stage === 'board' ? (
@@ -324,7 +324,7 @@ export function EpicContextRail({
                         </ProjectRow>
                       </ProjectRow>
 
-                      <ProjectText className="text-xs font-medium leading-snug text-foreground">{ac.title}</ProjectText>
+                      <ProjectText className="text-xs/4 font-medium text-foreground">{ac.title}</ProjectText>
                       <ProjectText className="line-clamp-2 text-xs text-muted-foreground">{`${ac.when} → ${ac.then[0] ?? ''}`}</ProjectText>
 
                       {vm.isTechLead && (

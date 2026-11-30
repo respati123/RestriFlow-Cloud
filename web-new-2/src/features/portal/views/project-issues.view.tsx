@@ -381,7 +381,7 @@ export function IssueKanbanBoard({
                           <PriorityIcon priority={issue.priority} />
                         </ProjectRow>
 
-                        <ProjectText className="line-clamp-2 text-sm leading-snug font-medium text-foreground">{issue.title}</ProjectText>
+                        <ProjectText className="line-clamp-2 text-sm/5 font-medium text-foreground">{issue.title}</ProjectText>
 
                         <ProjectRow className="flex-wrap justify-between gap-1.5 pt-0.5">
                           <ProjectRow className="flex-wrap gap-1">

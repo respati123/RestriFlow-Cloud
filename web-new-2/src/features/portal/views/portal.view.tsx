@@ -279,10 +279,10 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
         >
           {!isProjectsTab && (
             <FieldGroup className="gap-3">
-              <FieldTitle role="heading" aria-level={1} className="text-2xl leading-tight tracking-tight">
+              <FieldTitle role="heading" aria-level={1} className="text-2xl/8 tracking-tight">
                 {vm.workspaceId || globalSection ? section.title : t('shell.workspaces')}
               </FieldTitle>
-              <FieldDescription className="max-w-2xl text-base leading-relaxed">
+              <FieldDescription className="max-w-2xl text-base/6">
                 {vm.workspaceId || globalSection ? section.description : t('shell.openWorkspaceDescription')}
               </FieldDescription>
             </FieldGroup>

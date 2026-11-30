@@ -194,13 +194,13 @@ function DocumentationBlock({ text }: { text: string }) {
       className="space-y-3 rounded-md border border-border bg-muted/40 px-4 py-3.5"
       data-testid="collection-documentation-content"
     >
-      {parsed.lead && <FieldTitle className="w-full text-sm leading-relaxed font-medium text-foreground">{parsed.lead}</FieldTitle>}
+      {parsed.lead && <FieldTitle className="w-full text-sm/6 font-medium text-foreground">{parsed.lead}</FieldTitle>}
 
       {parsed.paragraphs.length > 0 && (
         <FieldGroup className="gap-1.5">
           {parsed.paragraphs.map((line, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs of one text, in order, never reorder
-            <FieldDescription key={index} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+            <FieldDescription key={index} className="whitespace-pre-wrap break-words text-sm/6 text-foreground">
               {line}
             </FieldDescription>
           ))}
@@ -212,7 +212,7 @@ function DocumentationBlock({ text }: { text: string }) {
           {parsed.entries.map((entry) => (
             <FieldGroup key={entry.label} className="min-w-0 gap-0.5">
               <FieldTitle className="text-xs font-medium text-muted-foreground">{entry.label}</FieldTitle>
-              <FieldDescription className="break-words text-xs leading-relaxed text-foreground">{entry.value}</FieldDescription>
+              <FieldDescription className="break-words text-xs/4 text-foreground">{entry.value}</FieldDescription>
             </FieldGroup>
           ))}
         </FieldGroup>
@@ -435,7 +435,7 @@ function CodePanel({
           readOnly
           spellCheck={false}
           value={redactText(value)}
-          className="min-h-24 resize-none bg-background font-mono text-xs leading-relaxed"
+          className="min-h-24 resize-none bg-background font-mono text-xs/4"
         />
       </ScrollArea>
     </FieldGroup>

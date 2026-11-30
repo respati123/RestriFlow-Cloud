@@ -147,7 +147,7 @@ function IssueTextareaField({
         placeholder={placeholder}
         disabled={!canEdit}
         rows={rows}
-        className="rounded-lg bg-card text-sm leading-relaxed disabled:cursor-default disabled:opacity-100"
+        className="rounded-lg bg-card text-sm/6 disabled:cursor-default disabled:opacity-100"
         data-testid={testId}
       />
     </ProjectStack>

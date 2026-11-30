@@ -337,7 +337,7 @@ export function EpicDocumentsView({
                   value={sections[key] ?? ''}
                   onChange={(event) => setSections({ ...sections, [key]: event.target.value })}
                   rows={3}
-                  className="text-sm leading-relaxed"
+                  className="text-sm/6"
                   data-testid={`epic-doc-section-${key}`}
                 />
               </Field>
@@ -426,7 +426,7 @@ export function EpicDocumentsView({
                     <ProjectStack key={key} id={`epic-doc-anchor-${key}`} className="gap-1.5">
                       {idx > 0 && <Separator className="mb-3" />}
                       <ProjectText className="text-xs font-medium text-muted-foreground">{t(`projects.docSection.${key}`)}</ProjectText>
-                      <ProjectText className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+                      <ProjectText className="whitespace-pre-wrap break-words text-sm/6 text-foreground">
                         {doc.sections[key]}
                       </ProjectText>
                     </ProjectStack>

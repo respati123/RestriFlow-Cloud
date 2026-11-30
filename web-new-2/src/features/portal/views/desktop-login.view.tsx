@@ -23,7 +23,7 @@ export function DesktopLoginView({ email, vm }: { email: string; vm: DesktopLogi
         <FieldTitle role="heading" aria-level={1} className="text-2xl tracking-tight">
           {t('desktop.title')}
         </FieldTitle>
-        <FieldDescription className="max-w-sm text-base leading-relaxed">{t('desktop.signedInAs', { email })}</FieldDescription>
+        <FieldDescription className="max-w-sm text-base/6">{t('desktop.signedInAs', { email })}</FieldDescription>
       </CardHeader>
 
       <Card className="w-full max-w-md gap-0 overflow-hidden rounded-lg py-0" data-testid="desktop-login-card">

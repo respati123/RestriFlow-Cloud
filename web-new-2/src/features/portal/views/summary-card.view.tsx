@@ -6,7 +6,7 @@ export function SummaryCard({ label, value, detail }: { label: string; value: st
       <CardDescription className="font-medium text-foreground">{label}</CardDescription>
       <CardContent className="space-y-1 px-0">
         <CardTitle className="text-2xl tracking-tight">{value}</CardTitle>
-        <CardDescription className="text-xs leading-relaxed">{detail}</CardDescription>
+        <CardDescription className="text-xs/4">{detail}</CardDescription>
       </CardContent>
     </Card>
   )

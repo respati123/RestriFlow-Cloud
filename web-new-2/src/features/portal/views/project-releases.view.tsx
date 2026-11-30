@@ -609,7 +609,7 @@ function ReleaseDetailView({ vm }: { vm: ProjectsViewModel }) {
               disabled={!vm.isApprover}
               onChange={(event) => setNotesState({ releaseId: release.id, draft: event.target.value })}
               placeholder={t('projects.releases.notesPlaceholder')}
-              className="font-mono text-xs leading-relaxed"
+              className="font-mono text-xs/4"
               data-testid="release-notes-textarea"
             />
           </CardContent>
