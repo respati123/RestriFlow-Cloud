@@ -73,7 +73,7 @@
     "backToSignIn": "Back to sign in",
     "basic": "Basic auth",
     "bearer": "Bearer token",
-    "brandName": "API documentation",
+    "brandName": "RestriFlow",
     "descForgot": "Enter your email address to request a password reset link.",
     "descLogin": "Enter your email and password to sign in to your account.",
     "descRegister": "Use the email address from your invitation to join the team.",

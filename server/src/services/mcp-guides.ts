@@ -362,7 +362,7 @@ export function guideFor(roles: readonly McpKeyRole[]): string {
 // Sent in the MCP initialize result. Clients put it in the agent's context when the server connects.
 export function serverInstructions(roles: readonly McpKeyRole[]): string {
   const who = roles.length === 0 ? 'a member without a project role' : `the ${roles.map((role) => `"${role}"`).join(', ')} role${roles.length > 1 ? 's' : ''}`
-  return `API Documentation cloud: project planning for ${who}. Your tools in each workspace follow the roles the owner gave you there, so a tool can be refused in a workspace where you lack the role. Before writing anything, call planning_guide and follow it; write tools refuse until you have read the current guide (version ${GUIDE_VERSION}), and a refused write carries the guide in its response. Pass workspaceId on every call (see workspaces_list). Everything you write is a draft that people review and approve in the web app.`
+  return `RestriFlow: project planning for ${who}. Your tools in each workspace follow the roles the owner gave you there, so a tool can be refused in a workspace where you lack the role. Before writing anything, call planning_guide and follow it; write tools refuse until you have read the current guide (version ${GUIDE_VERSION}), and a refused write carries the guide in its response. Pass workspaceId on every call (see workspaces_list). Everything you write is a draft that people review and approve in the web app.`
 }
 
 export interface GuidePrompt {
