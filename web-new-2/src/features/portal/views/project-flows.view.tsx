@@ -1656,9 +1656,7 @@ function ProjectFlowsContent({
                         <GitBranch className="size-3.5 shrink-0" />
                         <ProjectText className="text-xs font-medium">{t(`projects.flow.diagramKind.${kind}`)}</ProjectText>
                       </ProjectRow>
-                      <ProjectText className="text-xs/4 text-muted-foreground">
-                        {t(`projects.flow.diagramKindHint.${kind}`)}
-                      </ProjectText>
+                      <ProjectText className="text-xs/4 text-muted-foreground">{t(`projects.flow.diagramKindHint.${kind}`)}</ProjectText>
                     </Card>
                   )
                 })}
