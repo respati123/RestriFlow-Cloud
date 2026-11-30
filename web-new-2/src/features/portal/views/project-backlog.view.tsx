@@ -140,7 +140,7 @@ export function ProjectBacklogView({
             className="overflow-hidden rounded-lg border border-border bg-card"
             data-testid="project-backlog-card"
           >
-            <ProjectRow className="justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2.5">
+            <ProjectRow className="justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2">
               <ProjectRow className="gap-2">
                 <ProjectText className="text-sm font-medium text-foreground">{t('projects.backlogLabel')}</ProjectText>
                 <Badge variant="secondary" className="font-mono text-xs font-normal">
@@ -271,7 +271,7 @@ function SprintContainer({
       className="overflow-hidden rounded-lg border border-border bg-card"
       data-testid={`project-sprint-card-${sprint.id}`}
     >
-      <ProjectRow className="flex-wrap justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2.5">
+      <ProjectRow className="flex-wrap justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2">
         <ProjectRow className="min-w-0 flex-1 gap-2">
           <Button
             type="button"

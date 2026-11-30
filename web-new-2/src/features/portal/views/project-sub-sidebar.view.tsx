@@ -99,7 +99,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
 
   const renderGroup = (title: string, items: NavItem[]) => (
     <ProjectStack className="gap-1">
-      <ProjectText className="px-2.5 py-1 text-xs font-medium text-muted-foreground">{title}</ProjectText>
+      <ProjectText className="px-2 py-1 text-xs font-medium text-muted-foreground">{title}</ProjectText>
       {items.map((item) => {
         const Icon = item.icon
         const active = vm.subTab === item.tab
@@ -108,7 +108,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
             key={item.tab}
             variant="ghost"
             size="sm"
-            className={`w-full cursor-pointer justify-between gap-2 px-2.5 font-normal ${
+            className={`w-full cursor-pointer justify-between gap-2 px-2 font-normal ${
               active ? 'bg-selected text-selected-foreground font-medium hover:bg-selected' : 'text-foreground'
             }`}
             onClick={() => vm.setSubTab(item.tab)}
@@ -202,7 +202,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
 
         <Separator />
 
-        <ScrollArea className="flex-1" viewportClassName="p-2.5">
+        <ScrollArea className="flex-1" viewportClassName="p-2">
           <ProjectStack className="gap-4">
             {renderGroup(t('projects.nav.work'), workItems)}
             {renderGroup(t('projects.nav.planning'), planningItems)}
@@ -211,7 +211,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
         </ScrollArea>
       </ProjectPane>
 
-      <ProjectPane className="border-b border-border bg-card px-3 py-2.5 lg:hidden" data-testid="project-mobile-nav">
+      <ProjectPane className="border-b border-border bg-card px-3 py-2 lg:hidden" data-testid="project-mobile-nav">
         <ProjectStack className="gap-2">
           <ProjectRow className="justify-between gap-2">
             <ProjectRow className="min-w-0 gap-2">
@@ -239,7 +239,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
               </Badge>
             </ProjectRow>
             <ProjectRow className="shrink-0 gap-1.5">
-              <Button variant="outline" size="sm" className="cursor-pointer px-2.5" onClick={() => vm.setCommandBarOpen(true)}>
+              <Button variant="outline" size="sm" className="cursor-pointer px-2" onClick={() => vm.setCommandBarOpen(true)}>
                 <Search className="size-3.5" />
               </Button>
               {vm.canEdit && (

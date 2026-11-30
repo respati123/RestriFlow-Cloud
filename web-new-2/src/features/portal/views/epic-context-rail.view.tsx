@@ -175,7 +175,7 @@ export function EpicContextRail({
                 return (
                   <ProjectStack
                     key={step.kind}
-                    className={`rounded-md border p-2.5 transition-colors duration-150 ${
+                    className={`rounded-md border p-2 transition-colors duration-150 ${
                       selected ? 'border-primary/40 bg-selected/60' : 'border-border/70 hover:bg-accent/40'
                     }`}
                     data-testid={`epic-pipeline-step-${step.kind}`}
@@ -218,7 +218,7 @@ export function EpicContextRail({
               })}
 
               <ProjectStack
-                className={`cursor-pointer rounded-md border p-2.5 transition-colors duration-150 ${
+                className={`cursor-pointer rounded-md border p-2 transition-colors duration-150 ${
                   vm.epicDetailTab === 'tickets' ? 'border-primary/40 bg-selected/60' : 'border-border/70 hover:bg-accent/40'
                 }`}
                 onClick={() => onSelectTab('tickets')}
@@ -304,7 +304,7 @@ export function EpicContextRail({
                   {activeCriteria.map((ac) => (
                     <ProjectStack
                       key={ac.id}
-                      className="gap-1.5 rounded-md border border-border/70 p-2.5"
+                      className="gap-1.5 rounded-md border border-border/70 p-2"
                       data-testid={`epic-rail-ac-${ac.code}`}
                     >
                       <ProjectRow className="justify-between gap-2">

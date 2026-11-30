@@ -69,7 +69,7 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
           {request.deprecated && <Badge variant="destructive">{t('endpoint.deprecated')}</Badge>}
         </CardContent>
 
-        <CardContent className="flex min-w-0 items-center gap-2.5 rounded-md border border-border bg-background px-3 py-2">
+        <CardContent className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
           <Badge variant="outline" className={`shrink-0 font-mono ${methodPillClass(request.method ?? 'GET')}`}>
             {request.method ?? 'GET'}
           </Badge>
@@ -223,7 +223,7 @@ function DocumentationBlock({ text }: { text: string }) {
 
 function DocSection({ title, count, right, children }: { title: string; count?: number; right?: ReactNode; children: ReactNode }) {
   return (
-    <FieldGroup className="min-w-0 gap-2.5">
+    <FieldGroup className="min-w-0 gap-2">
       <CardContent className="flex items-center justify-between gap-2 px-0">
         <FieldTitle className="text-sm">{title}</FieldTitle>
         {right ?? (count !== undefined ? <Badge variant="outline">{count}</Badge> : null)}
@@ -357,7 +357,7 @@ function ActiveResponseView({
           const hasSchema = Boolean(item.schema.trim())
           const both = hasExample && hasSchema
           return (
-            <FieldGroup key={item.id} className="min-w-0 gap-2.5">
+            <FieldGroup key={item.id} className="min-w-0 gap-2">
               {item.mediaType && <FieldDescription className="font-mono text-xs">{item.mediaType}</FieldDescription>}
               {both ? (
                 <FieldGroup className="grid min-w-0 gap-4 xl:grid-cols-2">

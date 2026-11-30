@@ -240,7 +240,7 @@ function ProjectCommandBarContent({ vm }: { vm: ProjectsViewModel }) {
       </DialogHeader>
 
       <ProjectStack>
-        <ProjectRow className="gap-2 border-b border-border px-3.5 py-2.5">
+        <ProjectRow className="gap-2 border-b border-border px-3.5 py-2">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <Input
             autoFocus
@@ -297,7 +297,7 @@ function ProjectCommandBarContent({ vm }: { vm: ProjectsViewModel }) {
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={entry.run}
                       data-testid={`project-command-item-${entry.id}`}
-                      className={`w-full cursor-pointer justify-between gap-2 px-2.5 font-normal ${
+                      className={`w-full cursor-pointer justify-between gap-2 px-2 font-normal ${
                         active ? 'bg-selected text-selected-foreground font-medium' : ''
                       }`}
                     >

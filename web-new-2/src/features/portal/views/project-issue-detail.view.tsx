@@ -245,7 +245,7 @@ function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
     setFiles((current) => [...current, ...picked.filter((file) => !current.some((item) => item.id === file.id))])
   }
   return (
-    <ProjectStack className="gap-2.5" data-testid="project-detail-attachments">
+    <ProjectStack className="gap-2" data-testid="project-detail-attachments">
       <ProjectRow className="justify-between gap-2">
         <ProjectRow className="gap-2 text-sm text-muted-foreground">
           <Paperclip className="size-4" />
@@ -757,7 +757,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
               )}
 
               {ticket && (
-                <ProjectStack className="gap-2.5 rounded-lg border border-border bg-card p-4" data-testid="project-detail-ticket-summary">
+                <ProjectStack className="gap-2 rounded-lg border border-border bg-card p-4" data-testid="project-detail-ticket-summary">
                   <ProjectRow className="justify-between gap-2">
                     <ProjectText className="font-medium text-foreground">{t('projects.ticketContractTitle')}</ProjectText>
                     <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" onClick={copyAgentBrief}>
@@ -835,7 +835,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
                     </ProjectRow>
                     {checklistItems.length === 0 && <FieldDescription className="text-sm">{t('projects.checklistEmpty')}</FieldDescription>}
                     {checklistItems.map((item) => (
-                      <ProjectRow key={item.id} className="group/check gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                      <ProjectRow key={item.id} className="group/check gap-3 rounded-lg border border-border bg-card px-3 py-2">
                         <Checkbox
                           checked={item.done}
                           disabled={!vm.canEdit}

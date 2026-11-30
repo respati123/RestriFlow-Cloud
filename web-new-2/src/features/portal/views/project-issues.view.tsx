@@ -95,7 +95,7 @@ export function InlineIssueRow({
       data-testid={testId ?? `project-issue-row-${issue.key}`}
       className="group flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-border/70 px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-accent/50"
     >
-      <ProjectRow className="min-w-0 flex-1 gap-2.5">
+      <ProjectRow className="min-w-0 flex-1 gap-2">
         <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
           <PopoverTrigger asChild>
             <Button
@@ -311,7 +311,7 @@ export function IssueKanbanBoard({
             key={column}
             disabled={!vm.canEdit}
             onDropIssue={(issueId) => handleDropToColumn(column, issueId)}
-            className="flex min-h-[260px] flex-col gap-2.5 rounded-lg border border-border bg-muted/25 p-2.5"
+            className="flex min-h-[260px] flex-col gap-2 rounded-lg border border-border bg-muted/25 p-2"
             data-testid={`${testIdPrefix}-col-${column}`}
           >
             <ProjectRow className="justify-between gap-2 px-1 py-0.5">

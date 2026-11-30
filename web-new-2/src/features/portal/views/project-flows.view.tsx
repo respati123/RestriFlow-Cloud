@@ -694,7 +694,7 @@ function ProjectFlowsContent({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 cursor-pointer gap-1 px-2.5 text-xs"
+                  className="h-8 cursor-pointer gap-1 px-2 text-xs"
                   onClick={() => {
                     vm.createProductFlow.reset()
                     setNewDiagramKind('flowchart')
@@ -996,7 +996,7 @@ function ProjectFlowsContent({
                           onOpenAutoFocus={(event) => event.preventDefault()}
                           className="w-80 p-3.5"
                         >
-                          <ProjectStack className="gap-2.5">
+                          <ProjectStack className="gap-2">
                             <ProjectRow className="grid grid-cols-2 gap-2">
                               <Field>
                                 <FieldLabel className="text-xs">{t('projects.issueType')}</FieldLabel>
@@ -1234,7 +1234,7 @@ function ProjectFlowsContent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 cursor-pointer gap-1 px-2.5 text-xs"
+                        className="h-7 cursor-pointer gap-1 px-2 text-xs"
                         onClick={handleAddActor}
                         data-testid="seq-add-actor"
                       >
@@ -1245,7 +1245,7 @@ function ProjectFlowsContent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 cursor-pointer gap-1 px-2.5 text-xs"
+                        className="h-7 cursor-pointer gap-1 px-2 text-xs"
                         disabled={draftActors.length === 0}
                         onClick={() => handleAddSeqStep({ kind: 'note', style: 'solid' })}
                         data-testid="seq-add-note"
@@ -1256,7 +1256,7 @@ function ProjectFlowsContent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 cursor-pointer gap-1 px-2.5 text-xs"
+                        className="h-7 cursor-pointer gap-1 px-2 text-xs"
                         disabled={draftActors.length === 0}
                         onClick={() => handleAddSeqStep({ kind: 'message', style: 'solid' })}
                         data-testid="seq-add-message"
@@ -1267,7 +1267,7 @@ function ProjectFlowsContent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 cursor-pointer gap-1 px-2.5 text-xs"
+                        className="h-7 cursor-pointer gap-1 px-2 text-xs"
                         disabled={draftActors.length === 0}
                         onClick={() => handleAddSeqStep({ kind: 'message', style: 'dashed' })}
                         data-testid="seq-add-response"
@@ -1278,7 +1278,7 @@ function ProjectFlowsContent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 cursor-pointer gap-1 px-2.5 text-xs"
+                        className="h-7 cursor-pointer gap-1 px-2 text-xs"
                         disabled={draftActors.length === 0}
                         onClick={() => handleAddSeqStep({ kind: 'message', style: 'solid', selfLoop: true })}
                         data-testid="seq-add-self"
@@ -1349,7 +1349,7 @@ function ProjectFlowsContent({
                           className="w-80 p-3.5"
                           data-testid="product-flow-inspector"
                         >
-                          <ProjectStack className="gap-2.5">
+                          <ProjectStack className="gap-2">
                             <ProjectRow className="grid grid-cols-2 gap-2">
                               <Field>
                                 <FieldLabel className="text-xs">{t('projects.flow.nodeKindLabel')}</FieldLabel>

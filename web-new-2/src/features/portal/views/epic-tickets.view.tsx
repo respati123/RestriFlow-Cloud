@@ -143,7 +143,7 @@ export function EpicTicketsView({
   return (
     <ProjectStack className="gap-4" data-testid="epic-tickets-view">
       {load.length > 0 && (
-        <ProjectRow className="flex-wrap gap-2 rounded-lg border border-border bg-card px-4 py-2.5" data-testid="epic-member-load-strip">
+        <ProjectRow className="flex-wrap gap-2 rounded-lg border border-border bg-card px-4 py-2" data-testid="epic-member-load-strip">
           <ProjectText className="text-xs font-medium text-muted-foreground">{t('projects.memberLoadLabel')}</ProjectText>
           {load.map((entry) => (
             <Badge key={entry.userId} variant="secondary" className="font-mono text-xs font-normal">
@@ -154,7 +154,7 @@ export function EpicTicketsView({
       )}
 
       <ProjectStack className="overflow-hidden rounded-lg border border-border bg-card">
-        <ProjectRow className="flex-wrap justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2.5">
+        <ProjectRow className="flex-wrap justify-between gap-3 border-b border-border bg-muted/35 px-4 py-2">
           <ProjectRow className="gap-2">
             <ProjectText className="text-sm font-medium text-foreground">
               {t('projects.ticketsTitle', { count: filteredTickets.length })}
@@ -209,9 +209,9 @@ export function EpicTicketsView({
                   key={ticket.issue.id}
                   onClick={() => onSelectIssue(ticket.issue.id)}
                   data-testid={`epic-ticket-row-${ticket.issue.ticketCode ?? ticket.issue.key}`}
-                  className="cursor-pointer flex-wrap justify-between gap-3 border-b border-border/70 px-4 py-2.5 transition-colors duration-150 last:border-b-0 hover:bg-accent/50"
+                  className="cursor-pointer flex-wrap justify-between gap-3 border-b border-border/70 px-4 py-2 transition-colors duration-150 last:border-b-0 hover:bg-accent/50"
                 >
-                  <ProjectRow className="min-w-0 flex-1 gap-2.5">
+                  <ProjectRow className="min-w-0 flex-1 gap-2">
                     <PriorityIcon priority={ticket.issue.priority} />
                     <ProjectText className="w-28 shrink-0 truncate font-mono text-xs text-muted-foreground">
                       {ticket.issue.ticketCode ?? ticket.issue.key}
@@ -278,7 +278,7 @@ export function EpicTicketsView({
         )}
 
         {isTechLead && (
-          <ProjectStack className="gap-2 border-t border-border bg-muted/20 px-3 py-2.5">
+          <ProjectStack className="gap-2 border-t border-border bg-muted/20 px-3 py-2">
             <ProjectRow className="flex-wrap gap-2">
               <Plus className="size-3.5 shrink-0 text-muted-foreground" />
               <Select value={splitRole} onValueChange={(value) => setSplitRole(value as TicketRole)}>

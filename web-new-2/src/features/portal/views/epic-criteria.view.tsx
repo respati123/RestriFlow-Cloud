@@ -114,7 +114,7 @@ export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceVi
                       className={`grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] ${struck ? 'opacity-60' : ''}`}
                       data-testid={`epic-ac-row-${ac.code}`}
                     >
-                      <FieldContent className="min-w-0 gap-2.5">
+                      <FieldContent className="min-w-0 gap-2">
                         <FieldTitle className="w-full flex-wrap items-center gap-2">
                           <Badge variant="outline" className="font-mono text-xs">
                             {ac.code}
@@ -127,7 +127,7 @@ export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceVi
                           <FieldDescription className="text-xs text-destructive">{ac.struckReason}</FieldDescription>
                         )}
 
-                        <FieldContent className="min-w-0 gap-2 rounded-md bg-muted/40 px-3.5 py-2.5">
+                        <FieldContent className="min-w-0 gap-2 rounded-md bg-muted/40 px-3.5 py-2">
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">Given</FieldDescription>
                             <CardTitle className="min-w-0 break-words text-xs/4 font-normal">{ac.given}</CardTitle>

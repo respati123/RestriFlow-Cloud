@@ -112,7 +112,7 @@ export function NotificationsMenu({
               return (
                 <ProjectRow
                   key={notification.id}
-                  className={`group/row items-start gap-3 px-3 py-2.5 hover:bg-accent ${unread ? 'bg-muted/50' : ''}`}
+                  className={`group/row items-start gap-3 px-3 py-3 hover:bg-accent ${unread ? 'bg-muted/50' : ''}`}
                   data-testid={`notification-item-${notification.id}`}
                 >
                   <ProjectRow className="mt-4 w-1.5 shrink-0 justify-center" aria-hidden>
