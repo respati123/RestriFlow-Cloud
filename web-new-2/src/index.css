@@ -1,0 +1,294 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-info: var(--info);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-overlay: var(--overlay);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Categorical tones: text and icon color, and a soft tint for badge and chip backgrounds. */
+  --color-tone-slate: var(--tone-slate);
+  --color-tone-slate-soft: var(--tone-slate-soft);
+  --color-tone-blue: var(--tone-blue);
+  --color-tone-blue-soft: var(--tone-blue-soft);
+  --color-tone-sky: var(--tone-sky);
+  --color-tone-sky-soft: var(--tone-sky-soft);
+  --color-tone-indigo: var(--tone-indigo);
+  --color-tone-indigo-soft: var(--tone-indigo-soft);
+  --color-tone-violet: var(--tone-violet);
+  --color-tone-violet-soft: var(--tone-violet-soft);
+  --color-tone-pink: var(--tone-pink);
+  --color-tone-pink-soft: var(--tone-pink-soft);
+  --color-tone-red: var(--tone-red);
+  --color-tone-red-soft: var(--tone-red-soft);
+  --color-tone-orange: var(--tone-orange);
+  --color-tone-orange-soft: var(--tone-orange-soft);
+  --color-tone-amber: var(--tone-amber);
+  --color-tone-amber-soft: var(--tone-amber-soft);
+  --color-tone-green: var(--tone-green);
+  --color-tone-green-soft: var(--tone-green-soft);
+  --color-tone-teal: var(--tone-teal);
+  --color-tone-teal-soft: var(--tone-teal-soft);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+}
+
+:root {
+  color-scheme: light;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  --radius: 0.5rem;
+
+  --background: #f5f7fb;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: #334155;
+  --muted: #eef2f7;
+  --muted-foreground: #64748b;
+  --accent: #e8eef7;
+  --accent-foreground: #1e293b;
+  --selected: #eff6ff;
+  --selected-foreground: #1d4ed8;
+  --info: #0284c7;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --overlay: rgb(15 23 42 / 45%);
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef4ff;
+  --sidebar-accent-foreground: #1d4ed8;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2563eb;
+
+  --tone-slate: #475569;
+  --tone-slate-soft: #f1f5f9;
+  --tone-blue: #2563eb;
+  --tone-blue-soft: #eff6ff;
+  --tone-sky: #0369a1;
+  --tone-sky-soft: #e0f2fe;
+  --tone-indigo: #4f46e5;
+  --tone-indigo-soft: #eef2ff;
+  --tone-violet: #7c3aed;
+  --tone-violet-soft: #f5f3ff;
+  --tone-pink: #be185d;
+  --tone-pink-soft: #fdf2f8;
+  --tone-red: #dc2626;
+  --tone-red-soft: #fef2f2;
+  --tone-orange: #c2410c;
+  --tone-orange-soft: #fff7ed;
+  --tone-amber: #b45309;
+  --tone-amber-soft: #fffbeb;
+  --tone-green: #15803d;
+  --tone-green-soft: #f0fdf4;
+  --tone-teal: #0f766e;
+  --tone-teal-soft: #f0fdfa;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0f141f;
+  --foreground: #eef2f8;
+  --card: #171e2e;
+  --card-foreground: #eef2f8;
+  --popover: #171e2e;
+  --popover-foreground: #eef2f8;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #222b3f;
+  --secondary-foreground: #dce5f2;
+  --muted: #222b3f;
+  --muted-foreground: #94a3b8;
+  --accent: #253047;
+  --accent-foreground: #f1f5f9;
+  --selected: #1e3252;
+  --selected-foreground: #93c5fd;
+  --info: #38bdf8;
+  --destructive: #f87171;
+  --destructive-foreground: #1f0d0f;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --overlay: rgb(0 0 0 / 55%);
+  --border: #2a354b;
+  --input: #36445e;
+  --ring: #60a5fa;
+
+  --sidebar: #131824;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1d283d;
+  --sidebar-accent-foreground: #93c5fd;
+  --sidebar-border: #253047;
+  --sidebar-ring: #60a5fa;
+
+  --tone-slate: #94a3b8;
+  --tone-slate-soft: rgb(148 163 184 / 16%);
+  --tone-blue: #60a5fa;
+  --tone-blue-soft: rgb(59 130 246 / 18%);
+  --tone-sky: #38bdf8;
+  --tone-sky-soft: rgb(14 165 233 / 18%);
+  --tone-indigo: #818cf8;
+  --tone-indigo-soft: rgb(99 102 241 / 18%);
+  --tone-violet: #a78bfa;
+  --tone-violet-soft: rgb(139 92 246 / 18%);
+  --tone-pink: #f472b6;
+  --tone-pink-soft: rgb(236 72 153 / 18%);
+  --tone-red: #f87171;
+  --tone-red-soft: rgb(239 68 68 / 18%);
+  --tone-orange: #fb923c;
+  --tone-orange-soft: rgb(249 115 22 / 18%);
+  --tone-amber: #fbbf24;
+  --tone-amber-soft: rgb(245 158 11 / 18%);
+  --tone-green: #4ade80;
+  --tone-green-soft: rgb(34 197 94 / 18%);
+  --tone-teal: #2dd4bf;
+  --tone-teal-soft: rgb(20 184 166 / 18%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply m-0 bg-background text-foreground;
+  }
+
+  button,
+  a,
+  [role="tab"],
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  :focus-visible {
+    transition-duration: 0ms;
+  }
+}
+
+.workspace-content {
+  --background: #f5f7fb;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: #334155;
+  --muted: #eef2f7;
+  --muted-foreground: #64748b;
+  --accent: #e8eef7;
+  --accent-foreground: #1e293b;
+  --selected: #eff6ff;
+  --selected-foreground: #1d4ed8;
+  --info: #0284c7;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+}
+
+.dark .workspace-content {
+  --background: #0f141f;
+  --foreground: #eef2f8;
+  --card: #171e2e;
+  --card-foreground: #eef2f8;
+  --popover: #171e2e;
+  --popover-foreground: #eef2f8;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #222b3f;
+  --secondary-foreground: #dce5f2;
+  --muted: #222b3f;
+  --muted-foreground: #94a3b8;
+  --accent: #253047;
+  --accent-foreground: #f1f5f9;
+  --selected: #1e3252;
+  --selected-foreground: #93c5fd;
+  --info: #38bdf8;
+  --destructive: #f87171;
+  --destructive-foreground: #1f0d0f;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --border: #2a354b;
+  --input: #36445e;
+  --ring: #60a5fa;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Native scrollbars: thin, hidden until the element is hovered or scrolled (see app/scroll-visibility.ts). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover,
+[data-scrolling] {
+  scrollbar-color: var(--border) transparent;
+}

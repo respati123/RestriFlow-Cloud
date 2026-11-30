@@ -39,6 +39,7 @@ export async function commitDetail(db: SQL, workspaceId: string, commitId: strin
     message: commit.message,
     createdAt: commit.createdAt,
     authorEmail: commit.authorEmail,
+    authorName: commit.authorName,
     ...parseSnapshot(commit.snapshot),
   }
 }

@@ -6,9 +6,12 @@ export interface TicketDetailsRow extends TicketDetails {
   epicId: string
   roleCode: string | null
   ticketSeq: number | null
+  readinessOverrideBy?: string | null
+  readinessOverrideAt?: Date | null
+  readinessOverrideReason?: string
 }
 
-const columns = `issue_id AS "issueId", epic_id AS "epicId", role_code AS "roleCode", ticket_seq AS "ticketSeq", repo, goal, scope, design_notes AS "designNotes", code_follow AS "codeFollow", code_touch AS "codeTouch", ticket_acs AS "ticketAcs", required_tests AS "requiredTests", out_of_scope AS "outOfScope", skills, size, uses_api AS "usesApi", open_questions AS "openQuestions"`
+const columns = `issue_id AS "issueId", epic_id AS "epicId", role_code AS "roleCode", ticket_seq AS "ticketSeq", repo, goal, scope, design_notes AS "designNotes", code_follow AS "codeFollow", code_touch AS "codeTouch", ticket_acs AS "ticketAcs", required_tests AS "requiredTests", out_of_scope AS "outOfScope", skills, size, uses_api AS "usesApi", open_questions AS "openQuestions", readiness_override_by AS "readinessOverrideBy", readiness_override_at AS "readinessOverrideAt", readiness_override_reason AS "readinessOverrideReason"`
 
 export async function findTicketDetails(db: SQL, issueId: string): Promise<TicketDetailsRow | undefined> {
   const [row] = await db`SELECT ${db.unsafe(columns)} FROM issue_ticket_details WHERE issue_id = ${issueId}`
@@ -32,6 +35,18 @@ export async function saveTicketDetails(db: SQL, row: TicketDetailsRow): Promise
       scope = EXCLUDED.scope, design_notes = EXCLUDED.design_notes, code_follow = EXCLUDED.code_follow, code_touch = EXCLUDED.code_touch, ticket_acs = EXCLUDED.ticket_acs,
       required_tests = EXCLUDED.required_tests, out_of_scope = EXCLUDED.out_of_scope, skills = EXCLUDED.skills, size = EXCLUDED.size, uses_api = EXCLUDED.uses_api,
       open_questions = EXCLUDED.open_questions, updated_at = now()`
+}
+
+export async function setTicketReadinessOverride(db: SQL, issueId: string, by: string, reason: string): Promise<void> {
+  await db`UPDATE issue_ticket_details
+    SET readiness_override_by = ${by}, readiness_override_at = now(), readiness_override_reason = ${reason}, updated_at = now()
+    WHERE issue_id = ${issueId}`
+}
+
+export async function clearTicketReadinessOverride(db: SQL, issueId: string): Promise<void> {
+  await db`UPDATE issue_ticket_details
+    SET readiness_override_by = NULL, readiness_override_at = NULL, readiness_override_reason = '', updated_at = now()
+    WHERE issue_id = ${issueId}`
 }
 
 // The issues that block a ticket, that is, what it depends on.

@@ -9,6 +9,7 @@ import { runMigrations } from '@/migrate'
 import type { AppContext } from '@/context'
 import { insertReset } from '@/repositories/password-resets.repository'
 import { insertUser } from '@/repositories/users.repository'
+import { insertUserInvite } from '@/repositories/user-invites.repository'
 import { createSession } from '@/services/auth'
 import { tokenHash } from '@/services/auth'
 import { openDesktopBox } from '@/services/desktop-box'
@@ -114,6 +115,21 @@ describe.skipIf(!enabled)('HTTP routes against PostgreSQL', () => {
 
     expect(response.status).toBe(400)
     expect(response.json.code).toBe('INVITE_TOKEN_REQUIRED')
+  })
+
+  test('an invite link tells the register form which email it is for', async () => {
+    const admin = await signUp('invite-admin')
+    const email = `invited-${randomUUID()}@test.dev`
+    const rawToken = randomUUID()
+    await insertUserInvite(db, { id: randomUUID(), email, tokenHash: tokenHash(rawToken), expiresAt: new Date(Date.now() + 86_400_000), createdBy: admin.user.id })
+
+    const found = await call('GET', `/api/auth/invite?token=${encodeURIComponent(rawToken)}`)
+    expect(found.status).toBe(200)
+    expect(found.json.data).toEqual({ email })
+
+    const unknown = await call('GET', '/api/auth/invite?token=not-a-real-token')
+    expect(unknown.status).toBe(410)
+    expect(unknown.json.code).toBe('INVITE_INVALID')
   })
 
   test('register refuses a password that is too short', async () => {

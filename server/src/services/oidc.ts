@@ -178,7 +178,7 @@ function secretMatches(secret: string, storedHash: string): boolean {
 async function loadUser(db: SQL, userId: string): Promise<OidcUser | null> {
   const user = await findUserById(db, userId)
   if (!user) return null
-  return { id: user.id, email: user.email, isAdmin: await isAdminUser(db, user.id) }
+  return { id: user.id, email: user.email, name: user.name ?? null, isAdmin: await isAdminUser(db, user.id) }
 }
 
 // Checks an access token from the user info endpoint and returns the user's identity claims.
@@ -187,7 +187,8 @@ export async function userInfo(deps: OidcDeps, accessToken: string): Promise<{ s
     const claims = await deps.keys.verifyAccessToken(accessToken)
     const user = await loadUser(deps.db, claims.sub)
     if (!user) return { status: 401, body: { error: 'invalid_token' } }
-    return { status: 200, body: { sub: user.id, email: user.email, name: user.email, is_admin: user.isAdmin } }
+    // The name claim is the person's name when they have one. Older accounts keep the email, as before.
+    return { status: 200, body: { sub: user.id, email: user.email, name: user.name ?? user.email, is_admin: user.isAdmin } }
   } catch {
     return { status: 401, body: { error: 'invalid_token' } }
   }

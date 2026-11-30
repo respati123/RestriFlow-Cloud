@@ -20,9 +20,9 @@ export async function insertSession(
 
 // Only live sessions count. An expired row is treated the same as a missing one.
 export async function findSession(db: SQL, tokenHash: string): Promise<{ sessionId: string; user: AuthUser } | undefined> {
-  const [row] = await db`SELECT s.id AS "sessionId", u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()`
+  const [row] = await db`SELECT s.id AS "sessionId", u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()`
   if (!row) return undefined
-  return { sessionId: String(row.sessionId), user: { id: String(row.id), email: String(row.email) } }
+  return { sessionId: String(row.sessionId), user: { id: String(row.id), email: String(row.email), name: row.name ? String(row.name) : null } }
 }
 
 export async function deleteSession(db: SQL, tokenHash: string): Promise<void> {

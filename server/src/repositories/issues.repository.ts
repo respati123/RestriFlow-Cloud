@@ -1,8 +1,8 @@
 import type { SQL } from 'bun'
 import type { IssueRow, IssueType } from '@/models/issue'
 
-const columns = `i.id, i.project_id AS "projectId", i.number, p.key || '-' || i.number AS key, i.type, i.parent_id AS "parentId", i.title, i.description, i.acceptance_criteria AS "acceptanceCriteria", i.user_story_role AS "userStoryRole", i.user_story_action AS "userStoryAction", i.user_story_benefit AS "userStoryBenefit", i.flow, i.status, i.points, i.priority, i.rank::float8 AS rank, i.sprint_id AS "sprintId", i.role, i.assignee_id AS "assigneeId", u.email AS "assigneeEmail", i.due_date::text AS "dueDate", i.source_document_id AS "sourceDocumentId", i.source_version AS "sourceVersion", i.source_section AS "sourceSection", i.source_reviewed_version AS "sourceReviewedVersion", (src.current_version > i.source_version AND coalesce(i.source_reviewed_version, i.source_version) < src.current_version) AS "sourceOutdated", i.design_approved_by AS "designApprovedBy", i.design_approved_at AS "designApprovedAt", i.test_case_id AS "testCaseId", i.feature_prefix AS "featurePrefix", i.feature_number AS "featureNumber", CASE WHEN i.feature_prefix IS NOT NULL THEN i.feature_prefix || '-' || lpad(i.feature_number::text, 3, '0') END AS "featureCode", CASE WHEN td.role_code IS NOT NULL THEN tep.feature_prefix || '-' || lpad(tep.feature_number::text, 3, '0') || '-' || td.role_code || '-' || td.ticket_seq END AS "ticketCode", td.size, (td.issue_id IS NOT NULL) AS "isTicket", i.published_at AS "publishedAt", i.created_by AS "createdBy", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`
-const tables = 'FROM issues i JOIN projects p ON p.id = i.project_id LEFT JOIN users u ON u.id = i.assignee_id LEFT JOIN planning_documents src ON src.id = i.source_document_id LEFT JOIN issue_ticket_details td ON td.issue_id = i.id LEFT JOIN issues tep ON tep.id = td.epic_id'
+const columns = `i.id, i.project_id AS "projectId", i.number, p.key || '-' || i.number AS key, i.type, i.parent_id AS "parentId", i.title, i.description, i.acceptance_criteria AS "acceptanceCriteria", i.user_story_role AS "userStoryRole", i.user_story_action AS "userStoryAction", i.user_story_benefit AS "userStoryBenefit", i.flow, i.status, i.points, i.priority, i.rank::float8 AS rank, i.sprint_id AS "sprintId", i.release_id AS "releaseId", rel.name AS "releaseName", i.role, i.assignee_id AS "assigneeId", u.email AS "assigneeEmail", i.start_date::text AS "startDate", i.due_date::text AS "dueDate", i.source_document_id AS "sourceDocumentId", i.source_version AS "sourceVersion", i.source_section AS "sourceSection", i.source_reviewed_version AS "sourceReviewedVersion", (src.current_version > i.source_version AND coalesce(i.source_reviewed_version, i.source_version) < src.current_version) AS "sourceOutdated", i.design_approved_by AS "designApprovedBy", i.design_approved_at AS "designApprovedAt", i.test_case_id AS "testCaseId", i.feature_prefix AS "featurePrefix", i.feature_number AS "featureNumber", CASE WHEN i.feature_prefix IS NOT NULL THEN i.feature_prefix || '-' || lpad(i.feature_number::text, 3, '0') END AS "featureCode", CASE WHEN td.role_code IS NOT NULL THEN tep.feature_prefix || '-' || lpad(tep.feature_number::text, 3, '0') || '-' || td.role_code || '-' || td.ticket_seq END AS "ticketCode", td.size, (td.issue_id IS NOT NULL) AS "isTicket", i.published_at AS "publishedAt", i.created_by AS "createdBy", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`
+const tables = 'FROM issues i JOIN projects p ON p.id = i.project_id LEFT JOIN project_releases rel ON rel.id = i.release_id LEFT JOIN users u ON u.id = i.assignee_id LEFT JOIN planning_documents src ON src.id = i.source_document_id LEFT JOIN issue_ticket_details td ON td.issue_id = i.id LEFT JOIN issues tep ON tep.id = td.epic_id'
 
 export interface NewIssue {
   id: string
@@ -19,6 +19,7 @@ export interface NewIssue {
   rank: number | null
   role: string | null
   assigneeId: string | null
+  startDate?: string | null
   dueDate: string | null
   sourceDocumentId: string | null
   sourceVersion: number | null
@@ -39,9 +40,11 @@ const patchColumns = {
   priority: 'priority',
   parentId: 'parent_id',
   assigneeId: 'assignee_id',
+  startDate: 'start_date',
   dueDate: 'due_date',
   role: 'role',
   sprintId: 'sprint_id',
+  releaseId: 'release_id',
   rank: 'rank',
   sourceReviewedVersion: 'source_reviewed_version',
   featurePrefix: 'feature_prefix',
@@ -63,8 +66,8 @@ export async function lastRank(db: SQL, projectId: string): Promise<number | nul
 export async function insertIssue(db: SQL, issue: NewIssue): Promise<void> {
   const prefix = issue.type === 'epic' ? await epicPrefix(db, issue.projectId, issue.featurePrefix ?? null) : null
   const number = prefix === null ? null : await nextFeatureNumber(db, issue.projectId, prefix)
-  await db`INSERT INTO issues (id, project_id, number, type, parent_id, title, description, acceptance_criteria, status, points, priority, rank, role, assignee_id, due_date, source_document_id, source_version, source_section, published_at, created_by, feature_prefix, feature_number)
-    VALUES (${issue.id}, ${issue.projectId}, ${issue.number}, ${issue.type}, ${issue.parentId}, ${issue.title}, ${issue.description}, ${issue.acceptanceCriteria}, ${issue.status}, ${issue.points}, ${issue.priority}, ${issue.rank}, ${issue.role}, ${issue.assigneeId}, ${issue.dueDate}, ${issue.sourceDocumentId}, ${issue.sourceVersion}, ${issue.sourceSection}, CASE WHEN ${issue.published}::boolean THEN now() END, ${issue.createdBy}, ${prefix}, ${number})`
+  await db`INSERT INTO issues (id, project_id, number, type, parent_id, title, description, acceptance_criteria, status, points, priority, rank, role, assignee_id, start_date, due_date, source_document_id, source_version, source_section, published_at, created_by, feature_prefix, feature_number)
+    VALUES (${issue.id}, ${issue.projectId}, ${issue.number}, ${issue.type}, ${issue.parentId}, ${issue.title}, ${issue.description}, ${issue.acceptanceCriteria}, ${issue.status}, ${issue.points}, ${issue.priority}, ${issue.rank}, ${issue.role}, ${issue.assigneeId}, ${issue.startDate ?? null}, ${issue.dueDate}, ${issue.sourceDocumentId}, ${issue.sourceVersion}, ${issue.sourceSection}, CASE WHEN ${issue.published}::boolean THEN now() END, ${issue.createdBy}, ${prefix}, ${number})`
 }
 
 // The prefix a new epic takes: the one asked for, or the project key cut to eight letters, the same rule as migration 0030.

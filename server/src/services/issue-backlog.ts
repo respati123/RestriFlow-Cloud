@@ -76,7 +76,7 @@ export async function readBacklog(
   db: SQL,
   scope: IssueScope,
   actor: Actor,
-  page: { limit: number; cursor: CursorKeys | null },
+  page: { limit: number; cursor: CursorKeys | null; includeClosed?: boolean },
 ): Promise<{ sprints: Array<SprintRow & { issues: IssueRow[] }>; backlog: { items: IssueRow[]; nextCursor: string | null } }> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const visibility = { includeDrafts: roles.isApprover, viewerId: actor.userId }
@@ -84,7 +84,8 @@ export async function readBacklog(
   if (after && (Number.isNaN(Number(after.r)) || !Number.isInteger(Number(after.n)))) throw new AppError('PAGINATION_INVALID')
 
   const kanban = (await findProjectSettings(db, scope.projectId))?.mode === 'kanban'
-  const open = kanban ? [] : (await listSprintRows(db, scope.projectId)).filter((sprint) => sprint.status !== 'closed')
+  // Closed sprints are the archive; they come back only when the caller asks for them.
+  const open = kanban ? [] : (await listSprintRows(db, scope.projectId)).filter((sprint) => page.includeClosed || sprint.status !== 'closed')
   const sprints = await Promise.all(open.map(async (sprint) => ({ ...sprint, issues: await listSprintIssues(db, sprint.id, { ...visibility, limit: SPRINT_ITEM_LIMIT }) })))
   const rows = await listBacklogPage(db, scope.projectId, { ...visibility, anySprint: kanban, limit: page.limit + 1, after: after ? { rank: Number(after.r), number: Number(after.n) } : null })
   const items = pageOf(rows, page.limit, (row) => encodeCursor({ r: String(row.rank), n: String(row.number) }))

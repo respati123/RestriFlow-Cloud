@@ -8,6 +8,7 @@ export interface UserCredentials extends AuthUser {
 export interface AdminUserRow {
   id: string
   email: string
+  name: string | null
   isAdmin: boolean
   roles: string[]
   createdAt: Date
@@ -20,13 +21,13 @@ export interface RoleMasterRow {
 }
 
 // Returns false when the email is already taken.
-export async function insertUser(db: SQL, user: { id: string; email: string; passwordHash: string }): Promise<boolean> {
-  const rows = await db`INSERT INTO users (id, email, password_hash) VALUES (${user.id}, ${user.email}, ${user.passwordHash}) ON CONFLICT (email) DO NOTHING RETURNING id`
+export async function insertUser(db: SQL, user: { id: string; email: string; passwordHash: string; name?: string | null }): Promise<boolean> {
+  const rows = await db`INSERT INTO users (id, email, password_hash, name) VALUES (${user.id}, ${user.email}, ${user.passwordHash}, ${user.name ?? null}) ON CONFLICT (email) DO NOTHING RETURNING id`
   return rows.length === 1
 }
 
 export async function findUserByEmail(db: SQL, email: string): Promise<UserCredentials | undefined> {
-  const [row] = await db`SELECT id, email, password_hash AS "passwordHash" FROM users WHERE email = ${email}`
+  const [row] = await db`SELECT id, email, name, password_hash AS "passwordHash" FROM users WHERE email = ${email}`
   return row
 }
 
@@ -36,15 +37,19 @@ export async function userEmailExists(db: SQL, email: string): Promise<boolean> 
 }
 
 export async function findUserById(db: SQL, id: string): Promise<AuthUser | undefined> {
-  const [row] = await db`SELECT id, email FROM users WHERE id = ${id}`
+  const [row] = await db`SELECT id, email, name FROM users WHERE id = ${id}`
   return row
+}
+
+export async function updateUserName(db: SQL, userId: string, name: string): Promise<void> {
+  await db`UPDATE users SET name = ${name} WHERE id = ${userId}`
 }
 
 export async function listUsersPage(db: SQL, query: { search: string; after: { sortAt: string; id: string } | null; limit: number }): Promise<AdminUserRow[]> {
   const pattern = `%${query.search}%`
   const afterAt = query.after?.sortAt ?? null
   const afterId = query.after?.id ?? null
-  return db`SELECT * FROM (SELECT u.id, u.email, u.is_admin AS "isAdmin", COALESCE(array_agg(ur.role_id ORDER BY r.sort_order) FILTER (WHERE ur.role_id IS NOT NULL), '{}') AS roles, u.created_at AS "createdAt", u.created_at::text AS "sortAt" FROM users u LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN role_master r ON r.id = ur.role_id WHERE u.email ILIKE ${pattern} GROUP BY u.id) q WHERE ${afterAt}::text IS NULL OR (q."sortAt"::timestamptz, q.id) < (${afterAt}::timestamptz, ${afterId}::text) ORDER BY q."sortAt"::timestamptz DESC, q.id DESC LIMIT ${query.limit}`
+  return db`SELECT * FROM (SELECT u.id, u.email, u.name, u.is_admin AS "isAdmin", COALESCE(array_agg(ur.role_id ORDER BY r.sort_order) FILTER (WHERE ur.role_id IS NOT NULL), '{}') AS roles, u.created_at AS "createdAt", u.created_at::text AS "sortAt" FROM users u LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN role_master r ON r.id = ur.role_id WHERE u.email ILIKE ${pattern} GROUP BY u.id) q WHERE ${afterAt}::text IS NULL OR (q."sortAt"::timestamptz, q.id) < (${afterAt}::timestamptz, ${afterId}::text) ORDER BY q."sortAt"::timestamptz DESC, q.id DESC LIMIT ${query.limit}`
 }
 
 export async function countUsersMatching(db: SQL, search: string): Promise<number> {
@@ -95,6 +100,11 @@ export async function setPasswordHash(db: SQL, userId: string, passwordHash: str
 export async function upsertAdminUser(db: SQL, user: { id: string; email: string; passwordHash: string }): Promise<string> {
   const [row] = await db`INSERT INTO users (id, email, password_hash, is_admin) VALUES (${user.id}, ${user.email}, ${user.passwordHash}, true) ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_admin = true RETURNING id`
   return row.id
+}
+
+export async function setUserAdminFlag(db: SQL, userId: string, isAdmin: boolean): Promise<boolean> {
+  const rows = await db`UPDATE users SET is_admin = ${isAdmin} WHERE id = ${userId} RETURNING id`
+  return rows.length > 0
 }
 
 export async function isAdminUser(db: SQL, userId: string): Promise<boolean> {

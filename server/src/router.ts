@@ -18,10 +18,12 @@ import { handleSync } from '@/routes/sync'
 import { handleWorkspaceCollection } from '@/routes/workspace-collection'
 import { handleWorkspaceRecord } from '@/routes/workspace-record'
 import { handleProjectRoutes } from '@/routes/projects'
+import { handleProductFlowRoutes } from '@/routes/product-flows'
 import { handleIssueRoutes } from '@/routes/issues'
 import { handleKanbanRoutes } from '@/routes/kanban'
 import { handleMcpRequest } from '@/routes/mcp'
 import { handleReportRoutes } from '@/routes/reports'
+import { handleReleaseRoutes } from '@/routes/releases'
 import { handleSprintRoutes } from '@/routes/sprints'
 import { handleOidcRoutes } from '@/routes/oidc'
 import { handleAppRoutes } from '@/routes/app-integrations'
@@ -60,7 +62,7 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   const oidcResponse = await handleOidcRoutes(ctx, request, method, path)
   if (oidcResponse) return oidcResponse
 
-  const publicResponse = await handlePublicRoutes(ctx, request, method, path)
+  const publicResponse = await handlePublicRoutes(ctx, request, url, method, path)
   if (publicResponse) return publicResponse
 
   const sessionsResponse = await handleSessions(ctx, request, method, path)
@@ -96,12 +98,16 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (membersResponse) return membersResponse
   const projectResponse = await handleProjectRoutes(ctx, request, method, workspaceId, action, user)
   if (projectResponse) return announcePlanningWrite(ctx, method, workspaceId, action, user.id, projectResponse)
+  const productFlowResponse = await handleProductFlowRoutes(ctx, request, method, workspaceId, action, user)
+  if (productFlowResponse) return announcePlanningWrite(ctx, method, workspaceId, action, user.id, productFlowResponse)
   const issueResponse = await handleIssueRoutes(ctx, request, url, method, workspaceId, action, user)
   if (issueResponse) return announcePlanningWrite(ctx, method, workspaceId, action, user.id, issueResponse)
   const kanbanResponse = await handleKanbanRoutes(ctx, request, url, method, workspaceId, action, user)
   if (kanbanResponse) return announcePlanningWrite(ctx, method, workspaceId, action, user.id, kanbanResponse)
   const reportResponse = await handleReportRoutes(ctx, url, method, workspaceId, action, user)
   if (reportResponse) return reportResponse
+  const releaseResponse = await handleReleaseRoutes(ctx, request, method, workspaceId, action, user)
+  if (releaseResponse) return announcePlanningWrite(ctx, method, workspaceId, action, user.id, releaseResponse)
   const sprintResponse = await handleSprintRoutes(ctx, request, method, workspaceId, action, user)
   if (sprintResponse) return announcePlanningWrite(ctx, method, workspaceId, action, user.id, sprintResponse)
   const planningResponse = await handlePlanningRoutes(ctx, request, method, workspaceId, action, user)

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { defaultToolsFor, MCP_KEY_ROLES, MCP_TOOLS, type McpTool, PLANNING_TOOLS, toolsForRoles } from '@/models/mcp'
+import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, MCP_TOOLS, type McpTool, PLANNING_TOOLS, toolsForRoles } from '@/models/mcp'
 
-const memberTools: McpTool[] = ['workspaces_list', 'story_read', 'planning_guide', 'api_requests_search', 'notifications_list', 'notifications_mark_read', 'team_members_list', 'discussion_read', 'backlog_list', 'sprint_get_active', 'issue_read', 'issue_comment', 'subtask_update_status', 'checklist_set_done', 'checklist_add', 'issue_draft', 'issues_list', 'epic_documents_read', 'acceptance_criteria_list', 'ticket_read', 'ticket_readiness', 'subtask_add']
+const memberTools: McpTool[] = ['workspaces_list', 'story_read', 'planning_guide', 'api_requests_search', 'notifications_list', 'notifications_mark_read', 'team_members_list', 'discussion_read', 'backlog_list', 'sprint_get_active', 'issue_read', 'issue_comment', 'subtask_update_status', 'checklist_set_done', 'checklist_add', 'issue_draft', 'issues_list', 'epic_documents_read', 'acceptance_criteria_list', 'ticket_read', 'ticket_readiness', 'subtask_add', 'product_flows_list', 'product_flow_read', 'project_read', 'epic_tickets_list', 'sprints_list', 'wip_limits_list', 'kanban_flow_metrics', 'sprint_burndown', 'sprint_report', 'velocity_report', 'issue_update', 'checklist_delete', 'releases_list', 'release_read']
 
 describe('default MCP tools per key role', () => {
   test('pm gets every tool except splitting work into tasks or tickets and mapping the design', () => {
@@ -41,6 +41,33 @@ describe('default MCP tools per key role', () => {
 
   test('only backend, the tech lead, and the PM read documents through the document tools', () => {
     for (const role of MCP_KEY_ROLES) expect(defaultToolsFor(role).includes('documents_read')).toBe(['backend', 'tech_lead', 'pm'].includes(role))
+  })
+
+  test('only PM and tech lead can save or delete product flows; every role can read them', () => {
+    for (const role of MCP_KEY_ROLES) {
+      expect(defaultToolsFor(role)).toContain('product_flows_list')
+      expect(defaultToolsFor(role)).toContain('product_flow_read')
+      expect(defaultToolsFor(role).includes('product_flow_save')).toBe(['pm', 'tech_lead'].includes(role))
+      expect(defaultToolsFor(role).includes('product_flow_delete')).toBe(['pm', 'tech_lead'].includes(role))
+    }
+  })
+
+  test('only PM and tech lead can save, assign, publish, or delete releases; every role can read them', () => {
+    for (const role of MCP_KEY_ROLES) {
+      expect(defaultToolsFor(role)).toContain('releases_list')
+      expect(defaultToolsFor(role)).toContain('release_read')
+      for (const writeTool of ['release_save', 'release_assign_issues', 'release_publish', 'release_delete'] as const) {
+        expect(defaultToolsFor(role).includes(writeTool)).toBe(['pm', 'tech_lead'].includes(role))
+      }
+    }
+  })
+
+  test('new project, sprint, report, and metrics tools are read-only; issue_update and checklist_delete are writes', () => {
+    for (const tool of ['project_read', 'epic_tickets_list', 'sprints_list', 'wip_limits_list', 'kanban_flow_metrics', 'sprint_burndown', 'sprint_report', 'velocity_report'] as const) {
+      expect(isReadTool(tool)).toBe(true)
+    }
+    expect(isReadTool('issue_update')).toBe(false)
+    expect(isReadTool('checklist_delete')).toBe(false)
   })
 
   test('every role can list its workspaces', () => {

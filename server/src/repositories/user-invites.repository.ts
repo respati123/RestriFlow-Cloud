@@ -32,6 +32,12 @@ export async function deleteUserInvite(db: SQL, inviteId: string): Promise<void>
   await db`DELETE FROM user_invites WHERE id = ${inviteId} AND used_at IS NULL`
 }
 
+// Read-only check for the register form. Registration still locks the row before it uses it.
+export async function findActiveUserInvite(db: SQL, tokenHash: string): Promise<{ email: string } | undefined> {
+  const [row] = await db`SELECT email FROM user_invites WHERE token_hash = ${tokenHash} AND used_at IS NULL AND expires_at > now()`
+  return row
+}
+
 export async function lockActiveUserInvite(db: SQL, tokenHash: string): Promise<{ id: string; email: string } | undefined> {
   const [row] = await db`SELECT id, email FROM user_invites WHERE token_hash = ${tokenHash} AND used_at IS NULL AND expires_at > now() FOR UPDATE`
   return row

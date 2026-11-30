@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { AppContext } from '@/context'
-import { broadcastPlanningChange } from '@/services/events'
+import { broadcastPlanningChange, planningScopeOf } from '@/services/events'
 import { audienceFromAction } from '@/services/planning-audience'
 
 describe('audienceFromAction', () => {
@@ -22,11 +22,24 @@ describe('audienceFromAction', () => {
     ['projects/p-1', { kind: 'everyone' }],
     ['projects/p-1/issues', { kind: 'everyone' }],
     ['projects/p-1/issues/PARI-3/publish', { kind: 'everyone' }],
+    ['projects/p-1/issues/PARI-3/readiness-override', { kind: 'everyone' }],
+    ['projects/p-1/issues/PARI-3/dependencies', { kind: 'everyone' }],
     ['projects/p-1/sprints/s-1/items/i-1', { kind: 'everyone' }],
     ['projects/p-1/documents/d-1/draft-backlog', { kind: 'everyone' }],
     ['projects/p-1/wip-limits/in_review', { kind: 'everyone' }],
+    ['projects/p-1/product-flows', { kind: 'everyone' }],
+    ['projects/p-1/product-flows/flow-1', { kind: 'everyone' }],
+    ['projects/p-1/releases', { kind: 'everyone' }],
+    ['projects/p-1/releases/rel-1/publish', { kind: 'everyone' }],
   ] as const)('%s', (action, target) => {
     expect(audienceFromAction(action)).toEqual(target)
+  })
+
+  test('planningScopeOf maps product-flows and releases routes to items', () => {
+    expect(planningScopeOf('projects/p-1/product-flows')).toBe('items')
+    expect(planningScopeOf('projects/p-1/product-flows/flow-1')).toBe('items')
+    expect(planningScopeOf('projects/p-1/releases')).toBe('items')
+    expect(planningScopeOf('projects/p-1/releases/rel-1/publish')).toBe('items')
   })
 
   test('routes outside project data have no audience', () => {

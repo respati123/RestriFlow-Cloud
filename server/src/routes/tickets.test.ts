@@ -71,4 +71,33 @@ describe.skipIf(!databaseEnabled)('ticket routes', () => {
     // A task is not an epic.
     expect((await call('GET', `/issues/${first.key}/tickets`)).json.code).toBe('ISSUE_NOT_FOUND')
   })
+
+  test('tech lead can set and clear readiness override and replace dependencies via HTTP', async () => {
+    const epic = data(await call('POST', '/issues', { type: 'epic', title: 'Search', featurePrefix: 'SRCH' })).issue as Body
+    const first = data(await call('POST', '/issues', { type: 'task', title: 'Index API', parentId: epic.id })).issue as Body
+    const second = data(await call('POST', '/issues', { type: 'task', title: 'Search UI', parentId: epic.id })).issue as Body
+    await call('PUT', `/issues/${first.key}/ticket`, { role: 'backend', size: 'S' })
+    await call('PUT', `/issues/${second.key}/ticket`, { role: 'frontend', size: 'S' })
+
+    const setDeps = await call('PUT', `/issues/${second.key}/dependencies`, { refs: [first.key] })
+    expect(setDeps.status).toBe(200)
+    expect(data(setDeps).dependsOn).toEqual([first.id])
+
+    const cycle = await call('PUT', `/issues/${first.key}/dependencies`, { refs: [second.key] })
+    expect(cycle.status).toBe(400)
+
+    const emptyReason = await call('POST', `/issues/${first.key}/readiness-override`, { reason: '   ' })
+    expect(emptyReason.status).toBe(400)
+
+    const overridden = await call('POST', `/issues/${first.key}/readiness-override`, { reason: 'Start early while contract is finalized' })
+    expect(overridden.status).toBe(200)
+    expect(data(overridden).ticket.readiness.ready).toBe(false)
+    expect(data(overridden).ticket.readiness.startable).toBe(true)
+    expect(data(overridden).ticket.readiness.override.reason).toBe('Start early while contract is finalized')
+
+    const cleared = await call('DELETE', `/issues/${first.key}/readiness-override`)
+    expect(cleared.status).toBe(200)
+    expect(data(cleared).ticket.readiness.startable).toBe(false)
+    expect(data(cleared).ticket.readiness.override).toBeNull()
+  })
 })

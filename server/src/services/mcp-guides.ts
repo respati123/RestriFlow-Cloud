@@ -2,7 +2,7 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-11-22.1'
+export const GUIDE_VERSION = '2026-11-29.1'
 
 const shared = `## Rules for every agent
 
@@ -28,10 +28,11 @@ const shared = `## Rules for every agent
 
 - Work is kept as issues: epics, stories, tasks, bugs, and sub-tasks. A ticket has a size S (up to a day) or M (two to three days); L means split it. The size fills its points (S 1, M 3). Other stories, tasks and bugs have points on the scale 1, 2, 3, 5, 8, 13. A sub-task of a story has a role; a sub-task of a ticket is the engineer's own step.
 - A story moves through draft, in_design, ready, in_progress, in_qa, and done. It becomes ready only with acceptance criteria and an approved design. A task, bug, or sub-task moves through todo, in_progress, in_review, and done. The old status backlog is todo now. An epic has no status of its own: it follows its stories.
-- Read the whole picture with backlog_list (the open sprints with their items, then the backlog in rank order) and sprint_get_active. Read one issue, with its checklist and links, with issue_read. Use the id or the key such as PARI-12.
-- A ticket enters a sprint only when it is Ready. Another story, task, or bug enters a sprint only when it has points, and a story only when it is ready. The PM and the tech lead plan sprints and order the backlog. You never do.
-- A task that issues_list shows with locked true (use ready true to list the work you can start) waits for its story. Its design is not approved yet. Do not start it, and read story_read to see what is missing.
-- Draft any issue with issue_draft. It stays a draft until a person publishes it. Move a sub-task assigned to you with subtask_update_status, and tick the lines of a checklist with checklist_set_done. You cannot accept a story as done.
+- Read the whole picture with project_read, backlog_list, sprints_list, sprint_get_active, wip_limits_list, and product_flows_list / product_flow_read. Read one issue with issue_read or one ticket (including linkedFlows Mermaid diagrams) with ticket_read. Use the id, key, or ticket code.
+- A ticket enters a sprint only when it is Ready (or has a human tech lead readiness override). subtask_update_status refuses with TICKET_NOT_READY while its parent ticket is not startable. Read ticket_read first.
+- A task that issues_list shows with locked true or notReady true (use ready true to list work you can start) cannot be started yet. Read story_read or ticket_read to see what is missing.
+- Draft any issue with issue_draft (optionally with startDate and dueDate for the timeline). Update editable fields (including startDate and dueDate) with issue_update. Move a sub-task assigned to you with subtask_update_status, and manage checklist lines with checklist_add, checklist_set_done, and checklist_delete. You cannot approve documents, publish drafts, set readiness overrides, or accept a story as done.
+- Only PMs and tech leads can create, update, auto-layout, and delete product flow diagrams (product_flow_save, product_flow_delete), or manage releases (release_save, release_assign_issues, release_publish, release_delete). Every project member can read flows and releases (product_flows_list, product_flow_read, releases_list, release_read). Tech leads and PMs also inspect team workload with epic_tickets_list and read metrics with kanban_flow_metrics, sprint_burndown, sprint_report, and velocity_report.
 
 ## Discussions
 
@@ -39,6 +40,21 @@ const shared = `## Rules for every agent
 - To ask a specific person, write @handle in the comment. Find handles and roles with team_members_list, and pick the person by role: the PM for scope, the tech lead for technical decisions, the assignee for a task.
 - Mention only the people who must act, usually one or two. Everyone mentioned gets a notification.
 - The result lists mentioned handles and unknownMentions. If a handle matched no one, check team_members_list and send a short follow-up instead of guessing.`
+
+const productFlowPlaybook = `## Product flows (Flowchart & Sequence diagram)
+
+- Choose the diagram kind with diagramKind:
+  - "sequence": best for business and system processes across actors/systems (Actors + Phase note banners with kind "note" spanning fromActorId..toActorId + solid request arrows + dashed response arrows + self-call loops with fromActorId === toActorId).
+  - "flowchart": best for UI/decision/API branching ("start", "screen", "decision", "api", "subflow", "end"). Omit node x/y or pass autoLayout ("TB" vertical or "LR" horizontal) so the server arranges positions automatically.
+- Link high-level journeys to detail flows using kind "subflow" and targetFlowId (or targetFlowId on a sequence step). Optional links (epicId, issueId, requestId from api_requests_search) can stay null for pure business steps.
+- Always read the current version with product_flow_read before updating. Partial updates with product_flow_save preserve omitted fields. Only PM and tech lead agents may save or delete (product_flow_delete) flows.
+
+## Releases & release notes
+
+- Create a planned release with release_save (unique name such as "v1.4.0", optional targetDate, starter checklist enabled by default).
+- Assign or remove work issues (story, task, bug) using release_assign_issues (individually or bulk from a sprint/epic), or set releaseId via issue_update.
+- Update checklist items or Markdown releaseNotes (or pass generateNotes: true) with release_save.
+- Publish with release_publish, choosing incompleteAction ("keep", "unassign", or "move" with targetReleaseId) for unfinished items. Scope becomes locked once released; releaseNotes stay editable and you can reopen/archive via release_save action.`
 
 const pm = `# Planning playbook for the PM agent
 
@@ -79,6 +95,8 @@ Write every section, in product language only: no endpoints, tables, libraries, 
 - given: the starting state with concrete data. when: the one action. then: every observable outcome, with exact message text, limits and timings.
 - Unhappy paths are criteria too: invalid input, no permission, empty state, expired or offline, and failure of something the feature depends on.
 - Never renumber. A criterion that no longer applies is struck with a reason, and the tickets and test cases that point at it are flagged for the tech lead.
+
+${productFlowPlaybook}
 
 ### Not your work
 
@@ -236,6 +254,8 @@ summary, endpoints (method and path, purpose and criteria served, auth, request 
 ### Assignment
 
 Propose who takes each Ready ticket from the team list: role and skills only, critical path first, about 20% slack, S = 1 day and M = 2.5 days. Post the proposal with issue_comment on the epic. Set assigneeId only after a person confirms it.
+
+${productFlowPlaybook}
 
 ## Older work
 
@@ -415,9 +435,31 @@ const techLeadPrompts: GuidePrompt[] = [
   },
 ]
 
+const flowPrompt: GuidePrompt = {
+  name: 'map_product_flow',
+  title: 'Map a product flow or sequence diagram',
+  description: 'Maps an end-to-end flowchart (vertical/horizontal with optional subflow) or multi-actor sequence diagram with product_flow_save.',
+  arguments: [
+    workspaceArg,
+    { name: 'diagramKind', description: 'Optional: "flowchart" (default) or "sequence".', required: false },
+  ],
+  text: (a) => `Call planning_guide first. Then, in workspace ${a.workspaceId}, inspect existing epics (issues_list), APIs (api_requests_search), and flows (product_flows_list), and map the requested ${a.diagramKind || 'flowchart or sequence'} diagram with product_flow_save (use autoLayout "TB" or "LR" for flowcharts).`,
+}
+
+const releasePrompt: GuidePrompt = {
+  name: 'prepare_release',
+  title: 'Prepare or publish a release',
+  description: 'Creates or updates a project release, assigns sprint/epic issues, checks go-live items, and generates Markdown release notes.',
+  arguments: [
+    workspaceArg,
+    { name: 'releaseName', description: 'Optional version name such as v1.4.0.', required: false },
+  ],
+  text: (a) => `Call planning_guide first. Then, in workspace ${a.workspaceId}, check releases_list, sprints_list, and issues_list to prepare ${a.releaseName || 'the target release'} with release_save, release_assign_issues, and release_save (generateNotes: true).`,
+}
+
 export function promptsFor(roles: readonly McpKeyRole[]): GuidePrompt[] {
   const prompts: GuidePrompt[] = []
-  if (roles.includes('pm')) prompts.push(...pmStandardPrompts, ...pmPrompts.filter((prompt) => prompt.name !== 'pm_story_to_tasks'))
-  if (roles.includes('tech_lead')) prompts.push(...techLeadPrompts, ...pmPrompts.filter((prompt) => prompt.name === 'pm_story_to_tasks'))
+  if (roles.includes('pm')) prompts.push(...pmStandardPrompts, flowPrompt, releasePrompt, ...pmPrompts.filter((prompt) => prompt.name !== 'pm_story_to_tasks'))
+  if (roles.includes('tech_lead')) prompts.push(...techLeadPrompts, flowPrompt, releasePrompt, ...pmPrompts.filter((prompt) => prompt.name === 'pm_story_to_tasks'))
   return prompts
 }

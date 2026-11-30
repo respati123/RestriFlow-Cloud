@@ -20,7 +20,9 @@ import {
   issueListQuery,
   linkAddBody,
   rankBody,
+  readinessOverrideBody,
   ticketBody,
+  ticketDependenciesBody,
   updateIssueBody,
 } from '@/models/issue-input'
 import type { AuthUser } from '@/models/workspace'
@@ -46,8 +48,8 @@ import {
   updateEpicCriterion,
 } from '@/services/acceptance-criteria'
 import { approveEpicDocument, createEpicDocument, discardEpicDocument, getEpicDocument, listEpicDocuments, reviseEpicDocument } from '@/services/epic-documents'
-import { createIssue, getIssue, listIssuePage, updateIssue } from '@/services/issues'
-import { getReadiness, getTicket, listEpicTickets, saveTicket } from '@/services/tickets'
+import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
+import { clearReadinessOverride, getReadiness, getTicket, listEpicTickets, saveTicket, setReadinessOverride, setTicketDependencies } from '@/services/tickets'
 
 async function bodyAs<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
   return parseInput(schema, await bodyOf(request), 'ISSUE_INPUT_INVALID')
@@ -102,14 +104,25 @@ export async function handleIssueRoutes(
     if (step === 'test-cases' && method === 'POST') return created({ criterion: await addCriterionTestCase(ctx.db, scope, actor, ref, number, await bodyAs(request, criterionTestCaseBody)) })
     throw new AppError('ROUTE_NOT_FOUND')
   }
-  // The ticket fields of a task, and whether it is Ready.
-  const ticket = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/(ticket|readiness)$/)
+  // The ticket fields of a task, its readiness, tech-lead override, and dependencies.
+  const ticket = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/(ticket|readiness|readiness-override|dependencies)$/)
   if (ticket) {
     const scope = { workspaceId, projectId: ticket[1] }
     const actor = { userId: user.id }
     if (ticket[3] === 'ticket' && method === 'GET') return ok({ ticket: await getTicket(ctx.db, scope, actor, ticket[2]) })
     if (ticket[3] === 'ticket' && method === 'PUT') return ok({ ticket: await saveTicket(ctx.db, scope, actor, ticket[2], await bodyAs(request, ticketBody)) })
     if (ticket[3] === 'readiness' && method === 'GET') return ok({ readiness: await getReadiness(ctx.db, scope, actor, ticket[2]) })
+    if (ticket[3] === 'readiness-override' && method === 'POST') {
+      const body = await bodyAs(request, readinessOverrideBody)
+      return ok({ ticket: await setReadinessOverride(ctx.db, scope, actor, ticket[2], body.reason) })
+    }
+    if (ticket[3] === 'readiness-override' && method === 'DELETE') {
+      return ok({ ticket: await clearReadinessOverride(ctx.db, scope, actor, ticket[2]) })
+    }
+    if (ticket[3] === 'dependencies' && method === 'PUT') {
+      const body = await bodyAs(request, ticketDependenciesBody)
+      return ok({ dependsOn: await setTicketDependencies(ctx.db, scope, actor, ticket[2], body.refs) })
+    }
     throw new AppError('ROUTE_NOT_FOUND')
   }
   // Every ticket of an epic with its readiness and dependencies, and the load of each member.
@@ -117,6 +130,11 @@ export async function handleIssueRoutes(
   if (epicTickets) {
     if (method !== 'GET') throw new AppError('ROUTE_NOT_FOUND')
     return ok(await listEpicTickets(ctx.db, { workspaceId, projectId: epicTickets[1] }, { userId: user.id }, epicTickets[2]))
+  }
+  const activity = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/activity$/)
+  if (activity) {
+    if (method !== 'GET') throw new AppError('ROUTE_NOT_FOUND')
+    return ok({ events: await listIssueActivity(ctx.db, { workspaceId, projectId: activity[1] }, { userId: user.id }, activity[2]) })
   }
   const delivered = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/delivers$/)
   if (delivered) {
@@ -136,7 +154,13 @@ export async function handleIssueRoutes(
 
   if (route[2] === 'backlog') {
     if (method !== 'GET') return undefined
-    return ok(await readBacklog(db, scope, actor, { limit: readLimit(url), cursor: decodeCursor(url.searchParams.get('cursor')) }))
+    return ok(
+      await readBacklog(db, scope, actor, {
+        limit: readLimit(url),
+        cursor: decodeCursor(url.searchParams.get('cursor')),
+        includeClosed: url.searchParams.get('archived') === '1',
+      }),
+    )
   }
 
   if (!ref) {

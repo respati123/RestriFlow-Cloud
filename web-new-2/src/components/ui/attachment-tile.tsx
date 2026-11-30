@@ -1,0 +1,68 @@
+import * as React from "react"
+import { File, FileArchive, FileImage, FileSpreadsheet, FileText, X } from "lucide-react"
+import { cn } from "cn"
+import { toneText, type Tone } from "@/components/ui/tone"
+
+// The icon and tone of a file, read from its extension.
+function fileKind(name: string): { icon: typeof File; tone: Tone } {
+  const extension = name.split(".").pop()?.toLowerCase() ?? ""
+  if (["png", "jpg", "jpeg", "gif", "svg", "webp", "ai", "fig", "psd"].includes(extension)) return { icon: FileImage, tone: "violet" }
+  if (["pdf"].includes(extension)) return { icon: FileText, tone: "red" }
+  if (["doc", "docx", "md", "txt", "rtf"].includes(extension)) return { icon: FileText, tone: "blue" }
+  if (["xls", "xlsx", "csv"].includes(extension)) return { icon: FileSpreadsheet, tone: "green" }
+  if (["zip", "rar", "7z", "gz", "tar"].includes(extension)) return { icon: FileArchive, tone: "amber" }
+  return { icon: File, tone: "slate" }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// One attached file: its type icon, name, size and a short status such as "Download" or "Not uploaded".
+function AttachmentTile({
+  name,
+  size,
+  meta,
+  onRemove,
+  removeLabel,
+  className,
+}: {
+  name: string
+  size: number
+  meta: React.ReactNode
+  onRemove?: () => void
+  removeLabel?: string
+  className?: string
+}) {
+  const { icon: Icon, tone } = fileKind(name)
+  return (
+    <div
+      data-slot="attachment-tile"
+      className={cn("group/attachment flex w-56 min-w-0 items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5", className)}
+    >
+      <Icon className={cn("size-6 shrink-0", toneText[tone])} aria-hidden />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium text-foreground" title={name}>{name}</span>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          {formatBytes(size)}
+          <span aria-hidden>·</span>
+          {meta}
+        </span>
+      </div>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={removeLabel}
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/attachment:opacity-100"
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export { AttachmentTile, formatBytes }

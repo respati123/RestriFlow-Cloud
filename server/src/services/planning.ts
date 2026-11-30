@@ -26,6 +26,7 @@ import {
 import {
   findItemDesignApprovedAt,
   findPlanningItem,
+  findIssueProjectId,
   findTaskAssignee,
   insertPlanningItem,
   insertTaskDraft,
@@ -479,10 +480,18 @@ async function notifyCommentAudience(db: SQL, workspaceId: string, actorId: stri
   audience.delete(actorId)
   if (audience.size === 0) return
   const actor = await findUserById(db, actorId)
+  const link = await commentLink(db, workspaceId, comment.targetKind, comment.targetId)
   for (const [userId, kind] of audience) {
     if (!(await findRole(db, workspaceId, userId))) continue
-    await notify(db, userId, kind, `/w/${workspaceId}/projects`, { actor: actor?.email.split('@')[0] ?? '', targetKind: comment.targetKind, preview: comment.body.slice(0, 140) })
+    await notify(db, userId, kind, link, { actor: actor?.email.split('@')[0] ?? '', targetKind: comment.targetKind, preview: comment.body.slice(0, 140) })
   }
+}
+
+// Issues (task, epic, story) open on their own; a document opens the project it belongs to.
+async function commentLink(db: SQL, workspaceId: string, targetKind: TargetKind, targetId: string): Promise<string> {
+  if (targetKind === 'document') return `/w/${workspaceId}/projects`
+  const projectId = await findIssueProjectId(db, targetId)
+  return projectId ? `/w/${workspaceId}/projects?project=${projectId}&issue=${targetId}` : `/w/${workspaceId}/projects`
 }
 
 export async function resolvePlanningComment(db: SQL, workspaceId: string, actorId: string, commentId: string) {

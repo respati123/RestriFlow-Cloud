@@ -13,6 +13,7 @@ export interface InviteListRow {
   expiresAt: Date
   createdAt: Date
   createdByEmail: string
+  createdByName: string | null
   sortAt: string
 }
 
@@ -29,7 +30,7 @@ export async function deleteUnusedInvitesForEmail(db: SQL, workspaceId: string, 
 export async function listActiveInvites(db: SQL, query: { workspaceId: string; after: InviteCursor | null; limit: number }): Promise<InviteListRow[]> {
   const afterAt = query.after?.sortAt ?? null
   const afterId = query.after?.id ?? null
-  return db`SELECT * FROM (SELECT i.id, i.email, i.role, i.expires_at AS "expiresAt", i.created_at AS "createdAt", u.email AS "createdByEmail", i.created_at::text AS "sortAt" FROM invites i JOIN users u ON u.id = i.created_by WHERE i.workspace_id = ${query.workspaceId} AND i.used_at IS NULL AND i.expires_at > now()) q WHERE ${afterAt}::text IS NULL OR (q."sortAt"::timestamptz, q.id) < (${afterAt}::timestamptz, ${afterId}::text) ORDER BY q."sortAt"::timestamptz DESC, q.id DESC LIMIT ${query.limit}`
+  return db`SELECT * FROM (SELECT i.id, i.email, i.role, i.expires_at AS "expiresAt", i.created_at AS "createdAt", u.email AS "createdByEmail", u.name AS "createdByName", i.created_at::text AS "sortAt" FROM invites i JOIN users u ON u.id = i.created_by WHERE i.workspace_id = ${query.workspaceId} AND i.used_at IS NULL AND i.expires_at > now()) q WHERE ${afterAt}::text IS NULL OR (q."sortAt"::timestamptz, q.id) < (${afterAt}::timestamptz, ${afterId}::text) ORDER BY q."sortAt"::timestamptz DESC, q.id DESC LIMIT ${query.limit}`
 }
 
 export async function deleteInvite(db: SQL, workspaceId: string, inviteId: string): Promise<void> {
