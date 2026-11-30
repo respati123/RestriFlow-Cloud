@@ -114,12 +114,12 @@ export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceVi
                       className={`grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] ${struck ? 'opacity-60' : ''}`}
                       data-testid={`epic-ac-row-${ac.code}`}
                     >
-                      <FieldContent className="min-w-0 gap-2.5">
+                      <FieldContent className="min-w-0 gap-2">
                         <FieldTitle className="w-full flex-wrap items-center gap-2">
                           <Badge variant="outline" className="font-mono text-xs">
                             {ac.code}
                           </Badge>
-                          <CardTitle className={`min-w-0 text-sm leading-snug ${struck ? 'line-through' : ''}`}>{ac.title}</CardTitle>
+                          <CardTitle className={`min-w-0 text-sm/5 ${struck ? 'line-through' : ''}`}>{ac.title}</CardTitle>
                           {ac.flow && <FieldDescription className="text-xs">{`· ${ac.flow}`}</FieldDescription>}
                         </FieldTitle>
 
@@ -127,21 +127,21 @@ export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceVi
                           <FieldDescription className="text-xs text-destructive">{ac.struckReason}</FieldDescription>
                         )}
 
-                        <FieldContent className="min-w-0 gap-2 rounded-md bg-muted/40 px-3.5 py-2.5">
+                        <FieldContent className="min-w-0 gap-2 rounded-md bg-muted/40 px-3.5 py-2">
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">Given</FieldDescription>
-                            <CardTitle className="min-w-0 break-words text-xs leading-relaxed font-normal">{ac.given}</CardTitle>
+                            <CardTitle className="min-w-0 break-words text-xs/4 font-normal">{ac.given}</CardTitle>
                           </FieldContent>
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">When</FieldDescription>
-                            <CardTitle className="min-w-0 break-words text-xs leading-relaxed font-normal">{ac.when}</CardTitle>
+                            <CardTitle className="min-w-0 break-words text-xs/4 font-normal">{ac.when}</CardTitle>
                           </FieldContent>
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">Then</FieldDescription>
                             <FieldContent className="min-w-0 gap-1">
                               {ac.then.map((outcome, outcomeIdx) => (
                                 // biome-ignore lint/suspicious/noArrayIndexKey: criteria from one ordered list; the number repeats across sources
-                                <CardTitle key={outcomeIdx} className="min-w-0 break-words text-xs leading-relaxed font-normal">
+                                <CardTitle key={outcomeIdx} className="min-w-0 break-words text-xs/4 font-normal">
                                   {ac.then.length > 1 ? `• ${outcome}` : outcome}
                                 </CardTitle>
                               ))}
@@ -174,7 +174,7 @@ export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceVi
                                   <FieldDescription
                                     // biome-ignore lint/suspicious/noArrayIndexKey: criteria from one ordered list; the number repeats across sources
                                     key={`${entry.repo}-${idx}`}
-                                    className="min-w-0 break-words font-mono text-xs leading-relaxed"
+                                    className="min-w-0 break-words font-mono text-xs/4"
                                   >
                                     {`${entry.repo} · ${entry.component} (${entry.testLevel})`}
                                   </FieldDescription>

@@ -48,13 +48,16 @@ Color tokens. Components use these names only.
 
 Type scale. One family (system sans). Five sizes, two weights.
 
-| Token | Size | Weight | Use |
+Each size has one line-height. Write it with the size (`text-sm/5`) or rely on the default; do not add `leading-*` overrides in views.
+
+| Token | Size / line-height | Weight | Use |
 | --- | --- | --- | --- |
-| `text-2xl` | 24px | 500 | Page title, metric values |
-| `text-lg` | 18px | 500 | Dialog and empty-state titles |
-| `text-base` | 16px | 400 / 500 | Auth copy, card titles, mobile input text |
-| `text-sm` | 14px | 400 / 500 | Default UI text, buttons, table cells, labels |
-| `text-xs` | 12px | 400 / 500 | Secondary text, dates, method and status labels |
+| `text-2xl/8` | 24px / 32px | 500 | Page title, metric values |
+| `text-lg/7` | 18px / 28px | 500 | Dialog and empty-state titles, issue title in its popup |
+| `text-base/6` | 16px / 24px | 400 / 500 | Auth copy, card titles, mobile input text |
+| `text-sm/5` | 14px / 20px | 400 / 500 | Default UI text, buttons, table cells, labels |
+| `text-sm/6` | 14px / 24px | 400 | Paragraphs: issue description, comments |
+| `text-xs/4` | 12px / 16px | 400 / 500 | Secondary text, dates, method and status labels |
 
 Radius.
 

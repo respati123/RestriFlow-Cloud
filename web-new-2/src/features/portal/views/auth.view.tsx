@@ -50,7 +50,7 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
         <FieldTitle role="heading" aria-level={1} className="text-2xl tracking-tight">
           {vm.pendingInviteToken && isLogin ? t('invite.acceptTitle') : titles[vm.mode]}
         </FieldTitle>
-        <FieldDescription className="max-w-sm text-base leading-relaxed">
+        <FieldDescription className="max-w-sm text-base/6">
           {vm.pendingInviteToken && isLogin ? t('invite.errorDescription') : descriptions[vm.mode]}
         </FieldDescription>
       </CardHeader>

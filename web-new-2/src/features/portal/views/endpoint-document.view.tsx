@@ -69,7 +69,7 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
           {request.deprecated && <Badge variant="destructive">{t('endpoint.deprecated')}</Badge>}
         </CardContent>
 
-        <CardContent className="flex min-w-0 items-center gap-2.5 rounded-md border border-border bg-background px-3 py-2">
+        <CardContent className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
           <Badge variant="outline" className={`shrink-0 font-mono ${methodPillClass(request.method ?? 'GET')}`}>
             {request.method ?? 'GET'}
           </Badge>
@@ -194,13 +194,13 @@ function DocumentationBlock({ text }: { text: string }) {
       className="space-y-3 rounded-md border border-border bg-muted/40 px-4 py-3.5"
       data-testid="collection-documentation-content"
     >
-      {parsed.lead && <FieldTitle className="w-full text-sm leading-relaxed font-medium text-foreground">{parsed.lead}</FieldTitle>}
+      {parsed.lead && <FieldTitle className="w-full text-sm/6 font-medium text-foreground">{parsed.lead}</FieldTitle>}
 
       {parsed.paragraphs.length > 0 && (
         <FieldGroup className="gap-1.5">
           {parsed.paragraphs.map((line, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs of one text, in order, never reorder
-            <FieldDescription key={index} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+            <FieldDescription key={index} className="whitespace-pre-wrap break-words text-sm/6 text-foreground">
               {line}
             </FieldDescription>
           ))}
@@ -212,7 +212,7 @@ function DocumentationBlock({ text }: { text: string }) {
           {parsed.entries.map((entry) => (
             <FieldGroup key={entry.label} className="min-w-0 gap-0.5">
               <FieldTitle className="text-xs font-medium text-muted-foreground">{entry.label}</FieldTitle>
-              <FieldDescription className="break-words text-xs leading-relaxed text-foreground">{entry.value}</FieldDescription>
+              <FieldDescription className="break-words text-xs/4 text-foreground">{entry.value}</FieldDescription>
             </FieldGroup>
           ))}
         </FieldGroup>
@@ -223,7 +223,7 @@ function DocumentationBlock({ text }: { text: string }) {
 
 function DocSection({ title, count, right, children }: { title: string; count?: number; right?: ReactNode; children: ReactNode }) {
   return (
-    <FieldGroup className="min-w-0 gap-2.5">
+    <FieldGroup className="min-w-0 gap-2">
       <CardContent className="flex items-center justify-between gap-2 px-0">
         <FieldTitle className="text-sm">{title}</FieldTitle>
         {right ?? (count !== undefined ? <Badge variant="outline">{count}</Badge> : null)}
@@ -357,7 +357,7 @@ function ActiveResponseView({
           const hasSchema = Boolean(item.schema.trim())
           const both = hasExample && hasSchema
           return (
-            <FieldGroup key={item.id} className="min-w-0 gap-2.5">
+            <FieldGroup key={item.id} className="min-w-0 gap-2">
               {item.mediaType && <FieldDescription className="font-mono text-xs">{item.mediaType}</FieldDescription>}
               {both ? (
                 <FieldGroup className="grid min-w-0 gap-4 xl:grid-cols-2">
@@ -435,7 +435,7 @@ function CodePanel({
           readOnly
           spellCheck={false}
           value={redactText(value)}
-          className="min-h-24 resize-none bg-background font-mono text-xs leading-relaxed"
+          className="min-h-24 resize-none bg-background font-mono text-xs/4"
         />
       </ScrollArea>
     </FieldGroup>

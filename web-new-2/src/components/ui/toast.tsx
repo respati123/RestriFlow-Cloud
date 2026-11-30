@@ -139,7 +139,7 @@ function Toaster({ closeLabel, regionLabel }: { closeLabel: string; regionLabel:
               height: !expanded && index > 0 ? frontHeight : undefined,
             }}
             className={cn(
-              "absolute inset-x-0 top-0 flex origin-top items-start gap-2.5 overflow-hidden rounded-lg border border-border bg-popover p-3 pr-2 text-sm text-popover-foreground shadow-lg",
+              "absolute inset-x-0 top-0 flex origin-top items-start gap-2 overflow-hidden rounded-lg border border-border bg-popover p-3 pr-2 text-sm text-popover-foreground shadow-lg",
               "transition-[transform,opacity,height] duration-200 ease-out",
               // A toast peeking out behind the front one shows only its edge, not its text.
               "data-[peek]:[&>*]:opacity-0 [&>*]:transition-opacity [&>*]:duration-150",

@@ -34,7 +34,7 @@ const authorOf = (comment: PlanningComment) => comment.authorName?.trim() || com
 function CommentBody({ body }: { body: string }) {
   return (
     // Softer than the author's name, which stays medium weight in the darkest color, so the two read apart at a glance.
-    <FieldDescription className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/75">
+    <FieldDescription className="mt-0.5 whitespace-pre-wrap break-words text-sm/6 text-foreground/75">
       {splitMentions(body).map((part, index) =>
         part.mention ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: text parts of one comment, in order

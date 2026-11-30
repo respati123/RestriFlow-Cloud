@@ -275,7 +275,7 @@ function RecentChangesCard({ vm, commits }: { vm: PortalViewModel; commits: Comm
   const { t } = useTranslation()
   return (
     <Card className="min-w-0 gap-4 rounded-lg p-4 shadow-none">
-      <CardHeader className="flex min-w-0 flex-row items-center justify-between gap-3 px-0 py-0">
+      <CardHeader className="flex min-h-11 min-w-0 flex-row items-start justify-between gap-3 px-0 py-0">
         <FieldGroup className="min-w-0 flex-1 gap-1">
           <CardTitle className="text-base">{t('workspace.recentChanges')}</CardTitle>
         </FieldGroup>
@@ -319,7 +319,7 @@ function MembersCard({ vm, members }: { vm: PortalViewModel; members: Array<{ id
   const { t } = useTranslation()
   return (
     <Card className="min-w-0 gap-4 rounded-lg p-4 shadow-none">
-      <CardHeader className="flex min-w-0 flex-row items-center justify-between gap-3 px-0 py-0">
+      <CardHeader className="flex min-h-11 min-w-0 flex-row items-start justify-between gap-3 px-0 py-0">
         <FieldGroup className="min-w-0 flex-1 gap-1">
           <CardTitle className="text-base">{t('workspace.members')}</CardTitle>
           <CardDescription className="text-xs">{t('workspace.peopleWithAccess')}</CardDescription>
