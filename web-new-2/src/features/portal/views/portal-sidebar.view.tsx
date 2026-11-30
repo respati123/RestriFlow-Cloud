@@ -25,6 +25,8 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ProjectStack } from '@/components/ui/project-layout'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import {
   Sidebar,
@@ -69,7 +71,7 @@ export function PortalSidebarTrigger({ placement, className }: { placement: 'des
 
 export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
   const { t } = useTranslation()
-  const { isMobile, toggleSidebar } = useSidebar()
+  const { isMobile, state, toggleSidebar } = useSidebar()
   const [accountOpen, setAccountOpen] = useState(false)
   const workspace = vm.snapshot.data ?? vm.items.find((item) => item.id === vm.workspaceId)
   const canManageSettings = workspace?.role === 'owner'
@@ -166,19 +168,23 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
             <SidebarGroup>
               <SidebarGroupLabel>{t('shell.workspaces')}</SidebarGroupLabel>
               <SidebarMenu>
-                {vm.items.map((item) => (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      tooltip={item.name}
-                      aria-label={item.name}
-                      onClick={() => selectWorkspace(item.id)}
-                      data-testid={`sidebar-workspace-${item.id}`}
-                    >
-                      <FolderClosed aria-hidden="true" />
-                      <SidebarMenuLabel>{item.name}</SidebarMenuLabel>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {state === 'collapsed' && !isMobile ? (
+                  <CollapsedWorkspaces items={vm.items} onSelect={selectWorkspace} />
+                ) : (
+                  vm.items.map((item) => (
+                    <SidebarMenuItem key={item.id}>
+                      <SidebarMenuButton
+                        tooltip={item.name}
+                        aria-label={item.name}
+                        onClick={() => selectWorkspace(item.id)}
+                        data-testid={`sidebar-workspace-${item.id}`}
+                      >
+                        <FolderClosed aria-hidden="true" />
+                        <SidebarMenuLabel>{item.name}</SidebarMenuLabel>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))
+                )}
               </SidebarMenu>
             </SidebarGroup>
           </>
@@ -368,6 +374,49 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+  )
+}
+
+// The icon rail has no room for a list of names, so the workspaces open in a popover from one button.
+function CollapsedWorkspaces({ items, onSelect }: { items: Array<{ id: string; name: string }>; onSelect: (id: string) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <SidebarMenuItem>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <SidebarMenuButton
+            tooltip={t('shell.workspaces')}
+            aria-label={t('shell.workspaces')}
+            data-testid="portal-workspaces-popover-trigger"
+          >
+            <FolderClosed aria-hidden="true" />
+            <SidebarMenuLabel>{t('shell.workspaces')}</SidebarMenuLabel>
+          </SidebarMenuButton>
+        </PopoverTrigger>
+        <PopoverContent side="right" align="start" className="w-64 p-1" data-testid="portal-workspaces-popover">
+          <ScrollArea viewportClassName="max-h-80">
+            <ProjectStack className="gap-0.5">
+              {items.map((item) => (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-start truncate font-normal"
+                  onClick={() => {
+                    setOpen(false)
+                    onSelect(item.id)
+                  }}
+                  data-testid={`sidebar-workspace-${item.id}`}
+                >
+                  {item.name}
+                </Button>
+              ))}
+            </ProjectStack>
+          </ScrollArea>
+        </PopoverContent>
+      </Popover>
+    </SidebarMenuItem>
   )
 }
 
