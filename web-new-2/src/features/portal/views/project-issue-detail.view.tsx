@@ -104,7 +104,7 @@ function IssueTitleInput({
         }
       }}
       disabled={!canEdit}
-      className="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-2xl font-medium leading-tight shadow-none focus-visible:ring-0 disabled:cursor-default disabled:opacity-100 md:text-2xl dark:bg-transparent"
+      className="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-lg/7 font-medium shadow-none focus-visible:ring-0 disabled:cursor-default disabled:opacity-100 md:text-lg/7 dark:bg-transparent"
       data-testid="project-detail-title"
     />
   )
@@ -133,7 +133,7 @@ function IssueTextareaField({
   const value = draft ?? serverValue
   return (
     <ProjectStack className="gap-2">
-      <ProjectRow className="gap-2 text-sm text-muted-foreground">
+      <ProjectRow className="gap-2 text-sm font-medium text-foreground">
         <Icon className="size-4" />
         <ProjectText>{label}</ProjectText>
       </ProjectRow>
@@ -247,7 +247,7 @@ function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
   return (
     <ProjectStack className="gap-2" data-testid="project-detail-attachments">
       <ProjectRow className="justify-between gap-2">
-        <ProjectRow className="gap-2 text-sm text-muted-foreground">
+        <ProjectRow className="gap-2 text-sm font-medium text-foreground">
           <Paperclip className="size-4" />
           <ProjectText>{t('projects.detail.attachments', { count: files.length })}</ProjectText>
         </ProjectRow>

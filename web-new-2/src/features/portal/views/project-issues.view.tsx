@@ -191,9 +191,7 @@ export function InlineIssueRow({
         )}
 
         {issue.releaseName && (
-          <Badge variant="secondary" className="hidden font-mono text-xs font-normal md:inline-flex">
-            {issue.releaseName}
-          </Badge>
+          <ProjectText className="hidden font-mono text-xs text-muted-foreground md:inline">{issue.releaseName}</ProjectText>
         )}
 
         {issue.role && (
@@ -205,9 +203,9 @@ export function InlineIssueRow({
         {readiness ? (
           <ReadinessBadge readiness={readiness} />
         ) : issue.points !== null ? (
-          <Badge variant="outline" className="font-mono text-xs font-normal">
+          <ProjectText className="font-mono text-xs tabular-nums text-muted-foreground">
             {t('projects.pointsShort', { count: issue.points })}
-          </Badge>
+          </ProjectText>
         ) : null}
 
         {issue.dueDate && (
@@ -398,9 +396,9 @@ export function IssueKanbanBoard({
                             {readiness ? (
                               <ReadinessBadge readiness={readiness} />
                             ) : issue.points !== null ? (
-                              <Badge variant="outline" className="font-mono text-xs font-normal">
+                              <ProjectText className="font-mono text-xs tabular-nums text-muted-foreground">
                                 {t('projects.pointsShort', { count: issue.points })}
-                              </Badge>
+                              </ProjectText>
                             ) : null}
                           </ProjectRow>
 
