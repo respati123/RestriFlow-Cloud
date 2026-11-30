@@ -358,7 +358,11 @@
     "tabAll": "All",
     "tabUnread": "Unread",
     "tabUnreadCount": "Unread ({{count}})",
-    "markRead": "Mark as read"
+    "markRead": "Mark as read",
+    "tabGeneral": "General",
+    "tabMentions": "Mentions",
+    "refresh": "Refresh",
+    "unreadShort": "{{count}} unread"
   },
   "role": {
     "editor": "editor",
