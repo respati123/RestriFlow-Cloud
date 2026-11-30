@@ -1,36 +1,36 @@
+import { ChevronDown, ChevronRight, Kanban, List, Plus } from 'lucide-react'
 import { type ReactNode, type RefObject, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Kanban, List, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { roleTone, statusTone, toneChip } from '@/components/ui/tone'
 import { Button } from '@/components/ui/button'
-import { IssueTypeIcon, PriorityIcon, StatusIcon } from '@/components/ui/issue-indicators'
 import { Input } from '@/components/ui/input'
+import { IssueTypeIcon, PriorityIcon, StatusIcon } from '@/components/ui/issue-indicators'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DraggableIssueSurface, IssueDropZone } from '@/components/ui/project-dnd'
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { roleTone, statusTone, toneChip } from '@/components/ui/tone'
+import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import {
-  TICKET_ROLES,
   type Issue,
   type IssuePriority,
   type IssueStatus,
   type MemberOption,
   type Readiness,
+  TICKET_ROLES,
   type TicketRole,
 } from '../models/portal.model'
-import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import {
   BOARD_COLUMN_ORDER,
+  type BoardColumnKey,
   boardColumnFor,
   groupProjectIssues,
-  nextBoardStatusForDrop,
-  type BoardColumnKey,
   type IssueDisplayMode,
   type IssueGroup,
   type IssueGroupBy,
   type IssueQuickPreset,
+  nextBoardStatusForDrop,
 } from '../utils/project-issues.utils'
 import { ReadinessBadge } from './epic-tickets.view'
 import { statusesForType } from './project-dialogs.view'
@@ -105,14 +105,14 @@ export function InlineIssueRow({
               disabled={!vm.canEdit}
               className="size-6 shrink-0 cursor-pointer"
               title={t(`projects.priority.${issue.priority}`)}
-              onClick={event => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
             >
               <PriorityIcon priority={issue.priority} />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-40 p-1" onClick={event => event.stopPropagation()}>
+          <PopoverContent align="start" className="w-40 p-1" onClick={(event) => event.stopPropagation()}>
             <ProjectStack className="gap-0.5">
-              {PRIORITIES.map(priority => (
+              {PRIORITIES.map((priority) => (
                 <Button
                   key={priority}
                   variant="ghost"
@@ -147,14 +147,14 @@ export function InlineIssueRow({
                 disabled={!vm.canEdit}
                 className="size-6 shrink-0 cursor-pointer"
                 title={issue.status ? t(`projects.status.${issue.status}`) : ''}
-                onClick={event => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
               >
                 <StatusIcon status={issue.status} />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-44 p-1" onClick={event => event.stopPropagation()}>
+            <PopoverContent align="start" className="w-44 p-1" onClick={(event) => event.stopPropagation()}>
               <ProjectStack className="gap-0.5">
-                {statusOptions.map(status => (
+                {statusOptions.map((status) => (
                   <Button
                     key={status}
                     variant="ghost"
@@ -180,9 +180,7 @@ export function InlineIssueRow({
 
         <IssueTypeIcon type={issue.type} />
 
-        <ProjectText className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-          {issue.title}
-        </ProjectText>
+        <ProjectText className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{issue.title}</ProjectText>
       </ProjectRow>
 
       <ProjectRow className="shrink-0 flex-wrap gap-2">
@@ -226,12 +224,12 @@ export function InlineIssueRow({
               size="sm"
               disabled={!vm.canEdit}
               className="h-7 cursor-pointer px-2 text-xs font-normal text-muted-foreground"
-              onClick={event => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
             >
               {shortHandle(issue.assigneeEmail, t('projects.unassigned'))}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-56 p-1" onClick={event => event.stopPropagation()}>
+          <PopoverContent align="end" className="w-56 p-1" onClick={(event) => event.stopPropagation()}>
             <ProjectStack className="gap-0.5">
               <Button
                 variant="ghost"
@@ -246,7 +244,7 @@ export function InlineIssueRow({
               >
                 {t('projects.unassigned')}
               </Button>
-              {members.map(member => (
+              {members.map((member) => (
                 <Button
                   key={member.id}
                   variant="ghost"
@@ -290,11 +288,11 @@ export function IssueKanbanBoard({
   testIdPrefix?: string
 }) {
   const { t } = useTranslation()
-  const issuesById = useMemo(() => new Map(issues.map(item => [item.id, item])), [issues])
+  const issuesById = useMemo(() => new Map(issues.map((item) => [item.id, item])), [issues])
 
   const handleDropToColumn = (column: BoardColumnKey, droppedIssueId: string) => {
     if (!vm.canEdit) return
-    const dropped = issuesById.get(droppedIssueId) ?? vm.allWorkIssues.find(item => item.id === droppedIssueId)
+    const dropped = issuesById.get(droppedIssueId) ?? vm.allWorkIssues.find((item) => item.id === droppedIssueId)
     if (!dropped) return
     if (boardColumnFor(dropped.status) === column) return
     const targetStatus: IssueStatus = nextBoardStatusForDrop(dropped.type, column)
@@ -302,12 +300,9 @@ export function IssueKanbanBoard({
   }
 
   return (
-    <ProjectPane
-      className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4"
-      data-testid={`${testIdPrefix}-grid`}
-    >
-      {BOARD_COLUMN_ORDER.map(column => {
-        const items = issues.filter(issue => boardColumnFor(issue.status) === column)
+    <ProjectPane className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4" data-testid={`${testIdPrefix}-grid`}>
+      {BOARD_COLUMN_ORDER.map((column) => {
+        const items = issues.filter((issue) => boardColumnFor(issue.status) === column)
         const wipLimit = limitByStatus?.get(column) ?? null
         const overLimit = wipLimit !== null && items.length > wipLimit
 
@@ -315,21 +310,21 @@ export function IssueKanbanBoard({
           <IssueDropZone
             key={column}
             disabled={!vm.canEdit}
-            onDropIssue={issueId => handleDropToColumn(column, issueId)}
+            onDropIssue={(issueId) => handleDropToColumn(column, issueId)}
             className="flex min-h-[260px] flex-col gap-2.5 rounded-lg border border-border bg-muted/25 p-2.5"
             data-testid={`${testIdPrefix}-col-${column}`}
           >
             <ProjectRow className="justify-between gap-2 px-1 py-0.5">
               <ProjectRow className="min-w-0 gap-2">
                 <StatusIcon status={column} />
-                <ProjectText className="truncate text-sm font-medium text-foreground">
-                  {t(`projects.columns.${column}`)}
-                </ProjectText>
+                <ProjectText className="truncate text-sm font-medium text-foreground">{t(`projects.columns.${column}`)}</ProjectText>
               </ProjectRow>
               <ProjectRow className="shrink-0 gap-1">
                 <Badge
                   variant={overLimit ? 'outline' : 'secondary'}
-                  className={overLimit ? 'border-warning/30 bg-warning/10 text-warning' : `font-mono text-xs ${toneChip[statusTone(column)]}`}
+                  className={
+                    overLimit ? 'border-warning/30 bg-warning/10 text-warning' : `font-mono text-xs ${toneChip[statusTone(column)]}`
+                  }
                   data-testid={`${testIdPrefix}-count-${column}`}
                 >
                   {wipLimit !== null ? `${items.length} / ${wipLimit}` : items.length}
@@ -361,7 +356,7 @@ export function IssueKanbanBoard({
               </ProjectPane>
             ) : (
               <ProjectStack className="gap-2">
-                {items.map(issue => {
+                {items.map((issue) => {
                   const epic = issue.parentId ? epicsById.get(issue.parentId) : undefined
                   const readiness = readinessByIssueId?.get(issue.id)
                   const statusOptions = statusesForType(issue.type)
@@ -386,9 +381,7 @@ export function IssueKanbanBoard({
                           <PriorityIcon priority={issue.priority} />
                         </ProjectRow>
 
-                        <ProjectText className="line-clamp-2 text-sm leading-snug font-medium text-foreground">
-                          {issue.title}
-                        </ProjectText>
+                        <ProjectText className="line-clamp-2 text-sm leading-snug font-medium text-foreground">{issue.title}</ProjectText>
 
                         <ProjectRow className="flex-wrap justify-between gap-1.5 pt-0.5">
                           <ProjectRow className="flex-wrap gap-1">
@@ -423,15 +416,15 @@ export function IssueKanbanBoard({
                                     variant="ghost"
                                     size="icon-sm"
                                     className="size-6 cursor-pointer"
-                                    onClick={event => event.stopPropagation()}
+                                    onClick={(event) => event.stopPropagation()}
                                     data-testid={`${testIdPrefix}-status-${issue.key}`}
                                   >
                                     <StatusIcon status={issue.status} />
                                   </Button>
                                 </PopoverTrigger>
-                                <PopoverContent align="end" className="w-40 p-1" onClick={event => event.stopPropagation()}>
+                                <PopoverContent align="end" className="w-40 p-1" onClick={(event) => event.stopPropagation()}>
                                   <ProjectStack className="gap-0.5">
-                                    {statusOptions.map(status => (
+                                    {statusOptions.map((status) => (
                                       <Button
                                         key={status}
                                         variant="ghost"
@@ -464,13 +457,7 @@ export function IssueKanbanBoard({
   )
 }
 
-export function DisplayModeToggle({
-  mode,
-  onChange,
-}: {
-  mode: IssueDisplayMode
-  onChange: (next: IssueDisplayMode) => void
-}) {
+export function DisplayModeToggle({ mode, onChange }: { mode: IssueDisplayMode; onChange: (next: IssueDisplayMode) => void }) {
   const { t } = useTranslation()
   return (
     <ProjectRow className="rounded-md border border-border bg-card p-0.5">
@@ -516,13 +503,10 @@ export function ProjectIssuesView({
   const { t } = useTranslation()
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
 
-  const epicsById = useMemo(() => new Map(vm.epicList.map(epic => [epic.id, epic])), [vm.epicList])
-  const limitByStatus = useMemo(
-    () => new Map((vm.wipLimits.data ?? []).map(item => [item.status, item.limit])),
-    [vm.wipLimits.data],
-  )
+  const epicsById = useMemo(() => new Map(vm.epicList.map((epic) => [epic.id, epic])), [vm.epicList])
+  const limitByStatus = useMemo(() => new Map((vm.wipLimits.data ?? []).map((item) => [item.status, item.limit])), [vm.wipLimits.data])
   const readinessByIssueId = useMemo(
-    () => new Map((vm.boardEpicTickets.data?.tickets ?? []).map(ticket => [ticket.issue.id, ticket.readiness])),
+    () => new Map((vm.boardEpicTickets.data?.tickets ?? []).map((ticket) => [ticket.issue.id, ticket.readiness])),
     [vm.boardEpicTickets.data?.tickets],
   )
 
@@ -542,15 +526,14 @@ export function ProjectIssuesView({
     { key: 'high_priority', label: t('projects.preset.high_priority') },
   ]
 
-  const toggleGroup = (key: string) =>
-    setCollapsedGroups(current => ({ ...current, [key]: !current[key] }))
+  const toggleGroup = (key: string) => setCollapsedGroups((current) => ({ ...current, [key]: !current[key] }))
 
   return (
     <ProjectStack className="gap-4" data-testid="project-issues-view">
       <ProjectStack className="gap-3">
         <ProjectRow className="flex-wrap justify-between gap-3">
           <ProjectRow className="flex-wrap gap-1.5">
-            {presets.map(preset => {
+            {presets.map((preset) => {
               const active = vm.issuePreset === preset.key
               return (
                 <Button
@@ -572,7 +555,7 @@ export function ProjectIssuesView({
 
           <ProjectRow className="flex-wrap gap-2">
             {vm.viewMode === 'list' && (
-              <Select value={vm.groupBy} onValueChange={value => vm.setGroupBy(value as IssueGroupBy)}>
+              <Select value={vm.groupBy} onValueChange={(value) => vm.setGroupBy(value as IssueGroupBy)}>
                 <SelectTrigger className="h-8 w-40 bg-card text-xs" data-testid="project-group-by">
                   <SelectValue />
                 </SelectTrigger>
@@ -604,12 +587,12 @@ export function ProjectIssuesView({
           <Input
             ref={searchInputRef}
             value={vm.search}
-            onChange={event => vm.setSearch(event.target.value)}
+            onChange={(event) => vm.setSearch(event.target.value)}
             placeholder={t('projects.searchPlaceholder')}
             className="h-8 w-full bg-card sm:w-56"
             data-testid="project-search-input"
           />
-          <Select value={vm.typeFilter} onValueChange={value => vm.setTypeFilter(value as typeof vm.typeFilter)}>
+          <Select value={vm.typeFilter} onValueChange={(value) => vm.setTypeFilter(value as typeof vm.typeFilter)}>
             <SelectTrigger className="h-8 w-32 bg-card text-xs" data-testid="project-type-filter">
               <SelectValue />
             </SelectTrigger>
@@ -620,25 +603,29 @@ export function ProjectIssuesView({
               <SelectItem value="story">{t('projects.type.story')}</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={vm.priorityFilter} onValueChange={value => vm.setPriorityFilter(value as typeof vm.priorityFilter)}>
+          <Select value={vm.priorityFilter} onValueChange={(value) => vm.setPriorityFilter(value as typeof vm.priorityFilter)}>
             <SelectTrigger className="h-8 w-32 bg-card text-xs" data-testid="project-priority-filter">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('projects.allPriorities')}</SelectItem>
-              {PRIORITIES.map(priority => (
-                <SelectItem key={priority} value={priority}>{t(`projects.priority.${priority}`)}</SelectItem>
+              {PRIORITIES.map((priority) => (
+                <SelectItem key={priority} value={priority}>
+                  {t(`projects.priority.${priority}`)}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={vm.roleFilter} onValueChange={value => vm.setRoleFilter(value as 'all' | TicketRole)}>
+          <Select value={vm.roleFilter} onValueChange={(value) => vm.setRoleFilter(value as 'all' | TicketRole)}>
             <SelectTrigger className="h-8 w-32 bg-card text-xs" data-testid="project-role-filter">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('projects.allRoles')}</SelectItem>
-              {TICKET_ROLES.map(role => (
-                <SelectItem key={role} value={role}>{t(`projects.discipline.${role}`)}</SelectItem>
+              {TICKET_ROLES.map((role) => (
+                <SelectItem key={role} value={role}>
+                  {t(`projects.discipline.${role}`)}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -648,7 +635,7 @@ export function ProjectIssuesView({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('projects.allEpics')}</SelectItem>
-              {vm.epicList.map(epic => (
+              {vm.epicList.map((epic) => (
                 <SelectItem key={epic.id} value={epic.id}>
                   {`${epic.featureCode ?? epic.key} · ${epic.title}`}
                 </SelectItem>
@@ -659,7 +646,11 @@ export function ProjectIssuesView({
       </ProjectStack>
 
       {issuesLoading ? (
-        vm.viewMode === 'board' ? <BoardSkeleton /> : <RowsSkeleton rows={8} />
+        vm.viewMode === 'board' ? (
+          <BoardSkeleton />
+        ) : (
+          <RowsSkeleton rows={8} />
+        )
       ) : vm.allIssues.error ? (
         <ErrorView error={vm.allIssues.error} retry={() => void vm.allIssues.refetch()} />
       ) : vm.filteredWorkIssues.length === 0 ? (
@@ -690,7 +681,11 @@ export function ProjectIssuesView({
                     className="h-7 cursor-pointer gap-2 px-1.5 font-medium text-foreground"
                     onClick={() => toggleGroup(group.key)}
                   >
-                    {collapsed ? <ChevronRight className="size-3.5 text-muted-foreground" /> : <ChevronDown className="size-3.5 text-muted-foreground" />}
+                    {collapsed ? (
+                      <ChevronRight className="size-3.5 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="size-3.5 text-muted-foreground" />
+                    )}
                     {group.kind === 'status' && group.boardColumn && <StatusIcon status={group.boardColumn} />}
                     {group.kind === 'priority' && group.priority && <PriorityIcon priority={group.priority} />}
                     <ProjectText className="text-xs font-medium">{groupDisplayLabel(group, t)}</ProjectText>
@@ -719,7 +714,7 @@ export function ProjectIssuesView({
                 </ProjectRow>
 
                 {!collapsed &&
-                  group.issues.map(issue => (
+                  group.issues.map((issue) => (
                     <InlineIssueRow
                       key={issue.id}
                       issue={issue}

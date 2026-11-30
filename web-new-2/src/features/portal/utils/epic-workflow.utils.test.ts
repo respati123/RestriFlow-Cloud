@@ -31,6 +31,7 @@ function makeCriterion(status: 'active' | 'struck' = 'active'): AcceptanceCriter
     title: 'Valid login',
     given: 'User exists',
     when: 'Logs in',
+    // biome-ignore lint/suspicious/noThenProperty: then is the Given/When/Then field of the ticket contract the API stores
     then: ['Returns 200'],
     status,
     struckReason: null,
@@ -98,9 +99,12 @@ const emptyDocs: EpicDocuments = { documents: [], blocked: { spec: null, design:
 
 describe('computeEpicNextStep', () => {
   it('guides PM from draft_spec to add_criteria then approve_spec', () => {
-    expect(
-      computeEpicNextStep({ documents: emptyDocs, criteria: [], tickets: [], isPm: true, isTechLead: false }),
-    ).toEqual({ stage: 'spec', kind: 'draft_spec', owner: 'pm', canAct: true })
+    expect(computeEpicNextStep({ documents: emptyDocs, criteria: [], tickets: [], isPm: true, isTechLead: false })).toEqual({
+      stage: 'spec',
+      kind: 'draft_spec',
+      owner: 'pm',
+      canAct: true,
+    })
 
     expect(
       computeEpicNextStep({
@@ -136,7 +140,10 @@ describe('computeEpicNextStep', () => {
 
     expect(
       computeEpicNextStep({
-        documents: { ...emptyDocs, documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')] },
+        documents: {
+          ...emptyDocs,
+          documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
+        },
         criteria: [makeCriterion('active')],
         tickets: [],
         isPm: false,
@@ -146,7 +153,10 @@ describe('computeEpicNextStep', () => {
 
     expect(
       computeEpicNextStep({
-        documents: { ...emptyDocs, documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')] },
+        documents: {
+          ...emptyDocs,
+          documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
+        },
         criteria: [makeCriterion('active')],
         tickets: [makeTicket(true), makeTicket(false)],
         isPm: false,
@@ -158,7 +168,10 @@ describe('computeEpicNextStep', () => {
   it('returns ready_for_board when every ticket is startable', () => {
     expect(
       computeEpicNextStep({
-        documents: { ...emptyDocs, documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')] },
+        documents: {
+          ...emptyDocs,
+          documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
+        },
         criteria: [makeCriterion('active')],
         tickets: [makeTicket(true), makeTicket(true)],
         isPm: false,

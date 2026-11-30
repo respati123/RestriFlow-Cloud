@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { portalService as service } from '../services/portal.service'
+import { useState } from 'react'
 import type { Member, MemberRole } from '../models/portal.model'
+import { portalService as service } from '../services/portal.service'
 import { portalKeys } from './portal.keys'
 
 export function useWorkspaceTeamViewModel({
@@ -28,7 +28,7 @@ export function useWorkspaceTeamViewModel({
     queryKey: portalKeys.detail(workspaceId, 'members'),
     queryFn: ({ pageParam }) => service.members(workspaceId, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated && !!workspaceId,
     staleTime: 30000,
   })
@@ -36,7 +36,7 @@ export function useWorkspaceTeamViewModel({
     queryKey: portalKeys.detail(workspaceId, 'invites'),
     queryFn: ({ pageParam }) => service.invites(workspaceId, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated && canManage && !!workspaceId,
     staleTime: 30000,
   })
@@ -44,13 +44,12 @@ export function useWorkspaceTeamViewModel({
     queryKey: portalKeys.memberOptionsSearch(workspaceId, search),
     queryFn: ({ pageParam }) => service.memberOptions(workspaceId, search, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated && canManage && !!workspaceId && addDialogOpen,
     staleTime: 30000,
   })
 
   const addMember = useMutation({
-
     meta: { success: 'toast.memberAdded' },
     mutationFn: () => service.addMember(workspaceId, selectedUserId, role),
     onSuccess: async () => {

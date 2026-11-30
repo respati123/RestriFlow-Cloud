@@ -192,9 +192,7 @@ describe('project-url.utils', () => {
   it('builds project sub-menu breadcrumbs for every section and detail level', () => {
     const t = (key: string) => key
 
-    expect(
-      buildProjectBreadcrumbs({ hasActiveProject: false, projectMode: 'scrum', subTab: 'issues', t }),
-    ).toEqual([])
+    expect(buildProjectBreadcrumbs({ hasActiveProject: false, projectMode: 'scrum', subTab: 'issues', t })).toEqual([])
 
     for (const subTab of ['issues', 'backlog', 'timeline', 'settings'] as const) {
       expect(buildProjectBreadcrumbs({ hasActiveProject: true, projectMode: 'scrum', subTab, t })).toEqual([

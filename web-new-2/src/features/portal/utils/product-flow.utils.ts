@@ -44,7 +44,7 @@ export function autoLayoutFlow<T extends Pick<ProductFlowNode, 'id' | 'x' | 'y'>
   }
   for (const edge of edges) {
     if (!inDegree.has(edge.from) || !inDegree.has(edge.to) || edge.from === edge.to) continue
-    outgoing.get(edge.from)!.push(edge.to)
+    outgoing.get(edge.from)?.push(edge.to)
     inDegree.set(edge.to, (inDegree.get(edge.to) ?? 0) + 1)
   }
 
@@ -63,8 +63,8 @@ export function autoLayoutFlow<T extends Pick<ProductFlowNode, 'id' | 'x' | 'y'>
 
   const visited = new Set<string>()
   while (queue.length > 0) {
-    const id = queue.shift()!
-    if (visited.has(id)) continue
+    const id = queue.shift()
+    if (id === undefined || visited.has(id)) continue
     visited.add(id)
     const currentLayer = layer.get(id) ?? 0
     for (const next of outgoing.get(id) ?? []) {
@@ -101,7 +101,7 @@ export function autoLayoutFlow<T extends Pick<ProductFlowNode, 'id' | 'x' | 'y'>
     })
   }
 
-  return nodes.map(node => {
+  return nodes.map((node) => {
     const next = coords.get(node.id)
     return next ? { ...node, x: next.x, y: next.y } : node
   })

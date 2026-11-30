@@ -15,7 +15,10 @@ export function RowsSkeleton({ rows = 6, testId = 'portal-loading-state' }: { ro
   const { t } = useTranslation()
   return (
     <ProjectStack className="gap-2" role="status" aria-label={t('common.loading')} data-testid={testId}>
-      {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}
+      {Array.from({ length: rows }, (_, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows are static and never reorder
+        <Skeleton key={index} className="h-10 w-full" />
+      ))}
     </ProjectStack>
   )
 }
@@ -25,9 +28,13 @@ export function BoardSkeleton({ columns = 4, testId = 'portal-loading-state' }: 
   return (
     <ProjectRow className="items-start gap-3" role="status" aria-label={t('common.loading')} data-testid={testId}>
       {Array.from({ length: columns }, (_, column) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: placeholder cards are static and never reorder
         <ProjectStack key={column} className="min-w-56 flex-1 gap-2">
           <Skeleton className="h-6 w-24" />
-          {Array.from({ length: 3 }, (_, card) => <Skeleton key={card} className="h-20 w-full rounded-lg" />)}
+          {Array.from({ length: 3 }, (_, card) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: placeholder cards are static and never reorder
+            <Skeleton key={card} className="h-20 w-full rounded-lg" />
+          ))}
         </ProjectStack>
       ))}
     </ProjectRow>
@@ -68,15 +75,7 @@ export function ErrorView({
   )
 }
 
-export function EmptyView({
-  title,
-  description,
-  testId = 'portal-empty-state',
-}: {
-  title: string
-  description: string
-  testId?: string
-}) {
+export function EmptyView({ title, description, testId = 'portal-empty-state' }: { title: string; description: string; testId?: string }) {
   return (
     <Empty data-testid={testId}>
       <EmptyHeader>

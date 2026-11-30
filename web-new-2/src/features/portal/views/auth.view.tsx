@@ -1,14 +1,14 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff } from 'lucide-react'
+import { ProductMark } from '@/components/product-mark'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card'
-import { Field, FieldGroup, FieldLabel, FieldTitle, FieldDescription } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { ProductMark } from '@/components/product-mark'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
-import { ErrorView } from './state.view'
 import { LanguageSelect } from './language-select.view'
+import { ErrorView } from './state.view'
 
 export function AuthView({ vm }: { vm: PortalViewModel }) {
   const { t } = useTranslation()
@@ -45,21 +45,13 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
       <CardHeader className="flex w-full max-w-md flex-col items-center gap-4 px-0 py-0 text-center">
         <FieldGroup className="w-full flex-row items-center justify-center gap-3">
           <ProductMark className="size-11" />
-          <FieldDescription className="text-base font-medium text-foreground">
-            {t('auth.brandName')}
-          </FieldDescription>
+          <FieldDescription className="text-base font-medium text-foreground">{t('auth.brandName')}</FieldDescription>
         </FieldGroup>
-        <FieldTitle
-          role="heading"
-          aria-level={1}
-          className="text-2xl tracking-tight"
-        >
+        <FieldTitle role="heading" aria-level={1} className="text-2xl tracking-tight">
           {vm.pendingInviteToken && isLogin ? t('invite.acceptTitle') : titles[vm.mode]}
         </FieldTitle>
         <FieldDescription className="max-w-sm text-base leading-relaxed">
-          {vm.pendingInviteToken && isLogin
-            ? t('invite.errorDescription')
-            : descriptions[vm.mode]}
+          {vm.pendingInviteToken && isLogin ? t('invite.errorDescription') : descriptions[vm.mode]}
         </FieldDescription>
       </CardHeader>
 
@@ -81,7 +73,7 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
                   className="h-11"
                   value={vm.email}
                   readOnly={vm.emailLocked}
-                  onChange={event => vm.setEmail(event.target.value)}
+                  onChange={(event) => vm.setEmail(event.target.value)}
                 />
               </Field>
             )}
@@ -113,8 +105,8 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
                     autoComplete={vm.mode === 'login' ? 'current-password' : 'new-password'}
                     className="h-11 pr-12"
                     value={vm.password}
-                    onChange={event => vm.setPassword(event.target.value)}
-                    onKeyDown={event => {
+                    onChange={(event) => vm.setPassword(event.target.value)}
+                    onKeyDown={(event) => {
                       if (event.key === 'Enter' && vm.password && !vm.auth.isPending) vm.auth.mutate()
                     }}
                   />
@@ -126,7 +118,7 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
                     aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                     aria-pressed={showPassword}
                     data-testid="auth-password-visibility-button"
-                    onClick={() => setShowPassword(value => !value)}
+                    onClick={() => setShowPassword((value) => !value)}
                   >
                     {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                   </Button>
@@ -138,20 +130,14 @@ export function AuthView({ vm }: { vm: PortalViewModel }) {
             {vm.auth.error && <ErrorView error={vm.auth.error} />}
             {vm.auth.isSuccess && (vm.mode === 'forgot' || vm.mode === 'reset') && (
               <CardDescription role="status" data-testid="auth-success-message">
-                {vm.mode === 'forgot'
-                  ? t('auth.resetSent')
-                  : t('auth.passwordUpdated')}
+                {vm.mode === 'forgot' ? t('auth.resetSent') : t('auth.passwordUpdated')}
               </CardDescription>
             )}
             <Button
               type="button"
               className="w-full cursor-pointer"
               data-testid="auth-submit-button"
-              disabled={
-                vm.auth.isPending ||
-                (vm.mode !== 'reset' && !vm.email.includes('@')) ||
-                (vm.mode !== 'forgot' && !vm.password)
-              }
+              disabled={vm.auth.isPending || (vm.mode !== 'reset' && !vm.email.includes('@')) || (vm.mode !== 'forgot' && !vm.password)}
               onClick={() => vm.auth.mutate()}
             >
               {vm.auth.isPending

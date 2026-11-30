@@ -1,18 +1,18 @@
+import { Bell, CheckCheck, Circle } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bell, CheckCheck, Circle } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuLabel, useSidebar } from '@/components/ui/sidebar'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
+import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { AppNotification } from '../models/portal.model'
 import { formatRelativeTime } from '../utils/comments.utils'
 import { notificationMessage } from '../utils/notification-message.utils'
-import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
 
 type NotificationTab = 'all' | 'unread'
@@ -36,7 +36,7 @@ export function NotificationsMenu({
   const failedReadId = vm.notifications.markRead.variables
   const busy = vm.notifications.markRead.isPending || vm.notifications.markAllRead.isPending
   const all = inbox.data?.notifications ?? []
-  const shown = tab === 'unread' ? all.filter(notification => notification.readAt === null) : all
+  const shown = tab === 'unread' ? all.filter((notification) => notification.readAt === null) : all
   const changeOpen = (nextOpen: boolean) => {
     setOpen(nextOpen)
     if (nextOpen) void inbox.refetch()
@@ -45,12 +45,7 @@ export function NotificationsMenu({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <SidebarMenuButton
-          tooltip={unreadAria}
-          aria-label={unreadAria}
-          aria-expanded={open}
-          data-testid="portal-notifications-trigger"
-        >
+        <SidebarMenuButton tooltip={unreadAria} aria-label={unreadAria} aria-expanded={open} data-testid="portal-notifications-trigger">
           <Bell aria-hidden="true" />
           <SidebarMenuLabel>{t('notif.title')}</SidebarMenuLabel>
         </SidebarMenuButton>
@@ -70,7 +65,7 @@ export function NotificationsMenu({
         data-testid="portal-notifications-menu"
       >
         <ProjectRow className="justify-between gap-2 border-b border-border px-3">
-          <Tabs value={tab} onValueChange={value => setTab(value as NotificationTab)}>
+          <Tabs value={tab} onValueChange={(value) => setTab(value as NotificationTab)}>
             <TabsList variant="line">
               <TabsTrigger value="all" data-testid="notifications-tab-all">
                 {t('notif.tabAll')}
@@ -106,13 +101,9 @@ export function NotificationsMenu({
             {inbox.isPending && <LoadingView />}
             {inbox.error && <ErrorView error={inbox.error} retry={() => void inbox.refetch()} />}
             {!inbox.isPending && !inbox.error && shown.length === 0 && (
-              <EmptyView
-                title={t('notif.emptyTitle')}
-                description={t('notif.emptyDescription')}
-                testId="notifications-empty-state"
-              />
+              <EmptyView title={t('notif.emptyTitle')} description={t('notif.emptyDescription')} testId="notifications-empty-state" />
             )}
-            {shown.map(notification => {
+            {shown.map((notification) => {
               const message = notificationMessage(t, notification)
               const actor = typeof notification.data?.actor === 'string' ? notification.data.actor : ''
               // The actor leads the sentence, so the name is set in bold and the rest stays regular.

@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // External system sync: automatically claims a workspace invitation token once authenticated.
-export function useAutoAcceptInvite(
-  authenticated: boolean,
-  token: string,
-  onAccept: (token: string) => void,
-) {
+export function useAutoAcceptInvite(authenticated: boolean, token: string, onAccept: (token: string) => void) {
   const attemptedTokenRef = useRef<string>('')
   const latestAcceptRef = useRef(onAccept)
   latestAcceptRef.current = onAccept

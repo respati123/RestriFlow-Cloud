@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-import { AtSign, ChevronDown, ChevronUp, Ellipsis } from 'lucide-react'
 import { cn } from 'cn'
+import { AtSign, ChevronDown, ChevronUp, Ellipsis } from 'lucide-react'
+import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,8 +14,8 @@ import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-l
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
-import type { CommentTargetKind, MemberOption, PlanningComment } from '../models/portal.model'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
+import type { CommentTargetKind, MemberOption, PlanningComment } from '../models/portal.model'
 import {
   applyMention,
   findMentionQuery,
@@ -37,7 +37,10 @@ function CommentBody({ body }: { body: string }) {
     <FieldDescription className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/75">
       {splitMentions(body).map((part, index) =>
         part.mention ? (
-          <ProjectText key={index} className="font-medium text-primary">{part.text}</ProjectText>
+          // biome-ignore lint/suspicious/noArrayIndexKey: text parts of one comment, in order
+          <ProjectText key={index} className="font-medium text-primary">
+            {part.text}
+          </ProjectText>
         ) : (
           part.text
         ),
@@ -138,7 +141,7 @@ function CommentComposer({
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault()
         const step = event.key === 'ArrowDown' ? 1 : -1
-        setActive(current => (current + step + suggestions.length) % suggestions.length)
+        setActive((current) => (current + step + suggestions.length) % suggestions.length)
         return
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
@@ -166,20 +169,27 @@ function CommentComposer({
   return (
     <CommentItem avatar={<Avatar name={authorName} size={parent ? 'sm' : 'md'} />}>
       <ProjectStack className="min-w-0 rounded-lg border border-input bg-card transition-[border-color] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
-        <Popover open={pickerOpen} onOpenChange={open => { if (!open) setMention(null) }}>
+        <Popover
+          open={pickerOpen}
+          onOpenChange={(open) => {
+            if (!open) setMention(null)
+          }}
+        >
           <PopoverAnchor asChild>
             <Textarea
               ref={textareaRef}
               rows={parent ? 1 : 2}
               autoFocus={!!parent}
               value={body}
-              onChange={event => {
+              onChange={(event) => {
                 setBody(event.target.value)
                 syncMention(event.target.value, event.target.selectionStart)
               }}
-              onSelect={event => syncMention(event.currentTarget.value, event.currentTarget.selectionStart)}
+              onSelect={(event) => syncMention(event.currentTarget.value, event.currentTarget.selectionStart)}
               onKeyDown={onKeyDown}
-              placeholder={parent ? t('projects.comments.replyPlaceholder', { author: authorOf(parent) }) : t('projects.comments.placeholder')}
+              placeholder={
+                parent ? t('projects.comments.replyPlaceholder', { author: authorOf(parent) }) : t('projects.comments.placeholder')
+              }
               role="combobox"
               aria-expanded={pickerOpen}
               aria-autocomplete="list"
@@ -193,8 +203,8 @@ function CommentComposer({
           <PopoverContent
             align="start"
             className="w-72 p-1"
-            onOpenAutoFocus={event => event.preventDefault()}
-            onCloseAutoFocus={event => event.preventDefault()}
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
             data-testid="project-comment-mention-list"
           >
             <ScrollArea viewportClassName="max-h-48">
@@ -207,7 +217,7 @@ function CommentComposer({
                     role="option"
                     aria-selected={index === active}
                     className={cn('h-auto w-full cursor-pointer justify-start gap-2 px-2 py-1.5', index === active && 'bg-accent')}
-                    onMouseDown={event => event.preventDefault()}
+                    onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => pick(member)}
                   >
@@ -240,7 +250,7 @@ function CommentComposer({
               <Checkbox
                 id={`project-comment-decision-${targetId}`}
                 checked={isDecision}
-                onCheckedChange={checked => setIsDecision(checked === true)}
+                onCheckedChange={(checked) => setIsDecision(checked === true)}
               />
               <FieldLabel htmlFor={`project-comment-decision-${targetId}`} className="text-xs font-normal">
                 {t('projects.comments.markDecision')}
@@ -274,15 +284,7 @@ function CommentComposer({
   )
 }
 
-function CommentHeader({
-  comment,
-  locale,
-  menu,
-}: {
-  comment: PlanningComment
-  locale: string
-  menu?: ReactNode
-}) {
+function CommentHeader({ comment, locale, menu }: { comment: PlanningComment; locale: string; menu?: ReactNode }) {
   const { t } = useTranslation()
   return (
     <ProjectRow className="min-w-0 flex-wrap gap-x-2 gap-y-1">
@@ -321,7 +323,7 @@ export function IssueCommentsSection({
 
   const query = commentsQuery ?? vm.selectedIssueComments
   const comments = query.data ?? []
-  const me = members.find(member => member.id === vm.currentUserId)?.email ?? '?'
+  const me = members.find((member) => member.id === vm.currentUserId)?.email ?? '?'
 
   const threads = useMemo(() => {
     const repliesByParent = new Map<string, PlanningComment[]>()
@@ -335,11 +337,11 @@ export function IssueCommentsSection({
         roots.push(comment)
       }
     }
-    return roots.map(root => ({ root, replies: repliesByParent.get(root.id) ?? [] }))
+    return roots.map((root) => ({ root, replies: repliesByParent.get(root.id) ?? [] }))
   }, [comments])
 
   const openReply = (rootId: string, answering?: PlanningComment) => {
-    setExpanded(current => ({ ...current, [rootId]: true }))
+    setExpanded((current) => ({ ...current, [rootId]: true }))
     setReplying({ rootId, mention: answering ? `@${extractMentionHandle(answering.authorEmail)} ` : '' })
   }
 
@@ -411,7 +413,13 @@ export function IssueCommentsSection({
                   <CommentBody body={root.body} />
                   <ProjectRow className="-ml-2 gap-0.5">
                     {vm.canEdit && (
-                      <Button size="sm" variant="ghost" className={actionClass} onClick={() => openReply(root.id)} data-testid={`project-comment-reply-${root.id}`}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className={actionClass}
+                        onClick={() => openReply(root.id)}
+                        data-testid={`project-comment-reply-${root.id}`}
+                      >
                         {t('projects.comments.replyAction')}
                       </Button>
                     )}
@@ -421,7 +429,7 @@ export function IssueCommentsSection({
                         variant="ghost"
                         className={actionClass}
                         aria-expanded={open}
-                        onClick={() => setExpanded(current => ({ ...current, [root.id]: !open }))}
+                        onClick={() => setExpanded((current) => ({ ...current, [root.id]: !open }))}
                         data-testid={`project-comment-toggle-${root.id}`}
                       >
                         {t('projects.comments.replyCount', { count: replies.length })}
@@ -433,19 +441,24 @@ export function IssueCommentsSection({
 
                 {showReplies && (
                   <CommentReplies>
-                    {open && replies.map(reply => (
-                      <CommentItem key={reply.id} avatar={<Avatar name={authorOf(reply)} size="sm" />} data-testid={`project-comment-${reply.id}`}>
-                        <CommentHeader comment={reply} locale={locale} />
-                        <CommentBody body={reply.body} />
-                        {vm.canEdit && (
-                          <ProjectRow className="-ml-2">
-                            <Button size="sm" variant="ghost" className={actionClass} onClick={() => openReply(root.id, reply)}>
-                              {t('projects.comments.replyAction')}
-                            </Button>
-                          </ProjectRow>
-                        )}
-                      </CommentItem>
-                    ))}
+                    {open &&
+                      replies.map((reply) => (
+                        <CommentItem
+                          key={reply.id}
+                          avatar={<Avatar name={authorOf(reply)} size="sm" />}
+                          data-testid={`project-comment-${reply.id}`}
+                        >
+                          <CommentHeader comment={reply} locale={locale} />
+                          <CommentBody body={reply.body} />
+                          {vm.canEdit && (
+                            <ProjectRow className="-ml-2">
+                              <Button size="sm" variant="ghost" className={actionClass} onClick={() => openReply(root.id, reply)}>
+                                {t('projects.comments.replyAction')}
+                              </Button>
+                            </ProjectRow>
+                          )}
+                        </CommentItem>
+                      ))}
                     {answering && replying && (
                       <CommentComposer
                         key={`${root.id}:${replying.mention}`}

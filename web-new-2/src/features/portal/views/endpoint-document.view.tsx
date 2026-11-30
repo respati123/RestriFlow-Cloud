@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Copy } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,8 @@ import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import type { ApiNode, RequestBodyField, ResponseExample } from '../models/portal.model'
+import { parseDocumentation } from '../utils/documentation-format'
+import { isSensitiveName, MASKED_VALUE, redactText } from '../utils/documentation-redaction'
 import {
   authenticationLabel,
   requestBodyMode,
@@ -18,8 +20,6 @@ import {
   responseStatusBadgeClass,
   visibleKeyValueRows,
 } from '../utils/request-documentation.utils'
-import { isSensitiveName, MASKED_VALUE, redactText } from '../utils/documentation-redaction'
-import { parseDocumentation } from '../utils/documentation-format'
 import { EmptyView } from './state.view'
 
 function methodPillClass(method?: string): string {
@@ -53,18 +53,14 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
   const copyText = (key: string, value: string) => {
     void navigator.clipboard?.writeText(value)
     setCopiedKey(key)
-    window.setTimeout(() => setCopiedKey(prev => (prev === key ? null : prev)), 1500)
+    window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500)
   }
 
   const activeResponse: ResponseExample | undefined = responses[selectedResponseIdx] ?? responses[0]
   const displayUrl = redactText(request.url ?? t('endpoint.noUrl'))
 
   return (
-    <Card
-      key={request.id}
-      data-testid="collection-detail-container"
-      className="w-full min-w-0 gap-5 rounded-lg p-6 shadow-none"
-    >
+    <Card key={request.id} data-testid="collection-detail-container" className="w-full min-w-0 gap-5 rounded-lg p-6 shadow-none">
       <CardHeader className="gap-3 px-0 py-0">
         <CardContent className="flex flex-wrap items-center justify-between gap-2 px-0">
           <CardTitle role="heading" aria-level={2} className="min-w-0 break-words text-lg">
@@ -77,9 +73,7 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
           <Badge variant="outline" className={`shrink-0 font-mono ${methodPillClass(request.method ?? 'GET')}`}>
             {request.method ?? 'GET'}
           </Badge>
-          <CardDescription className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">
-            {displayUrl}
-          </CardDescription>
+          <CardDescription className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">{displayUrl}</CardDescription>
           <Button
             type="button"
             variant="ghost"
@@ -109,26 +103,18 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
         <Alert variant="destructive" data-testid="endpoint-deprecation-alert">
           <AlertTitle>{t('endpoint.deprecationNotice')}</AlertTitle>
           <AlertDescription>
-            {request.deprecationReason?.trim()
-              ? redactText(request.deprecationReason)
-              : t('endpoint.deprecatedDefault')}
+            {request.deprecationReason?.trim() ? redactText(request.deprecationReason) : t('endpoint.deprecatedDefault')}
           </AlertDescription>
         </Alert>
       )}
 
-      {request.documentation?.trim() && (
-        <DocumentationBlock text={redactText(request.documentation)} />
-      )}
+      {request.documentation?.trim() && <DocumentationBlock text={redactText(request.documentation)} />}
 
       <FieldGroup className="min-w-0 gap-5" data-testid="collection-request-content">
         {auth.type !== 'none' && (
           <DocSection title={t('endpoint.authentication')}>
-            <CardDescription className="font-medium text-foreground">
-              {authenticationLabel(t, auth)}
-            </CardDescription>
-            <CardDescription className="text-xs">
-              {t('endpoint.authHidden')}
-            </CardDescription>
+            <CardDescription className="font-medium text-foreground">{authenticationLabel(t, auth)}</CardDescription>
+            <CardDescription className="text-xs">{t('endpoint.authHidden')}</CardDescription>
           </DocSection>
         )}
 
@@ -192,16 +178,9 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
         </CardContent>
 
         {activeResponse ? (
-          <ActiveResponseView
-            response={activeResponse}
-            copiedKey={copiedKey}
-            onCopy={copyText}
-          />
+          <ActiveResponseView response={activeResponse} copiedKey={copiedKey} onCopy={copyText} />
         ) : (
-          <EmptyView
-            title={t('endpoint.noResponses')}
-            description={t('endpoint.noResponsesDescription')}
-          />
+          <EmptyView title={t('endpoint.noResponses')} description={t('endpoint.noResponsesDescription')} />
         )}
       </FieldGroup>
     </Card>
@@ -211,16 +190,16 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
 function DocumentationBlock({ text }: { text: string }) {
   const parsed = parseDocumentation(text)
   return (
-    <CardContent className="space-y-3 rounded-md border border-border bg-muted/40 px-4 py-3.5" data-testid="collection-documentation-content">
-      {parsed.lead && (
-        <FieldTitle className="w-full text-sm leading-relaxed font-medium text-foreground">
-          {parsed.lead}
-        </FieldTitle>
-      )}
+    <CardContent
+      className="space-y-3 rounded-md border border-border bg-muted/40 px-4 py-3.5"
+      data-testid="collection-documentation-content"
+    >
+      {parsed.lead && <FieldTitle className="w-full text-sm leading-relaxed font-medium text-foreground">{parsed.lead}</FieldTitle>}
 
       {parsed.paragraphs.length > 0 && (
         <FieldGroup className="gap-1.5">
           {parsed.paragraphs.map((line, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs of one text, in order, never reorder
             <FieldDescription key={index} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
               {line}
             </FieldDescription>
@@ -230,14 +209,10 @@ function DocumentationBlock({ text }: { text: string }) {
 
       {parsed.entries.length > 0 && (
         <FieldGroup className="grid gap-x-6 gap-y-2.5 border-t border-border/70 pt-3 sm:grid-cols-2">
-          {parsed.entries.map(entry => (
+          {parsed.entries.map((entry) => (
             <FieldGroup key={entry.label} className="min-w-0 gap-0.5">
-              <FieldTitle className="text-xs font-medium text-muted-foreground">
-                {entry.label}
-              </FieldTitle>
-              <FieldDescription className="break-words text-xs leading-relaxed text-foreground">
-                {entry.value}
-              </FieldDescription>
+              <FieldTitle className="text-xs font-medium text-muted-foreground">{entry.label}</FieldTitle>
+              <FieldDescription className="break-words text-xs leading-relaxed text-foreground">{entry.value}</FieldDescription>
             </FieldGroup>
           ))}
         </FieldGroup>
@@ -246,17 +221,7 @@ function DocumentationBlock({ text }: { text: string }) {
   )
 }
 
-function DocSection({
-  title,
-  count,
-  right,
-  children,
-}: {
-  title: string
-  count?: number
-  right?: ReactNode
-  children: ReactNode
-}) {
+function DocSection({ title, count, right, children }: { title: string; count?: number; right?: ReactNode; children: ReactNode }) {
   return (
     <FieldGroup className="min-w-0 gap-2.5">
       <CardContent className="flex items-center justify-between gap-2 px-0">
@@ -268,13 +233,7 @@ function DocSection({
   )
 }
 
-function ContractTableSection({
-  title,
-  rows,
-}: {
-  title: string
-  rows: ReturnType<typeof visibleKeyValueRows>
-}) {
+function ContractTableSection({ title, rows }: { title: string; rows: ReturnType<typeof visibleKeyValueRows> }) {
   const { t } = useTranslation()
   return (
     <DocSection title={title} count={rows.length}>
@@ -288,11 +247,9 @@ function ContractTableSection({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(row => (
+            {rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="max-w-48 whitespace-normal break-words px-3 font-mono text-xs">
-                  {row.name}
-                </TableCell>
+                <TableCell className="max-w-48 whitespace-normal break-words px-3 font-mono text-xs">{row.name}</TableCell>
                 <TableCell className="max-w-64 whitespace-normal break-all font-mono text-xs">
                   {isSensitiveName(row.name) ? MASKED_VALUE : row.value || t('endpoint.notSet')}
                 </TableCell>
@@ -313,13 +270,14 @@ function RequestBody({ request, mode }: { request: ApiNode; mode: string }) {
   if (mode === 'file') {
     return (
       <FieldDescription>
-        {t('body.file')}{request.bodyMimeType ? ` · ${request.bodyMimeType}` : ''}
+        {t('body.file')}
+        {request.bodyMimeType ? ` · ${request.bodyMimeType}` : ''}
       </FieldDescription>
     )
   }
 
   if (mode === 'form-data' || mode === 'multipart/form-data' || mode === 'urlencoded' || mode === 'x-www-form-urlencoded') {
-    const fields = (request.bodyFields ?? []).filter(field => field.enabled && field.name.trim())
+    const fields = (request.bodyFields ?? []).filter((field) => field.enabled && field.name.trim())
     return fields.length ? (
       <BodyFieldsTable fields={fields} />
     ) : (
@@ -358,7 +316,7 @@ function BodyFieldsTable({ fields }: { fields: RequestBodyField[] }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {fields.map(field => (
+          {fields.map((field) => (
             <TableRow key={field.id}>
               <TableCell className="whitespace-normal break-words px-3 font-mono text-xs">{field.name}</TableCell>
               <TableCell className="whitespace-normal break-all font-mono text-xs">
@@ -391,21 +349,33 @@ function ActiveResponseView({
 
   return (
     <FieldGroup className="min-w-0 gap-3">
-      {response.description && (
-        <FieldDescription className="text-sm text-foreground">{response.description}</FieldDescription>
-      )}
+      {response.description && <FieldDescription className="text-sm text-foreground">{response.description}</FieldDescription>}
 
-      {content.length ? content.map(item => {
-        const hasExample = Boolean(item.example.trim())
-        const hasSchema = Boolean(item.schema.trim())
-        const both = hasExample && hasSchema
-        return (
-          <FieldGroup key={item.id} className="min-w-0 gap-2.5">
-            {item.mediaType && (
-              <FieldDescription className="font-mono text-xs">{item.mediaType}</FieldDescription>
-            )}
-            {both ? (
-              <FieldGroup className="grid min-w-0 gap-4 xl:grid-cols-2">
+      {content.length ? (
+        content.map((item) => {
+          const hasExample = Boolean(item.example.trim())
+          const hasSchema = Boolean(item.schema.trim())
+          const both = hasExample && hasSchema
+          return (
+            <FieldGroup key={item.id} className="min-w-0 gap-2.5">
+              {item.mediaType && <FieldDescription className="font-mono text-xs">{item.mediaType}</FieldDescription>}
+              {both ? (
+                <FieldGroup className="grid min-w-0 gap-4 xl:grid-cols-2">
+                  <CodePanel
+                    label={t('endpoint.example')}
+                    value={item.example}
+                    testId={`collection-response-example-${item.id}`}
+                    copied={copiedKey === `ex-${item.id}`}
+                    onCopy={() => onCopy(`ex-${item.id}`, redactText(item.example))}
+                  />
+                  <CodePanel
+                    label={t('endpoint.schema')}
+                    value={item.schema}
+                    copied={copiedKey === `sc-${item.id}`}
+                    onCopy={() => onCopy(`sc-${item.id}`, redactText(item.schema))}
+                  />
+                </FieldGroup>
+              ) : hasExample ? (
                 <CodePanel
                   label={t('endpoint.example')}
                   value={item.example}
@@ -413,34 +383,20 @@ function ActiveResponseView({
                   copied={copiedKey === `ex-${item.id}`}
                   onCopy={() => onCopy(`ex-${item.id}`, redactText(item.example))}
                 />
+              ) : hasSchema ? (
                 <CodePanel
                   label={t('endpoint.schema')}
                   value={item.schema}
                   copied={copiedKey === `sc-${item.id}`}
                   onCopy={() => onCopy(`sc-${item.id}`, redactText(item.schema))}
                 />
-              </FieldGroup>
-            ) : hasExample ? (
-              <CodePanel
-                label={t('endpoint.example')}
-                value={item.example}
-                testId={`collection-response-example-${item.id}`}
-                copied={copiedKey === `ex-${item.id}`}
-                onCopy={() => onCopy(`ex-${item.id}`, redactText(item.example))}
-              />
-            ) : hasSchema ? (
-              <CodePanel
-                label={t('endpoint.schema')}
-                value={item.schema}
-                copied={copiedKey === `sc-${item.id}`}
-                onCopy={() => onCopy(`sc-${item.id}`, redactText(item.schema))}
-              />
-            ) : (
-              <FieldDescription>{t('endpoint.noSchemaExample')}</FieldDescription>
-            )}
-          </FieldGroup>
-        )
-      }) : (
+              ) : (
+                <FieldDescription>{t('endpoint.noSchemaExample')}</FieldDescription>
+              )}
+            </FieldGroup>
+          )
+        })
+      ) : (
         <FieldDescription role="status">{t('endpoint.noBodyExample')}</FieldDescription>
       )}
     </FieldGroup>
@@ -466,13 +422,7 @@ function CodePanel({
       <CardContent className="flex items-center justify-between gap-2 px-0">
         <FieldTitle className="text-xs font-medium text-muted-foreground">{label}</FieldTitle>
         {onCopy && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 shrink-0 cursor-pointer gap-1 px-2 text-xs"
-            onClick={onCopy}
-          >
+          <Button type="button" variant="ghost" size="sm" className="h-6 shrink-0 cursor-pointer gap-1 px-2 text-xs" onClick={onCopy}>
             <Copy className="size-3" />
             {copied ? t('common.copied') : t('common.copy')}
           </Button>

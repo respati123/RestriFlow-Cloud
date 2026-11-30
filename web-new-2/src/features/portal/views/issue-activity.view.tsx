@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button'
 import { FieldDescription, FieldError } from '@/components/ui/field'
 import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { toneChip } from '@/components/ui/tone'
-import type { MemberOption } from '../models/portal.model'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import { describeActivity, type ActivityLink, type ActivityLookups, type ActivityTarget } from '../utils/activity.utils'
+import type { MemberOption } from '../models/portal.model'
+import { type ActivityLink, type ActivityLookups, type ActivityTarget, describeActivity } from '../utils/activity.utils'
 import { formatRelativeTime } from '../utils/comments.utils'
 import { RowsSkeleton } from './state.view'
 
@@ -54,16 +54,16 @@ export function IssueActivityView({ vm, members }: { vm: ProjectsViewModel; memb
   const look = useMemo<ActivityLookups>(() => {
     const sprints = [...(vm.timelineSprints.data ?? []), ...vm.sprints]
     return {
-      member: id => members.find(member => member.id === id)?.email ?? null,
-      epic: id => {
-        const epic = vm.epicList.find(item => item.id === id)
+      member: (id) => members.find((member) => member.id === id)?.email ?? null,
+      epic: (id) => {
+        const epic = vm.epicList.find((item) => item.id === id)
         return epic ? `${epic.featureCode ?? epic.key} · ${epic.title}` : null
       },
-      sprint: id => sprints.find(sprint => sprint.id === id)?.name ?? null,
-      status: status => t(`projects.status.${status}`, { defaultValue: status }),
-      priority: priority => t(`projects.priority.${priority}`, { defaultValue: priority }),
-      field: field => t(`projects.activity.field.${field}`, { defaultValue: field }),
-      issueId: key => vm.allIssues.data?.find(issue => issue.key === key)?.id ?? null,
+      sprint: (id) => sprints.find((sprint) => sprint.id === id)?.name ?? null,
+      status: (status) => t(`projects.status.${status}`, { defaultValue: status }),
+      priority: (priority) => t(`projects.priority.${priority}`, { defaultValue: priority }),
+      field: (field) => t(`projects.activity.field.${field}`, { defaultValue: field }),
+      issueId: (key) => vm.allIssues.data?.find((issue) => issue.key === key)?.id ?? null,
     }
   }, [members, vm.allIssues.data, vm.epicList, vm.sprints, vm.timelineSprints.data, t])
 
@@ -74,7 +74,7 @@ export function IssueActivityView({ vm, members }: { vm: ProjectsViewModel; memb
 
   return (
     <ProjectStack className="gap-4" data-testid="project-issue-activity">
-      {events.map(event => {
+      {events.map((event) => {
         const actor = event.actor.name?.trim() || event.actor.email || t('projects.activity.someone')
         const lines = describeActivity(event, look)
         return (
@@ -93,8 +93,9 @@ export function IssueActivityView({ vm, members }: { vm: ProjectsViewModel; memb
                 </ProjectText>
               </ProjectRow>
               {lines.map((line, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: lines of one event, in order
                 <ProjectText key={index} className="text-foreground/75">
-                  {withLinks(t(line.key, line.values), line.links, target => openTarget(vm, target))}
+                  {withLinks(t(line.key, line.values), line.links, (target) => openTarget(vm, target))}
                 </ProjectText>
               ))}
             </ProjectStack>

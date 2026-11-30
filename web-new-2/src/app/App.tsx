@@ -1,8 +1,8 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import i18n from '@/shared/i18n'
 import { Toaster, toast } from '@/components/ui/toast'
 import { PortalPage } from '@/features/portal'
+import i18n from '@/shared/i18n'
 
 declare module '@tanstack/react-query' {
   interface Register {

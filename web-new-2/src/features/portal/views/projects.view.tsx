@@ -1,9 +1,9 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ProjectPane, ProjectShell, ProjectStack, ProjectText } from '@/components/ui/project-layout'
-import type { MemberOption } from '../models/portal.model'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import { useProjectShortcuts } from '../hooks/use-project-shortcuts'
+import type { MemberOption } from '../models/portal.model'
 import { ProjectBacklogView } from './project-backlog.view'
 import { ProjectBoardView } from './project-board.view'
 import { ProjectCommandBar } from './project-command-bar.view'
@@ -23,7 +23,7 @@ export function ProjectsView({ vm }: { vm: PortalViewModel }) {
   const { t } = useTranslation()
   const pvm = vm.projects
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const members: MemberOption[] = (vm.team.members.data?.pages.flatMap(page => page.items) ?? []).map(m => ({
+  const members: MemberOption[] = (vm.team.members.data?.pages.flatMap((page) => page.items) ?? []).map((m) => ({
     id: m.id,
     email: m.email,
   }))
@@ -37,8 +37,8 @@ export function ProjectsView({ vm }: { vm: PortalViewModel }) {
     commandBarOpen: pvm.commandBarOpen,
     canEdit: pvm.canEdit,
     searchInputRef,
-    onToggleCommandBar: () => pvm.setCommandBarOpen(open => !open),
-    onNavigateTab: targetTab => {
+    onToggleCommandBar: () => pvm.setCommandBarOpen((open) => !open),
+    onNavigateTab: (targetTab) => {
       if (targetTab === 'specs') pvm.setEpicViewMode('list')
       pvm.setSubTab(targetTab)
     },
@@ -88,41 +88,25 @@ export function ProjectsView({ vm }: { vm: PortalViewModel }) {
               </ProjectText>
             )}
 
-            {pvm.subTab === 'issues' && (
-              <ProjectIssuesView vm={pvm} members={members} searchInputRef={searchInputRef} />
-            )}
+            {pvm.subTab === 'issues' && <ProjectIssuesView vm={pvm} members={members} searchInputRef={searchInputRef} />}
 
-            {pvm.subTab === 'board' && (
-              <ProjectBoardView vm={pvm} project={project} members={members} searchInputRef={searchInputRef} />
-            )}
+            {pvm.subTab === 'board' && <ProjectBoardView vm={pvm} project={project} members={members} searchInputRef={searchInputRef} />}
 
             {pvm.subTab === 'backlog' && project.mode === 'scrum' && (
               <ProjectBacklogView vm={pvm} members={members} searchInputRef={searchInputRef} />
             )}
 
-            {pvm.subTab === 'specs' && (
-              <ProjectSpecsView vm={pvm} members={members} />
-            )}
+            {pvm.subTab === 'specs' && <ProjectSpecsView vm={pvm} members={members} />}
 
-            {pvm.subTab === 'productFlow' && (
-              <ProjectFlowsView vm={pvm} apiTree={vm.snapshot.data?.tree} />
-            )}
+            {pvm.subTab === 'productFlow' && <ProjectFlowsView vm={pvm} apiTree={vm.snapshot.data?.tree} />}
 
-            {pvm.subTab === 'timeline' && (
-              <ProjectTimelineView vm={pvm} members={members} />
-            )}
+            {pvm.subTab === 'timeline' && <ProjectTimelineView vm={pvm} members={members} />}
 
-            {pvm.subTab === 'reports' && (
-              <ProjectReportsView vm={pvm} />
-            )}
+            {pvm.subTab === 'reports' && <ProjectReportsView vm={pvm} />}
 
-            {pvm.subTab === 'releases' && (
-              <ProjectReleasesView vm={pvm} />
-            )}
+            {pvm.subTab === 'releases' && <ProjectReleasesView vm={pvm} />}
 
-            {pvm.subTab === 'settings' && (
-              <ProjectSettingsView vm={pvm} project={project} members={members} />
-            )}
+            {pvm.subTab === 'settings' && <ProjectSettingsView vm={pvm} project={project} members={members} />}
           </ProjectStack>
         </ProjectPane>
       </ProjectShell>

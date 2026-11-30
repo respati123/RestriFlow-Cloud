@@ -1,5 +1,5 @@
-import type { ApiNode, KeyValueRow, RequestAuth } from '../models/portal.model'
 import type { TFunction } from 'i18next'
+import type { ApiNode, KeyValueRow, RequestAuth } from '../models/portal.model'
 
 export function methodLabelClass(method?: string): string {
   switch (method?.toUpperCase()) {
@@ -51,5 +51,5 @@ export function authenticationLabel(t: TFunction, auth?: RequestAuth): string {
 }
 
 export function visibleKeyValueRows(rows?: KeyValueRow[], enabledOnly = false): KeyValueRow[] {
-  return (rows ?? []).filter(row => (!enabledOnly || row.enabled) && row.name.trim())
+  return (rows ?? []).filter((row) => (!enabledOnly || row.enabled) && row.name.trim())
 }

@@ -1,17 +1,12 @@
+import { AlertTriangle, Check, Copy, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Check, Copy, Settings } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
-import {
-  BurndownChart,
-  CumulativeFlowChart,
-  ThroughputChart,
-  VelocityChart,
-} from '@/components/ui/report-charts'
+import { BurndownChart, CumulativeFlowChart, ThroughputChart, VelocityChart } from '@/components/ui/report-charts'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -23,7 +18,7 @@ import {
   buildVelocitySummaryMarkdown,
   completionRate,
 } from '../utils/project-reports.utils'
-import { EmptyView, ErrorView, ChartSkeleton } from './state.view'
+import { ChartSkeleton, EmptyView, ErrorView } from './state.view'
 import { SummaryCard } from './summary-card.view'
 
 type BreakdownFilter = 'completed' | 'notCompleted' | 'added' | 'removed' | 'changed'
@@ -50,14 +45,7 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
       return buildFlowSummaryMarkdown(vm.flowMetricsQuery.data)
     }
     return null
-  }, [
-    vm.reportTab,
-    vm.sprintReportQuery.data,
-    vm.burndownQuery.data,
-    vm.velocityQuery.data,
-    vm.velocityLimit,
-    vm.flowMetricsQuery.data,
-  ])
+  }, [vm.reportTab, vm.sprintReportQuery.data, vm.burndownQuery.data, vm.velocityQuery.data, vm.velocityLimit, vm.flowMetricsQuery.data])
 
   const handleCopySummary = async () => {
     if (!currentMarkdown) return
@@ -90,7 +78,7 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {vm.reportSprints.map(sprint => (
+                {vm.reportSprints.map((sprint) => (
                   <SelectItem key={sprint.id} value={sprint.id}>
                     <ProjectRow className="gap-2">
                       <ProjectText className="truncate text-xs font-medium">{sprint.name}</ProjectText>
@@ -105,15 +93,12 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
           )}
 
           {vm.reportTab === 'velocity' && (
-            <Select
-              value={String(vm.velocityLimit)}
-              onValueChange={val => vm.setVelocityLimit(Number(val) as 6 | 12 | 24)}
-            >
+            <Select value={String(vm.velocityLimit)} onValueChange={(val) => vm.setVelocityLimit(Number(val) as 6 | 12 | 24)}>
               <SelectTrigger className="h-8 w-44 bg-card text-xs" data-testid="reports-velocity-limit">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {VELOCITY_LIMITS.map(limit => (
+                {VELOCITY_LIMITS.map((limit) => (
                   <SelectItem key={limit} value={String(limit)}>
                     {t('projects.reports.velocityLimit', { count: limit })}
                   </SelectItem>
@@ -124,7 +109,7 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
 
           {vm.reportTab === 'flow' && (
             <ProjectRow className="rounded-md border border-border bg-card p-0.5" data-testid="reports-flow-days">
-              {FLOW_DAY_PRESETS.map(days => {
+              {FLOW_DAY_PRESETS.map((days) => {
                 const active = vm.flowDays === days
                 return (
                   <Button
@@ -153,15 +138,13 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
             data-testid="reports-copy-summary"
           >
             {copiedSummary ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5 text-muted-foreground" />}
-            <ProjectText className="text-xs">
-              {copiedSummary ? t('common.copied') : t('projects.reports.copySummary')}
-            </ProjectText>
+            <ProjectText className="text-xs">{copiedSummary ? t('common.copied') : t('projects.reports.copySummary')}</ProjectText>
           </Button>
         </ProjectRow>
       </ProjectRow>
 
       {isScrum && (
-        <Tabs value={vm.reportTab} onValueChange={v => vm.setReportTab(v as ProjectReportTab)}>
+        <Tabs value={vm.reportTab} onValueChange={(v) => vm.setReportTab(v as ProjectReportTab)}>
           <TabsList>
             <TabsTrigger value="burndown" className="cursor-pointer" data-testid="reports-tab-burndown">
               {t('projects.reports.tabs.burndown')}
@@ -176,13 +159,7 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
         </Tabs>
       )}
 
-      {vm.reportTab === 'burndown' && (
-        <SprintBurndownSection
-          vm={vm}
-          section={breakdownSection}
-          onChangeSection={setBreakdownSection}
-        />
-      )}
+      {vm.reportTab === 'burndown' && <SprintBurndownSection vm={vm} section={breakdownSection} onChangeSection={setBreakdownSection} />}
 
       {vm.reportTab === 'velocity' && <VelocitySection vm={vm} />}
 
@@ -206,10 +183,7 @@ function SprintBurndownSection({
     return (
       <Card className="rounded-lg p-6 shadow-none" data-testid="reports-burndown-empty">
         <ProjectStack className="items-center gap-4">
-          <EmptyView
-            title={t('projects.reports.noSprintTitle')}
-            description={t('projects.reports.noSprintDescription')}
-          />
+          <EmptyView title={t('projects.reports.noSprintTitle')} description={t('projects.reports.noSprintDescription')} />
           <Button variant="outline" className="cursor-pointer" onClick={() => vm.setSubTab('backlog')}>
             {t('projects.reports.goToBacklog')}
           </Button>
@@ -230,8 +204,7 @@ function SprintBurndownSection({
   const report = vm.sprintReportQuery.data
   if (!burndown || !report) return null
 
-  const latestRemaining =
-    [...burndown.days].reverse().find(day => day.remaining !== null)?.remaining ?? burndown.total
+  const latestRemaining = [...burndown.days].reverse().find((day) => day.remaining !== null)?.remaining ?? burndown.total
   const rate = completionRate(report.completedPoints, report.committedPoints)
 
   const sectionButtons: Array<{ id: BreakdownFilter; label: string }> = [
@@ -309,7 +282,7 @@ function SprintBurndownSection({
           <ProjectRow className="flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">{t('projects.reports.breakdownTitle')}</CardTitle>
             <ProjectRow className="flex-wrap gap-1">
-              {sectionButtons.map(btn => {
+              {sectionButtons.map((btn) => {
                 const active = section === btn.id
                 return (
                   <Button
@@ -353,6 +326,7 @@ function SprintBurndownSection({
               <TableBody>
                 {rows.map((item, idx) => (
                   <TableRow
+                    // biome-ignore lint/suspicious/noArrayIndexKey: fixed list of columns in order
                     key={`${item.id}-${idx}`}
                     className="cursor-pointer hover:bg-accent/40"
                     onClick={() => vm.setSelectedIssueId(item.id)}
@@ -373,9 +347,7 @@ function SprintBurndownSection({
                       )}
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs">
-                      {section === 'changed' && 'before' in item
-                        ? `${item.before ?? 0} → ${item.after ?? 0}`
-                        : item.points ?? '—'}
+                      {section === 'changed' && 'before' in item ? `${item.before ?? 0} → ${item.after ?? 0}` : (item.points ?? '—')}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -402,10 +374,7 @@ function VelocitySection({ vm }: { vm: ProjectsViewModel }) {
   if (data.sprints.length === 0) {
     return (
       <Card className="rounded-lg p-6 shadow-none" data-testid="reports-velocity-empty">
-        <EmptyView
-          title={t('projects.reports.noVelocityTitle')}
-          description={t('projects.reports.noVelocityDescription')}
-        />
+        <EmptyView title={t('projects.reports.noVelocityTitle')} description={t('projects.reports.noVelocityDescription')} />
       </Card>
     )
   }
@@ -427,11 +396,7 @@ function VelocitySection({ vm }: { vm: ProjectsViewModel }) {
           value={data.sprints.length}
           detail={t('projects.reports.velocitySprintsDetail', { limit: vm.velocityLimit })}
         />
-        <SummaryCard
-          label={t('projects.reports.latestRateTitle')}
-          value={`${latestRate}%`}
-          detail={latest.name}
-        />
+        <SummaryCard label={t('projects.reports.latestRateTitle')} value={`${latestRate}%`} detail={latest.name} />
         <SummaryCard
           label={t('projects.reports.totalAddedTitle')}
           value={t('projects.pointsShort', { count: totalAdded })}
@@ -475,7 +440,7 @@ function VelocitySection({ vm }: { vm: ProjectsViewModel }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.sprints.map(sprint => {
+              {data.sprints.map((sprint) => {
                 const rate = completionRate(sprint.completedPoints, sprint.committedPoints)
                 return (
                   <TableRow
@@ -488,9 +453,7 @@ function VelocitySection({ vm }: { vm: ProjectsViewModel }) {
                     data-testid={`reports-velocity-row-${sprint.sprintId}`}
                   >
                     <TableCell className="font-medium">{sprint.name}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {`${sprint.startsOn} → ${sprint.endsOn}`}
-                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">{`${sprint.startsOn} → ${sprint.endsOn}`}</TableCell>
                     <TableCell className="text-right font-mono text-xs">{sprint.committedPoints}</TableCell>
                     <TableCell className="text-right font-mono text-xs">{`+${sprint.addedPoints}`}</TableCell>
                     <TableCell className="text-right font-mono text-xs font-medium">{sprint.completedPoints}</TableCell>
@@ -517,7 +480,7 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
   const metrics = vm.flowMetricsQuery.data
   if (!metrics) return null
 
-  const overCount = metrics.wip.byStatus.filter(item => item.over).length
+  const overCount = metrics.wip.byStatus.filter((item) => item.over).length
 
   return (
     <ProjectStack className="gap-4">
@@ -525,11 +488,7 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
         <SummaryCard
           label="WIP"
           value={metrics.wip.total}
-          detail={
-            overCount > 0
-              ? t('projects.reports.overWipWarning', { count: overCount })
-              : t('projects.reports.allWithinWipLimit')
-          }
+          detail={overCount > 0 ? t('projects.reports.overWipWarning', { count: overCount }) : t('projects.reports.allWithinWipLimit')}
         />
         <SummaryCard
           label={t('projects.reports.cycleTimeTitle')}
@@ -573,7 +532,7 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
             </ProjectRow>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {metrics.wip.byStatus.map(col => {
+            {metrics.wip.byStatus.map((col) => {
               const pct = col.limit ? Math.min(100, Math.round((col.count / col.limit) * 100)) : col.count > 0 ? 45 : 0
               return (
                 <ProjectStack
@@ -663,7 +622,7 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {metrics.workItemAge.oldest.map(item => (
+                {metrics.workItemAge.oldest.map((item) => (
                   <TableRow
                     key={item.id}
                     className="cursor-pointer hover:bg-accent/40"
@@ -672,9 +631,7 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
                   >
                     <TableCell className="font-mono text-xs text-muted-foreground">{item.key}</TableCell>
                     <TableCell className="font-medium">{item.title}</TableCell>
-                    <TableCell className="text-right font-mono text-xs">
-                      {t('projects.reports.daysUnit', { days: item.ageDays })}
-                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs">{t('projects.reports.daysUnit', { days: item.ageDays })}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

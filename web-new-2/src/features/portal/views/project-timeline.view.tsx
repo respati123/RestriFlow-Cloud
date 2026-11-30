@@ -1,7 +1,7 @@
+import { cn } from 'cn'
+import { CalendarClock, ChevronLeft, ChevronRight, Ellipsis, ListFilter } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CalendarClock, ChevronLeft, ChevronRight, Ellipsis, ListFilter } from 'lucide-react'
-import { cn } from 'cn'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,9 +15,17 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Timeline, type TimelineColumn, type TimelineColumnGroup, type TimelineRowGroup } from '@/components/ui/timeline'
 import { statusTone, toneChip } from '@/components/ui/tone'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { TICKET_ROLES, type Issue, type MemberOption } from '../models/portal.model'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import { addDays, buildTimeline, SCALE_DAYS, todayString, type TimelineGroupBy, type TimelineScale } from '../utils/timeline.utils'
+import { type Issue, type MemberOption, TICKET_ROLES } from '../models/portal.model'
+import {
+  addDays,
+  buildTimeline,
+  SCALE_DAYS,
+  type TimelineGroup,
+  type TimelineGroupBy,
+  type TimelineScale,
+  todayString,
+} from '../utils/timeline.utils'
 import { ChartSkeleton, ErrorView } from './state.view'
 
 const MIN_COLUMN_WIDTH: Record<TimelineScale, number> = { week: 64, month: 30 }
@@ -49,11 +57,11 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
     [vm.timelineIssues.data, vm.timelineSprints.data, vm.timelineRangeStart, days, today, vm.timelineFilters, groupBy],
   )
 
-  const issuesById = useMemo(() => new Map((vm.timelineIssues.data ?? []).map(issue => [issue.id, issue])), [vm.timelineIssues.data])
+  const issuesById = useMemo(() => new Map((vm.timelineIssues.data ?? []).map((issue) => [issue.id, issue])), [vm.timelineIssues.data])
   const format = (date: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
-  const columns: TimelineColumn[] = layout.days.map(day => ({
+  const columns: TimelineColumn[] = layout.days.map((day) => ({
     key: day.date,
     day: format(day.date, { day: 'numeric' }),
     // The month scale names weeks in a row above, so each day prints its number only.
@@ -79,28 +87,19 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
   const rangeEnd = addDays(vm.timelineRangeStart, days - 1)
   const startMonth = format(vm.timelineRangeStart, { month: 'long', year: 'numeric' })
   const endMonth = format(rangeEnd, { month: 'long', year: 'numeric' })
-  const monthTitle = startMonth === endMonth ? startMonth : `${format(vm.timelineRangeStart, { month: 'short' })} – ${format(rangeEnd, { month: 'short', year: 'numeric' })}`
+  const monthTitle =
+    startMonth === endMonth
+      ? startMonth
+      : `${format(vm.timelineRangeStart, { month: 'short' })} – ${format(rangeEnd, { month: 'short', year: 'numeric' })}`
 
-  const groups: TimelineRowGroup[] = layout.groups.map(group => {
-    const assignee = group.assigneeId ? members.find(member => member.id === group.assigneeId) : undefined
-    const label = group.epic ? (
-      <>
-        <Badge variant="secondary" className={cn('shrink-0 font-mono font-normal', toneChip.violet)}>{group.epic.featureCode ?? group.epic.key}</Badge>
-        <ProjectText className="truncate">{group.epic.title}</ProjectText>
-      </>
-    ) : group.assigneeId ? (
-      <>
-        <Avatar name={assignee?.email ?? group.bars[0]?.issue.assigneeEmail ?? '?'} size="sm" className="size-6" />
-        <ProjectText className="truncate">{assignee?.email ?? group.bars[0]?.issue.assigneeEmail ?? group.assigneeId}</ProjectText>
-      </>
-    ) : (
-      <ProjectText className="truncate text-muted-foreground">{groupBy === 'assignee' ? t('projects.unassigned') : t('projects.noEpic')}</ProjectText>
-    )
+  const groups: TimelineRowGroup[] = layout.groups.map((group) => {
+    const assignee = group.assigneeId ? members.find((member) => member.id === group.assigneeId) : undefined
+    const label = <GroupLabel key={group.id} group={group} assignee={assignee} groupBy={groupBy} />
     return {
       id: group.id,
       label,
       meta: String(group.bars.length),
-      bars: group.bars.map(bar => {
+      bars: group.bars.map((bar) => {
         const code = bar.issue.ticketCode ?? bar.issue.key
         const status = t(`projects.status.${bar.issue.status ?? 'todo'}`)
         const summary = t(bar.fromSprint ? 'projects.timeline.barTitleSprint' : 'projects.timeline.barTitle', {
@@ -123,13 +122,16 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
           leading: bar.fromSprint ? <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : undefined,
           clippedStart: bar.clippedStart,
           clippedEnd: bar.clippedEnd,
-          trailing: bar.issue.assigneeEmail && groupBy === 'epic' ? <Avatar name={bar.issue.assigneeEmail} size="sm" className="size-6" /> : undefined,
+          trailing:
+            bar.issue.assigneeEmail && groupBy === 'epic' ? (
+              <Avatar name={bar.issue.assigneeEmail} size="sm" className="size-6" />
+            ) : undefined,
         }
       }),
     }
   })
 
-  const bands = layout.bands.map(band => ({
+  const bands = layout.bands.map((band) => ({
     id: band.sprint.id,
     label: band.sprint.name,
     offset: band.offset,
@@ -138,7 +140,7 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
   }))
 
   const toggleGroup = (id: string) =>
-    setCollapsed(current => {
+    setCollapsed((current) => {
       const next = new Set(current)
       if (next.has(id)) next.delete(id)
       else next.add(id)
@@ -175,31 +177,58 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
     )
   }
 
-  const activeFilters = Object.values(vm.timelineFilters).filter(value => value !== 'all').length
+  const activeFilters = Object.values(vm.timelineFilters).filter((value) => value !== 'all').length
   const loading = vm.timelineIssues.isPending || vm.timelineSprints.isPending
   const error = vm.timelineIssues.error ?? vm.timelineSprints.error
 
   return (
     <ProjectStack className="gap-3" data-testid="project-timeline">
       <ProjectRow className="flex-wrap justify-between gap-2">
-        <Tabs value={groupBy} onValueChange={value => setGroupBy(value as TimelineGroupBy)}>
+        <Tabs value={groupBy} onValueChange={(value) => setGroupBy(value as TimelineGroupBy)}>
           <TabsList data-testid="project-timeline-group-by">
-            <TabsTrigger value="epic" className="cursor-pointer">{t('projects.timeline.byTasks')}</TabsTrigger>
-            <TabsTrigger value="assignee" className="cursor-pointer">{t('projects.timeline.byPeople')}</TabsTrigger>
+            <TabsTrigger value="epic" className="cursor-pointer">
+              {t('projects.timeline.byTasks')}
+            </TabsTrigger>
+            <TabsTrigger value="assignee" className="cursor-pointer">
+              {t('projects.timeline.byPeople')}
+            </TabsTrigger>
           </TabsList>
         </Tabs>
 
         <ProjectRow className="gap-1">
-          <Button variant="ghost" size="icon" className="size-8 cursor-pointer" onClick={() => vm.shiftTimeline(-1)} aria-label={t('projects.timeline.previous')} data-testid="project-timeline-previous">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 cursor-pointer"
+            onClick={() => vm.shiftTimeline(-1)}
+            aria-label={t('projects.timeline.previous')}
+            data-testid="project-timeline-previous"
+          >
             <ChevronLeft className="size-4" />
           </Button>
-          <ProjectText className="min-w-40 text-center text-base font-medium text-foreground first-letter:uppercase" data-testid="project-timeline-range">
+          <ProjectText
+            className="min-w-40 text-center text-base font-medium text-foreground first-letter:uppercase"
+            data-testid="project-timeline-range"
+          >
             {monthTitle}
           </ProjectText>
-          <Button variant="ghost" size="icon" className="size-8 cursor-pointer" onClick={() => vm.shiftTimeline(1)} aria-label={t('projects.timeline.next')} data-testid="project-timeline-next">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 cursor-pointer"
+            onClick={() => vm.shiftTimeline(1)}
+            aria-label={t('projects.timeline.next')}
+            data-testid="project-timeline-next"
+          >
             <ChevronRight className="size-4" />
           </Button>
-          <Button variant="outline" size="sm" className="ml-1 cursor-pointer" onClick={() => vm.setTimelineAnchor(todayString())} data-testid="project-timeline-today">
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-1 cursor-pointer"
+            onClick={() => vm.setTimelineAnchor(todayString())}
+            data-testid="project-timeline-today"
+          >
             {t('projects.timeline.today')}
           </Button>
         </ProjectRow>
@@ -210,18 +239,24 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
               <Button variant="outline" size="sm" className="cursor-pointer gap-1.5" data-testid="project-timeline-filters">
                 <ListFilter className="size-4" />
                 {t('projects.timeline.filters')}
-                {activeFilters > 0 && <Badge variant="secondary" className={cn('h-4 px-1.5 font-normal', toneChip.blue)}>{activeFilters}</Badge>}
+                {activeFilters > 0 && (
+                  <Badge variant="secondary" className={cn('h-4 px-1.5 font-normal', toneChip.blue)}>
+                    {activeFilters}
+                  </Badge>
+                )}
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72">
               <ProjectStack className="gap-3">
                 <Field>
                   <FieldLabel className="text-xs">{t('projects.epicLabel')}</FieldLabel>
-                  <Select value={vm.timelineFilters.epicId} onValueChange={value => vm.updateTimelineFilter('epicId', value)}>
-                    <SelectTrigger className="w-full" data-testid="project-timeline-epic-filter"><SelectValue /></SelectTrigger>
+                  <Select value={vm.timelineFilters.epicId} onValueChange={(value) => vm.updateTimelineFilter('epicId', value)}>
+                    <SelectTrigger className="w-full" data-testid="project-timeline-epic-filter">
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t('projects.allEpics')}</SelectItem>
-                      {vm.epicList.map(epic => (
+                      {vm.epicList.map((epic) => (
                         <SelectItem key={epic.id} value={epic.id}>{`${epic.featureCode ?? epic.key} · ${epic.title}`}</SelectItem>
                       ))}
                     </SelectContent>
@@ -229,25 +264,33 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
                 </Field>
                 <Field>
                   <FieldLabel className="text-xs">{t('projects.assigneeLabel')}</FieldLabel>
-                  <Select value={vm.timelineFilters.assigneeId} onValueChange={value => vm.updateTimelineFilter('assigneeId', value)}>
-                    <SelectTrigger className="w-full" data-testid="project-timeline-assignee-filter"><SelectValue /></SelectTrigger>
+                  <Select value={vm.timelineFilters.assigneeId} onValueChange={(value) => vm.updateTimelineFilter('assigneeId', value)}>
+                    <SelectTrigger className="w-full" data-testid="project-timeline-assignee-filter">
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t('projects.timeline.allAssignees')}</SelectItem>
                       <SelectItem value="unassigned">{t('projects.unassigned')}</SelectItem>
-                      {members.map(member => (
-                        <SelectItem key={member.id} value={member.id}>{member.email}</SelectItem>
+                      {members.map((member) => (
+                        <SelectItem key={member.id} value={member.id}>
+                          {member.email}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </Field>
                 <Field>
                   <FieldLabel className="text-xs">{t('projects.roleLabel')}</FieldLabel>
-                  <Select value={vm.timelineFilters.role} onValueChange={value => vm.updateTimelineFilter('role', value)}>
-                    <SelectTrigger className="w-full" data-testid="project-timeline-role-filter"><SelectValue /></SelectTrigger>
+                  <Select value={vm.timelineFilters.role} onValueChange={(value) => vm.updateTimelineFilter('role', value)}>
+                    <SelectTrigger className="w-full" data-testid="project-timeline-role-filter">
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t('projects.allRoles')}</SelectItem>
-                      {TICKET_ROLES.map(role => (
-                        <SelectItem key={role} value={role}>{t(`projects.discipline.${role}`)}</SelectItem>
+                      {TICKET_ROLES.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {t(`projects.discipline.${role}`)}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -255,29 +298,43 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
                 {sprints.length > 0 && (
                   <Field>
                     <FieldLabel className="text-xs">{t('projects.sprintLabel')}</FieldLabel>
-                    <Select value={vm.timelineFilters.sprintId} onValueChange={value => vm.updateTimelineFilter('sprintId', value)}>
-                      <SelectTrigger className="w-full" data-testid="project-timeline-sprint-filter"><SelectValue /></SelectTrigger>
+                    <Select value={vm.timelineFilters.sprintId} onValueChange={(value) => vm.updateTimelineFilter('sprintId', value)}>
+                      <SelectTrigger className="w-full" data-testid="project-timeline-sprint-filter">
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">{t('projects.timeline.allSprints')}</SelectItem>
-                        {sprints.map(sprint => (
-                          <SelectItem key={sprint.id} value={sprint.id}>{sprint.name}</SelectItem>
+                        {sprints.map((sprint) => (
+                          <SelectItem key={sprint.id} value={sprint.id}>
+                            {sprint.name}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </Field>
                 )}
                 {activeFilters > 0 && (
-                  <Button variant="ghost" size="sm" className="w-fit cursor-pointer" onClick={vm.resetTimelineFilters} data-testid="project-timeline-reset">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-fit cursor-pointer"
+                    onClick={vm.resetTimelineFilters}
+                    data-testid="project-timeline-reset"
+                  >
                     {t('projects.timeline.resetFilters')}
                   </Button>
                 )}
               </ProjectStack>
             </PopoverContent>
           </Popover>
-          <Tabs value={scale} onValueChange={value => vm.setTimelineScale(value as TimelineScale)}>
+          <Tabs value={scale} onValueChange={(value) => vm.setTimelineScale(value as TimelineScale)}>
             <TabsList data-testid="project-timeline-scale">
-              <TabsTrigger value="week" className="cursor-pointer">{t('projects.timeline.scaleWeek')}</TabsTrigger>
-              <TabsTrigger value="month" className="cursor-pointer">{t('projects.timeline.scaleMonth')}</TabsTrigger>
+              <TabsTrigger value="week" className="cursor-pointer">
+                {t('projects.timeline.scaleWeek')}
+              </TabsTrigger>
+              <TabsTrigger value="month" className="cursor-pointer">
+                {t('projects.timeline.scaleMonth')}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         </ProjectRow>
@@ -314,8 +371,10 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
           />
 
           <ProjectRow className="flex-wrap gap-2" data-testid="project-timeline-legend">
-            {LEGEND_STATUSES.map(status => (
-              <Badge key={status} variant="secondary" className={cn('font-normal', toneChip[statusTone(status)])}>{t(`projects.status.${status}`)}</Badge>
+            {LEGEND_STATUSES.map((status) => (
+              <Badge key={status} variant="secondary" className={cn('font-normal', toneChip[statusTone(status)])}>
+                {t(`projects.status.${status}`)}
+              </Badge>
             ))}
             <Badge variant="outline" className="gap-1 font-normal">
               <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden />
@@ -330,14 +389,24 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
           {layout.unscheduled.length > 0 && (
             <Card className="rounded-lg shadow-none" data-testid="project-timeline-unscheduled">
               <CardHeader>
-                <CardTitle className="text-base/6">{t('projects.timeline.unscheduledTitle', { count: layout.unscheduled.length })}</CardTitle>
+                <CardTitle className="text-base/6">
+                  {t('projects.timeline.unscheduledTitle', { count: layout.unscheduled.length })}
+                </CardTitle>
                 <CardDescription>{t('projects.timeline.unscheduledDescription')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ProjectRow className="flex-wrap gap-2">
-                  {layout.unscheduled.map(issue => (
-                    <Button key={issue.id} variant="outline" size="sm" className="max-w-full cursor-pointer justify-start" onClick={() => vm.setSelectedIssueId(issue.id)}>
-                      <Badge variant="secondary" className="font-mono">{issue.ticketCode ?? issue.key}</Badge>
+                  {layout.unscheduled.map((issue) => (
+                    <Button
+                      key={issue.id}
+                      variant="outline"
+                      size="sm"
+                      className="max-w-full cursor-pointer justify-start"
+                      onClick={() => vm.setSelectedIssueId(issue.id)}
+                    >
+                      <Badge variant="secondary" className="font-mono">
+                        {issue.ticketCode ?? issue.key}
+                      </Badge>
                       <ProjectText className="truncate">{issue.title}</ProjectText>
                     </Button>
                   ))}
@@ -348,5 +417,33 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
         </>
       )}
     </ProjectStack>
+  )
+}
+
+// The label of a row group: the epic it belongs to, or the assignee, or nothing set.
+function GroupLabel({ group, assignee, groupBy }: { group: TimelineGroup; assignee: MemberOption | undefined; groupBy: TimelineGroupBy }) {
+  const { t } = useTranslation()
+  if (group.epic) {
+    return (
+      <>
+        <Badge variant="secondary" className={cn('shrink-0 font-mono font-normal', toneChip.violet)}>
+          {group.epic.featureCode ?? group.epic.key}
+        </Badge>
+        <ProjectText className="truncate">{group.epic.title}</ProjectText>
+      </>
+    )
+  }
+  if (group.assigneeId) {
+    return (
+      <>
+        <Avatar name={assignee?.email ?? group.bars[0]?.issue.assigneeEmail ?? '?'} size="sm" className="size-6" />
+        <ProjectText className="truncate">{assignee?.email ?? group.bars[0]?.issue.assigneeEmail ?? group.assigneeId}</ProjectText>
+      </>
+    )
+  }
+  return (
+    <ProjectText className="truncate text-muted-foreground">
+      {groupBy === 'assignee' ? t('projects.unassigned') : t('projects.noEpic')}
+    </ProjectText>
   )
 }

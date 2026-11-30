@@ -1,6 +1,6 @@
+import { ChevronRight, Folder } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronRight, Folder } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -9,8 +9,8 @@ import { FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { collectionsPreviewDefaultRequest, collectionsPreviewTree } from '../data/collections-preview.data'
-import type { ApiNode } from '../models/portal.model'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
+import type { ApiNode } from '../models/portal.model'
 import { methodLabelClass } from '../utils/request-documentation.utils'
 import { EndpointDocumentView } from './endpoint-document.view'
 import { ChartSkeleton, EmptyView, ErrorView, RowsSkeleton } from './state.view'
@@ -23,27 +23,19 @@ function countRequests(nodes: ApiNode[]): number {
 
 function containsRequest(nodes: ApiNode[], id: string | undefined): boolean {
   if (!id) return false
-  return nodes.some(node => node.id === id || containsRequest(node.children ?? [], id))
+  return nodes.some((node) => node.id === id || containsRequest(node.children ?? [], id))
 }
 
 function hasRequestMatch(nodes: ApiNode[], query: string): boolean {
   if (!query) return true
   const normalizedQuery = query.toLowerCase()
-  return nodes.some(node => {
+  return nodes.some((node) => {
     if (node.kind === 'folder') return hasRequestMatch(node.children ?? [], query)
     return `${node.name} ${node.url ?? ''}`.toLowerCase().includes(normalizedQuery)
   })
 }
 
-function RequestRow({
-  node,
-  select,
-  selected,
-}: {
-  node: ApiNode
-  select: (node: ApiNode) => void
-  selected: boolean
-}) {
+function RequestRow({ node, select, selected }: { node: ApiNode; select: (node: ApiNode) => void; selected: boolean }) {
   return (
     <Button
       data-testid={`collection-request-${node.id}`}
@@ -53,7 +45,9 @@ function RequestRow({
       className="h-auto min-h-9 w-full cursor-pointer items-center justify-start gap-2 px-2 py-1.5 text-left font-normal data-[selected=true]:bg-selected data-[selected=true]:text-selected-foreground"
       onClick={() => select(node)}
     >
-      <FieldTitle className={`w-12 shrink-0 justify-start font-mono text-xs leading-none font-medium ${methodLabelClass(node.method ?? 'GET')}`}>
+      <FieldTitle
+        className={`w-12 shrink-0 justify-start font-mono text-xs leading-none font-medium ${methodLabelClass(node.method ?? 'GET')}`}
+      >
         {node.method ?? 'GET'}
       </FieldTitle>
       <FieldTitle
@@ -83,14 +77,12 @@ function FolderNode({
   const containsSelected = containsRequest(children, selectedId)
   const containsMatches = hasRequestMatch(children, query)
   const [manualState, setManualState] = useState<{ selectedId?: string; open: boolean } | null>(null)
-  const open = query
-    ? containsMatches
-    : (manualState && manualState.selectedId === selectedId ? manualState.open : containsSelected)
+  const open = query ? containsMatches : manualState && manualState.selectedId === selectedId ? manualState.open : containsSelected
 
   if (query && !containsMatches) return null
 
   return (
-    <Collapsible open={open} onOpenChange={nextOpen => setManualState({ selectedId, open: nextOpen })}>
+    <Collapsible open={open} onOpenChange={(nextOpen) => setManualState({ selectedId, open: nextOpen })}>
       <CollapsibleTrigger asChild>
         <Button
           variant="ghost"
@@ -105,17 +97,13 @@ function FolderNode({
           <FieldTitle className="min-w-0 flex-1 truncate justify-start text-left text-xs font-medium text-foreground">
             {node.name}
           </FieldTitle>
-          <Badge variant="outline" className="shrink-0">{countRequests(children)}</Badge>
+          <Badge variant="outline" className="shrink-0">
+            {countRequests(children)}
+          </Badge>
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="data-[state=closed]:animate-none data-[state=open]:animate-none">
-        <Tree
-          nodes={children}
-          select={select}
-          query={query}
-          selectedId={selectedId}
-          className="ml-3 border-l border-border pl-2 pb-1"
-        />
+        <Tree nodes={children} select={select} query={query} selectedId={selectedId} className="ml-3 border-l border-border pl-2 pb-1" />
       </CollapsibleContent>
     </Collapsible>
   )
@@ -136,31 +124,16 @@ function Tree({
 }) {
   return (
     <FieldGroup className={`gap-0.5 ${className ?? ''}`}>
-      {nodes.map(node => {
+      {nodes.map((node) => {
         if (node.kind === 'folder') {
-          return (
-            <FolderNode
-              key={node.id}
-              node={node}
-              select={select}
-              query={query}
-              selectedId={selectedId}
-            />
-          )
+          return <FolderNode key={node.id} node={node} select={select} query={query} selectedId={selectedId} />
         }
 
         if (query && !`${node.name} ${node.url}`.toLowerCase().includes(query.toLowerCase())) {
           return null
         }
 
-        return (
-          <RequestRow
-            key={node.id}
-            node={node}
-            select={select}
-            selected={node.id === selectedId}
-          />
-        )
+        return <RequestRow key={node.id} node={node} select={select} selected={node.id === selectedId} />
       })}
     </FieldGroup>
   )
@@ -180,10 +153,7 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
   if (loaded && !tree.length) {
     return (
       <FieldGroup className="items-center gap-4 py-4">
-        <EmptyView
-          title={t('collections.noCollections')}
-          description={t('collections.noCollectionsDescription')}
-        />
+        <EmptyView title={t('collections.noCollections')} description={t('collections.noCollectionsDescription')} />
         <Button
           variant="outline"
           onClick={() => {
@@ -206,9 +176,7 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
           <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <FieldGroup className="min-w-0 flex-1 gap-1">
               <FieldTitle className="text-sm">{t('collections.sampleTitle')}</FieldTitle>
-              <FieldDescription className="max-w-[72ch] break-words text-xs">
-                {t('collections.sampleDescription')}
-              </FieldDescription>
+              <FieldDescription className="max-w-[72ch] break-words text-xs">{t('collections.sampleDescription')}</FieldDescription>
             </FieldGroup>
             <Button
               variant="ghost"
@@ -234,7 +202,7 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
           <CardHeader className="shrink-0 px-0 py-0">
             <Input
               value={vm.search}
-              onChange={event => vm.setSearch(event.target.value)}
+              onChange={(event) => vm.setSearch(event.target.value)}
               placeholder={t('shell.findRequest')}
               className="h-8 text-xs"
               data-testid="collections-tree-filter"
@@ -247,12 +215,7 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
               ) : vm.snapshot.error ? (
                 <ErrorView error={vm.snapshot.error} retry={() => void vm.snapshot.refetch()} />
               ) : (
-                <Tree
-                  nodes={tree}
-                  select={vm.setSelected}
-                  query={vm.search}
-                  selectedId={activeSelected?.id}
-                />
+                <Tree nodes={tree} select={vm.setSelected} query={vm.search} selectedId={activeSelected?.id} />
               )}
             </ScrollArea>
           </CardContent>

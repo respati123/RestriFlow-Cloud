@@ -36,11 +36,7 @@ export async function trackLocalPlanningWrite<T>(workspaceId: string, run: () =>
   }
 }
 
-export function shouldSkipRealtimeEvent(
-  event: RealtimeEvent,
-  currentUserId?: string,
-  now = Date.now(),
-): boolean {
+export function shouldSkipRealtimeEvent(event: RealtimeEvent, currentUserId?: string, now = Date.now()): boolean {
   if (event.type !== 'planning.changed' || !event.workspaceId || !currentUserId) return false
   if (event.actorId !== currentUserId) return false
   if ((pendingLocalPlanningWrites.get(event.workspaceId) ?? 0) > 0) return true
@@ -96,12 +92,7 @@ export function queryKeysForRealtimeEvent(event: RealtimeEvent): readonly (reado
   }
 
   if (event.type === 'workspace.updated') {
-    return [
-      portalKeys.detail(ws, 'snapshot'),
-      portalKeys.detail(ws, 'history'),
-      ['portal', ws, 'branch-history'],
-      portalKeys.workspaces,
-    ]
+    return [portalKeys.detail(ws, 'snapshot'), portalKeys.detail(ws, 'history'), ['portal', ws, 'branch-history'], portalKeys.workspaces]
   }
 
   if (event.type === 'workspace.changed') {

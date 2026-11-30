@@ -1,6 +1,6 @@
+import { ChevronRight, Copy, Folder, PanelLeft } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronRight, Copy, Folder, PanelLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
-import { diffTrees, type DiffStatus, type NodeDiff } from '../utils/commit-diff'
+import { type DiffStatus, diffTrees, type NodeDiff } from '../utils/commit-diff'
 import { methodLabelClass } from '../utils/request-documentation.utils'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
 
@@ -84,32 +84,27 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
     () => (detail && !waitingForParent ? diffTrees(vm.selectedCommitParent.data?.tree ?? [], detail.tree ?? []) : []),
     [detail, waitingForParent, vm.selectedCommitParent.data?.tree],
   )
-  const activeNodeId =
-    selectedNodeId && diffs.some(item => item.id === selectedNodeId)
-      ? selectedNodeId
-      : (diffs[0]?.id ?? null)
+  const activeNodeId = selectedNodeId && diffs.some((item) => item.id === selectedNodeId) ? selectedNodeId : (diffs[0]?.id ?? null)
 
   const filteredTreeDiffs = useMemo(() => {
     const needle = fileFilter.trim().toLowerCase()
     if (!needle) return diffs
-    return diffs.filter(item => item.path.toLowerCase().includes(needle))
+    return diffs.filter((item) => item.path.toLowerCase().includes(needle))
   }, [diffs, fileFilter])
 
   const visibleDiffs = useMemo(() => {
     const needle = codeQuery.trim().toLowerCase()
     if (!needle) return diffs
     return diffs.filter(
-      item =>
-        item.path.toLowerCase().includes(needle) ||
-        item.lines.some(line => line.text.toLowerCase().includes(needle)),
+      (item) => item.path.toLowerCase().includes(needle) || item.lines.some((line) => line.text.toLowerCase().includes(needle)),
     )
   }, [diffs, codeQuery])
 
   const folderTree = useMemo(() => buildFolderTree(filteredTreeDiffs), [filteredTreeDiffs])
-  const allExpanded = visibleDiffs.length > 0 && visibleDiffs.every(item => expandedIds.has(item.id))
+  const allExpanded = visibleDiffs.length > 0 && visibleDiffs.every((item) => expandedIds.has(item.id))
 
   const toggleNode = (id: string, open: boolean) => {
-    setExpandedIds(prev => {
+    setExpandedIds((prev) => {
       const next = new Set(prev)
       if (open) next.add(id)
       else next.delete(id)
@@ -119,12 +114,12 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
 
   const toggleAll = () => {
     if (allExpanded) setExpandedIds(new Set())
-    else setExpandedIds(new Set(visibleDiffs.map(item => item.id)))
+    else setExpandedIds(new Set(visibleDiffs.map((item) => item.id)))
   }
 
   const selectFile = (id: string) => {
     setSelectedNodeId(id)
-    setExpandedIds(prev => {
+    setExpandedIds((prev) => {
       const next = new Set(prev)
       next.add(id)
       return next
@@ -135,7 +130,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
   const copyPath = (id: string, path: string) => {
     void navigator.clipboard?.writeText(path)
     setCopiedId(id)
-    window.setTimeout(() => setCopiedId(prev => (prev === id ? null : prev)), 1500)
+    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500)
   }
 
   return (
@@ -149,7 +144,9 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
       ) : diffs.length === 0 ? (
         <EmptyView title={t('workspace.diffNoChangesTitle')} description={t('workspace.diffNoChangesDescription')} />
       ) : (
-        <FieldGroup className={`grid min-w-0 max-w-full items-start gap-4 ${sidebarOpen ? 'lg:grid-cols-[260px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
+        <FieldGroup
+          className={`grid min-w-0 max-w-full items-start gap-4 ${sidebarOpen ? 'lg:grid-cols-[260px_minmax(0,1fr)]' : 'grid-cols-1'}`}
+        >
           {sidebarOpen && (
             <Card
               className="gap-2 rounded-lg p-3 shadow-none lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100vh-2rem)] lg:flex-col"
@@ -158,7 +155,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
               <CardHeader className="shrink-0 px-0 py-0">
                 <Input
                   value={fileFilter}
-                  onChange={event => setFileFilter(event.target.value)}
+                  onChange={(event) => setFileFilter(event.target.value)}
                   placeholder={t('workspace.filterFilesPlaceholder')}
                   className="h-8 text-xs"
                   data-testid="commit-diff-file-filter"
@@ -166,11 +163,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
               </CardHeader>
               <CardContent className="min-h-0 flex-1 px-0">
                 <ScrollArea className="pr-1" viewportClassName="max-h-[calc(100vh-8rem)]">
-                  <FolderBranch
-                    folder={folderTree}
-                    activeNodeId={activeNodeId}
-                    onSelect={selectFile}
-                  />
+                  <FolderBranch folder={folderTree} activeNodeId={activeNodeId} onSelect={selectFile} />
                 </ScrollArea>
               </CardContent>
             </Card>
@@ -183,7 +176,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
                   variant="outline"
                   size="icon-sm"
                   className="shrink-0 cursor-pointer"
-                  onClick={() => setSidebarOpen(prev => !prev)}
+                  onClick={() => setSidebarOpen((prev) => !prev)}
                   aria-label={t('workspace.toggleFileTree')}
                   data-testid="commit-diff-toggle-tree"
                 >
@@ -191,7 +184,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
                 </Button>
                 <Input
                   value={codeQuery}
-                  onChange={event => setCodeQuery(event.target.value)}
+                  onChange={(event) => setCodeQuery(event.target.value)}
                   placeholder={t('workspace.searchCodePlaceholder')}
                   className="h-8 min-w-0 flex-1 text-xs sm:max-w-72"
                   data-testid="commit-diff-code-search"
@@ -215,7 +208,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
               {visibleDiffs.length === 0 ? (
                 <EmptyView title={t('workspace.diffNoMatchTitle')} description={t('workspace.diffNoMatchDescription')} />
               ) : (
-                visibleDiffs.map(node => {
+                visibleDiffs.map((node) => {
                   const isOpen = expandedIds.has(node.id)
                   let beforeLine = 0
                   let afterLine = 0
@@ -223,7 +216,7 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
                     <Collapsible
                       key={node.id}
                       open={isOpen}
-                      onOpenChange={open => toggleNode(node.id, open)}
+                      onOpenChange={(open) => toggleNode(node.id, open)}
                       className="min-w-0 max-w-full"
                     >
                       <Card
@@ -246,7 +239,9 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
                               {node.kind === 'folder' ? (
                                 <Folder className="size-4 shrink-0 text-muted-foreground" />
                               ) : (
-                                <CardDescription className={`w-14 shrink-0 text-left font-mono text-xs leading-none font-medium ${methodLabelClass(node.method)}`}>
+                                <CardDescription
+                                  className={`w-14 shrink-0 text-left font-mono text-xs leading-none font-medium ${methodLabelClass(node.method)}`}
+                                >
                                   {node.method ?? 'GET'}
                                 </CardDescription>
                               )}
@@ -289,17 +284,16 @@ function CommitDiffDetailContent({ vm }: { vm: PortalViewModel }) {
                                   const leftNum = line.type === 'add' ? '' : String(++beforeLine)
                                   const rightNum = line.type === 'remove' ? '' : String(++afterLine)
                                   const prefix = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '
-                                  const rowTone = line.type === 'add'
-                                    ? 'bg-success/10 hover:bg-success/15'
-                                    : line.type === 'remove'
-                                      ? 'bg-destructive/10 hover:bg-destructive/15'
-                                      : 'hover:bg-transparent'
-                                  const textTone = line.type === 'add'
-                                    ? 'text-success'
-                                    : line.type === 'remove'
-                                      ? 'text-destructive'
-                                      : 'text-foreground'
+                                  const rowTone =
+                                    line.type === 'add'
+                                      ? 'bg-success/10 hover:bg-success/15'
+                                      : line.type === 'remove'
+                                        ? 'bg-destructive/10 hover:bg-destructive/15'
+                                        : 'hover:bg-transparent'
+                                  const textTone =
+                                    line.type === 'add' ? 'text-success' : line.type === 'remove' ? 'text-destructive' : 'text-foreground'
                                   return (
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: diff rows come from one ordered list and repeat their node id
                                     <TableRow key={`${node.id}-${index}`} className={`border-0 ${rowTone}`}>
                                       <TableCell className="w-11 select-none border-r border-border px-2 py-0.5 text-right font-mono text-xs text-muted-foreground">
                                         {leftNum}
@@ -342,10 +336,10 @@ function FolderBranch({
   const childFolders = [...folder.folders.values()]
   return (
     <FieldGroup className="gap-0.5">
-      {childFolders.map(child => (
+      {childFolders.map((child) => (
         <FolderGroup key={child.path} folder={child} activeNodeId={activeNodeId} onSelect={onSelect} />
       ))}
-      {folder.files.map(file => {
+      {folder.files.map((file) => {
         const name = file.path.split(' / ').pop() ?? file.path
         const isActive = activeNodeId === file.id
         return (
@@ -389,10 +383,7 @@ function FolderGroup({
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <Button
-          variant="ghost"
-          className="h-auto min-h-8 w-full cursor-pointer justify-start gap-1.5 px-2 py-1 text-left font-normal"
-        >
+        <Button variant="ghost" className="h-auto min-h-8 w-full cursor-pointer justify-start gap-1.5 px-2 py-1 text-left font-normal">
           <ChevronRight
             aria-hidden="true"
             className={`size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ${open ? 'rotate-90' : ''}`}

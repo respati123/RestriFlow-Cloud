@@ -1,12 +1,18 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, it } from 'vitest'
 import ts from 'typescript'
+import { expect, it } from 'vitest'
 
-function files(path: string): string[] { return readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? files(resolve(path, entry.name)) : [resolve(path, entry.name)]) }
+function files(path: string): string[] {
+  return readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? files(resolve(path, entry.name)) : [resolve(path, entry.name)],
+  )
+}
 
 function feature_sources(): string[] {
-  return [...files(resolve('src/features')), ...files(resolve('src/app'))].filter(path => path.endsWith('.tsx') && !path.endsWith('.test.tsx'))
+  return [...files(resolve('src/features')), ...files(resolve('src/app'))].filter(
+    (path) => path.endsWith('.tsx') && !path.endsWith('.test.tsx'),
+  )
 }
 
 function effect_guarded_sources(): string[] {
@@ -15,7 +21,7 @@ function effect_guarded_sources(): string[] {
     ...files(resolve('src/app')),
     ...files(resolve('src/components/data-table')),
     ...files(resolve('src/hooks')),
-  ].filter(path => (path.endsWith('.ts') || path.endsWith('.tsx')) && !path.endsWith('.test.ts') && !path.endsWith('.test.tsx'))
+  ].filter((path) => (path.endsWith('.ts') || path.endsWith('.tsx')) && !path.endsWith('.test.ts') && !path.endsWith('.test.tsx'))
 }
 
 const USE_EFFECT_ALLOWED_FILES = new Set([
@@ -31,42 +37,42 @@ function parse(file: string) {
 }
 
 it('keeps native JSX inside shadcn components only', () => {
- for (const file of feature_sources()) {
- const source = parse(file)
- const visit = (node: ts.Node) => {
- if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) expect(node.tagName.getText(source), file).not.toMatch(/^[a-z]/)
- ts.forEachChild(node, visit)
- }
- visit(source)
- }
+  for (const file of feature_sources()) {
+    const source = parse(file)
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) expect(node.tagName.getText(source), file).not.toMatch(/^[a-z]/)
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+  }
 })
 
 it('uses CardTitle and CardDescription only inside a Card', () => {
- for (const file of feature_sources()) {
- const source = parse(file)
- const visit = (node: ts.Node, ancestors: string[]) => {
- if (ts.isJsxElement(node)) {
- const name = node.openingElement.tagName.getText(source)
- if (name === 'CardTitle' || name === 'CardDescription') expect(ancestors, `${file}: ${name} outside Card`).toContain('Card')
- ts.forEachChild(node, child => visit(child, [...ancestors, name]))
- return
- }
- if (ts.isJsxSelfClosingElement(node)) {
- const name = node.tagName.getText(source)
- if (name === 'CardTitle' || name === 'CardDescription') expect(ancestors, `${file}: ${name} outside Card`).toContain('Card')
- return
- }
- ts.forEachChild(node, child => visit(child, ancestors))
- }
- visit(source, [])
- }
+  for (const file of feature_sources()) {
+    const source = parse(file)
+    const visit = (node: ts.Node, ancestors: string[]) => {
+      if (ts.isJsxElement(node)) {
+        const name = node.openingElement.tagName.getText(source)
+        if (name === 'CardTitle' || name === 'CardDescription') expect(ancestors, `${file}: ${name} outside Card`).toContain('Card')
+        ts.forEachChild(node, (child) => visit(child, [...ancestors, name]))
+        return
+      }
+      if (ts.isJsxSelfClosingElement(node)) {
+        const name = node.tagName.getText(source)
+        if (name === 'CardTitle' || name === 'CardDescription') expect(ancestors, `${file}: ${name} outside Card`).toContain('Card')
+        return
+      }
+      ts.forEachChild(node, (child) => visit(child, ancestors))
+    }
+    visit(source, [])
+  }
 })
 
 it('scrolls feature areas with ScrollArea, not overflow classes', () => {
- for (const file of feature_sources()) {
- const text = readFileSync(file, 'utf8')
- expect(text, file).not.toMatch(/overflow-(y-|x-)?(auto|scroll)/)
- }
+  for (const file of feature_sources()) {
+    const text = readFileSync(file, 'utf8')
+    expect(text, file).not.toMatch(/overflow-(y-|x-)?(auto|scroll)/)
+  }
 })
 
 it('bans useEffect outside approved external-system hooks', () => {
@@ -96,8 +102,15 @@ it('keeps the page chrome on screen while data loads', () => {
     }
     const visit = (node: ts.Node) => {
       const condition = ts.isIfStatement(node) ? node.expression.getText(source) : ''
-      if (ts.isIfStatement(node) && /\.isPending\b/.test(condition) && !SIGNED_IN_CHECK.test(condition) && returnsLoadingView(node.thenStatement)) {
-        expect.fail(`${file}: a view returns LoadingView while a query is pending; render the chrome and a content-shaped skeleton in the data region (DESIGN_RULES.md, Loading)`)
+      if (
+        ts.isIfStatement(node) &&
+        /\.isPending\b/.test(condition) &&
+        !SIGNED_IN_CHECK.test(condition) &&
+        returnsLoadingView(node.thenStatement)
+      ) {
+        expect.fail(
+          `${file}: a view returns LoadingView while a query is pending; render the chrome and a content-shaped skeleton in the data region (DESIGN_RULES.md, Loading)`,
+        )
       }
       ts.forEachChild(node, visit)
     }
@@ -106,7 +119,7 @@ it('keeps the page chrome on screen while data loads', () => {
 })
 
 it('uses color tokens, never literal hex colors, in source files', () => {
-  const sources = files(resolve('src')).filter(path => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
+  const sources = files(resolve('src')).filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
   for (const file of sources) {
     expect(readFileSync(file, 'utf8'), `${file}: use a token from src/index.css or a tone from src/components/ui/tone.ts`).not.toMatch(
       /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/,

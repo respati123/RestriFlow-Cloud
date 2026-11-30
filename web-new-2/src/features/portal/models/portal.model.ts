@@ -361,8 +361,33 @@ export const EPIC_DOCUMENT_KINDS = ['spec', 'design', 'contract'] as const
 export type EpicDocumentKind = (typeof EPIC_DOCUMENT_KINDS)[number]
 
 export const EPIC_DOCUMENT_SECTIONS: Record<EpicDocumentKind, readonly string[]> = {
-  spec: ['problem', 'goals', 'users', 'decisions', 'businessRules', 'flows', 'nonFunctional', 'impact', 'dependencies', 'outOfScope', 'openQuestions'],
-  design: ['summary', 'currentState', 'architecture', 'options', 'dataModel', 'apiSurface', 'perRepo', 'security', 'rollout', 'observability', 'risks', 'openQuestions'],
+  spec: [
+    'problem',
+    'goals',
+    'users',
+    'decisions',
+    'businessRules',
+    'flows',
+    'nonFunctional',
+    'impact',
+    'dependencies',
+    'outOfScope',
+    'openQuestions',
+  ],
+  design: [
+    'summary',
+    'currentState',
+    'architecture',
+    'options',
+    'dataModel',
+    'apiSurface',
+    'perRepo',
+    'security',
+    'rollout',
+    'observability',
+    'risks',
+    'openQuestions',
+  ],
   contract: ['summary', 'endpoints', 'errors', 'breakingChanges'],
 }
 

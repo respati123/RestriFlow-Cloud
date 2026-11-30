@@ -29,8 +29,8 @@ describe('applyMention', () => {
 
 describe('suggestMembers', () => {
   it('puts handles that start with the query first and limits the list', () => {
-    expect(suggestMembers(members, 'b').map(m => m.id)).toEqual(['u3', 'u2'])
-    expect(suggestMembers(members, 'an').map(m => m.id)).toEqual(['u1', 'u3'])
+    expect(suggestMembers(members, 'b').map((m) => m.id)).toEqual(['u3', 'u2'])
+    expect(suggestMembers(members, 'an').map((m) => m.id)).toEqual(['u1', 'u3'])
     expect(suggestMembers(members, '', 2)).toHaveLength(2)
     expect(suggestMembers(members, 'zzz')).toEqual([])
   })

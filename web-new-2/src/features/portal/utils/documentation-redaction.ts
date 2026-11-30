@@ -19,7 +19,5 @@ function redactValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactValue)
   if (!value || typeof value !== 'object') return value
 
-  return Object.fromEntries(
-    Object.entries(value).map(([key, nested]) => [key, isSensitiveName(key) ? MASKED_VALUE : redactValue(nested)]),
-  )
+  return Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, isSensitiveName(key) ? MASKED_VALUE : redactValue(nested)]))
 }

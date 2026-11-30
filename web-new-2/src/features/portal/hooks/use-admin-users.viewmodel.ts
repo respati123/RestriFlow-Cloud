@@ -1,11 +1,21 @@
-import { useDeferredValue, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useDeferredValue, useState } from 'react'
 import type { AdminUser, RoleMaster, UserInvite, UserInviteResult } from '../models/portal.model'
 import { portalService } from '../services/portal.service'
 import { portalKeys } from './portal.keys'
 
 // Admin pages: user accounts and their roles, pending invitations, and the role master list.
-export function useAdminUsersViewModel({ authenticated, isAdmin, active, currentUserId }: { authenticated: boolean; isAdmin: boolean; active: boolean; currentUserId?: string }) {
+export function useAdminUsersViewModel({
+  authenticated,
+  isAdmin,
+  active,
+  currentUserId,
+}: {
+  authenticated: boolean
+  isAdmin: boolean
+  active: boolean
+  currentUserId?: string
+}) {
   const queryClient = useQueryClient()
   const enabled = authenticated && isAdmin && active
   const [search, setSearch] = useState('')
@@ -22,7 +32,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     queryKey: portalKeys.adminUsers(deferredSearch),
     queryFn: ({ pageParam }) => portalService.adminUsers(deferredSearch, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   })
   const roles = useQuery({ queryKey: portalKeys.adminRoles, queryFn: portalService.adminRoles, enabled })
@@ -30,7 +40,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     queryKey: portalKeys.adminInvites,
     queryFn: ({ pageParam }) => portalService.adminUserInvites(pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   })
 
@@ -39,7 +49,6 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
   const refreshRoles = () => queryClient.invalidateQueries({ queryKey: portalKeys.adminRoles })
 
   const saveRoles = useMutation({
-
     meta: { success: 'toast.rolesSaved' },
     mutationFn: ({ userId, roleIds, appAdmin }: { userId: string; roleIds: string[]; appAdmin?: boolean }) =>
       portalService.updateAdminUser(userId, appAdmin === undefined ? { roles: roleIds } : { roles: roleIds, isAdmin: appAdmin }),
@@ -68,7 +77,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
   const sendInvite = useMutation({
     meta: { success: 'toast.inviteSent' },
     mutationFn: (email: string) => portalService.inviteUser(email),
-    onSuccess: async result => {
+    onSuccess: async (result) => {
       setInviteResult(result)
       setInviteEmail('')
       await refreshInvites()
@@ -81,16 +90,22 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
   })
 
   const roleList = roles.data ?? []
-  const roleNames = new Map(roleList.map(role => [role.id, role.name]))
-  const allUsers = users.data?.pages.flatMap(page => page.items) ?? []
-  const allInvites = invites.data?.pages.flatMap(page => page.items) ?? []
+  const roleNames = new Map(roleList.map((role) => [role.id, role.name]))
+  const allUsers = users.data?.pages.flatMap((page) => page.items) ?? []
+  const allInvites = invites.data?.pages.flatMap((page) => page.items) ?? []
 
   return {
     users: {
       items: allUsers,
       search,
       setSearch,
-      status: users.isPending ? 'loading' as const : users.isError ? 'error' as const : allUsers.length ? 'ready' as const : 'empty' as const,
+      status: users.isPending
+        ? ('loading' as const)
+        : users.isError
+          ? ('error' as const)
+          : allUsers.length
+            ? ('ready' as const)
+            : ('empty' as const),
       error: users.error,
       retry: () => void users.refetch(),
       hasNextPage: users.hasNextPage,
@@ -110,7 +125,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     },
     roles: {
       items: roleList,
-      status: roles.isPending ? 'loading' as const : roles.isError ? 'error' as const : 'ready' as const,
+      status: roles.isPending ? ('loading' as const) : roles.isError ? ('error' as const) : ('ready' as const),
       error: roles.error,
       retry: () => void roles.refetch(),
       newName: newRoleName,
@@ -133,7 +148,13 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
     },
     invites: {
       items: allInvites,
-      status: invites.isPending ? 'loading' as const : invites.isError ? 'error' as const : allInvites.length ? 'ready' as const : 'empty' as const,
+      status: invites.isPending
+        ? ('loading' as const)
+        : invites.isError
+          ? ('error' as const)
+          : allInvites.length
+            ? ('ready' as const)
+            : ('empty' as const),
       error: invites.error,
       retry: () => void invites.refetch(),
       hasNextPage: invites.hasNextPage,
@@ -154,7 +175,7 @@ export function useAdminUsersViewModel({ authenticated, isAdmin, active, current
       sendError: sendInvite.error,
       result: inviteResult,
       cancel: (invite: UserInvite) => cancelInvite.mutate(invite),
-      cancellingId: cancelInvite.isPending ? cancelInvite.variables?.id ?? null : null,
+      cancellingId: cancelInvite.isPending ? (cancelInvite.variables?.id ?? null) : null,
       cancelError: cancelInvite.error,
     },
   }

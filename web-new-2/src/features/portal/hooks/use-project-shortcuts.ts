@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import type { ProjectMode } from '../models/portal.model'
 import type { ProjectSubTab } from '../utils/project-issues.utils'
 import { isEditableElement, resolveGoShortcut } from '../utils/project-shortcuts.utils'

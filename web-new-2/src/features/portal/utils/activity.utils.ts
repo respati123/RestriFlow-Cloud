@@ -60,7 +60,9 @@ function changeLines(changes: NonNullable<IssueActivityEvent['details']['changes
         break
       case 'assigneeId':
         lines.push(
-          to ? { key: 'projects.activity.assigned', values: { to: look.member(String(to)) ?? DASH } } : { key: 'projects.activity.unassigned' },
+          to
+            ? { key: 'projects.activity.assigned', values: { to: look.member(String(to)) ?? DASH } }
+            : { key: 'projects.activity.unassigned' },
         )
         break
       case 'parentId': {
@@ -111,16 +113,23 @@ export function describeActivity(event: IssueActivityEvent, look: ActivityLookup
       return [{ key: 'projects.activity.overrideSet', values: { reason: text(details.reason) } }]
     case 'issue.readiness_override_cleared':
       return [{ key: 'projects.activity.overrideCleared' }]
-    case 'issue.dependencies_set':
+    case 'issue.dependencies_set': {
       if (!details.dependsOn?.length) return [{ key: 'projects.activity.dependenciesCleared' }]
-      const links = details.dependsOn.flatMap(key => {
+      const links = details.dependsOn.flatMap((key) => {
         const id = look.issueId(key)
         return id ? [{ label: key, target: { kind: 'issue' as const, id } }] : []
       })
-      return [{ key: 'projects.activity.dependenciesSet', values: { list: details.dependsOn.join(', ') }, links: links.length ? links : undefined }]
+      return [
+        {
+          key: 'projects.activity.dependenciesSet',
+          values: { list: details.dependsOn.join(', ') },
+          links: links.length ? links : undefined,
+        },
+      ]
+    }
     case 'issue.acceptance_criteria_set':
       return details.numbers?.length
-        ? [{ key: 'projects.activity.criteriaSet', values: { list: details.numbers.map(number => `AC${number}`).join(', ') } }]
+        ? [{ key: 'projects.activity.criteriaSet', values: { list: details.numbers.map((number) => `AC${number}`).join(', ') } }]
         : [{ key: 'projects.activity.criteriaCleared' }]
     case 'issue.checklist_added':
       return [{ key: 'projects.activity.checklistAdded' }]

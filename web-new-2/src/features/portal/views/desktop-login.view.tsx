@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import { ProductMark } from '@/components/product-mark'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
-import { ProductMark } from '@/components/product-mark'
 import type { DesktopLoginViewModel } from '../hooks/use-desktop-login.viewmodel'
 
 export function DesktopLoginView({ email, vm }: { email: string; vm: DesktopLoginViewModel }) {
@@ -23,9 +23,7 @@ export function DesktopLoginView({ email, vm }: { email: string; vm: DesktopLogi
         <FieldTitle role="heading" aria-level={1} className="text-2xl tracking-tight">
           {t('desktop.title')}
         </FieldTitle>
-        <FieldDescription className="max-w-sm text-base leading-relaxed">
-          {t('desktop.signedInAs', { email })}
-        </FieldDescription>
+        <FieldDescription className="max-w-sm text-base leading-relaxed">{t('desktop.signedInAs', { email })}</FieldDescription>
       </CardHeader>
 
       <Card className="w-full max-w-md gap-0 overflow-hidden rounded-lg py-0" data-testid="desktop-login-card">

@@ -1,15 +1,9 @@
+import { BarChart3, Bug, CalendarRange, CheckSquare, Kanban, Layers, ListTodo, Plus, Search, Settings, Tag, Waypoints } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, Bug, CalendarRange, CheckSquare, Kanban, Layers, ListTodo, Plus, Search, Settings, Tag, Waypoints } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { IssueTypeIcon, PriorityIcon, StatusIcon } from '@/components/ui/issue-indicators'
 import { Kbd, ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
@@ -218,18 +212,14 @@ function ProjectCommandBarContent({ vm }: { vm: ProjectsViewModel }) {
     const needle = query.trim().toLowerCase()
     if (!needle) {
       return [
-        ...entries.filter(e => e.group === 'actions'),
-        ...entries.filter(e => e.group === 'navigation'),
-        ...entries.filter(e => e.group === 'epics').slice(0, 4),
-        ...entries.filter(e => e.group === 'issues').slice(0, 6),
+        ...entries.filter((e) => e.group === 'actions'),
+        ...entries.filter((e) => e.group === 'navigation'),
+        ...entries.filter((e) => e.group === 'epics').slice(0, 4),
+        ...entries.filter((e) => e.group === 'issues').slice(0, 6),
       ]
     }
     return entries
-      .filter(
-        entry =>
-          entry.label.toLowerCase().includes(needle) ||
-          (entry.meta?.toLowerCase().includes(needle) ?? false),
-      )
+      .filter((entry) => entry.label.toLowerCase().includes(needle) || (entry.meta?.toLowerCase().includes(needle) ?? false))
       .slice(0, 20)
   }, [entries, query])
 
@@ -243,102 +233,100 @@ function ProjectCommandBarContent({ vm }: { vm: ProjectsViewModel }) {
   }
 
   return (
-      <DialogContent size="command" showCloseButton={false} data-testid="project-command-dialog">
-        <DialogHeader className="sr-only">
-          <DialogTitle>{t('projects.command.trigger')}</DialogTitle>
-          <DialogDescription>{t('projects.command.placeholder')}</DialogDescription>
-        </DialogHeader>
+    <DialogContent size="command" showCloseButton={false} data-testid="project-command-dialog">
+      <DialogHeader className="sr-only">
+        <DialogTitle>{t('projects.command.trigger')}</DialogTitle>
+        <DialogDescription>{t('projects.command.placeholder')}</DialogDescription>
+      </DialogHeader>
 
-        <ProjectStack>
-          <ProjectRow className="gap-2 border-b border-border px-3.5 py-2.5">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={query}
-              onChange={event => {
-                setQuery(event.target.value)
-                setActiveIndex(0)
-              }}
-              onKeyDown={event => {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  setActiveIndex(idx => Math.min(idx + 1, Math.max(0, filtered.length - 1)))
-                } else if (event.key === 'ArrowUp') {
-                  event.preventDefault()
-                  setActiveIndex(idx => Math.max(0, idx - 1))
-                } else if (event.key === 'Enter' && filtered[clampedIndex]) {
-                  event.preventDefault()
-                  filtered[clampedIndex].run()
-                }
-              }}
-              placeholder={t('projects.command.placeholder')}
-              className="h-8 flex-1 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
-              data-testid="project-command-input"
-            />
-            <Kbd>Esc</Kbd>
-          </ProjectRow>
+      <ProjectStack>
+        <ProjectRow className="gap-2 border-b border-border px-3.5 py-2.5">
+          <Search className="size-4 shrink-0 text-muted-foreground" />
+          <Input
+            autoFocus
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setActiveIndex(0)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                setActiveIndex((idx) => Math.min(idx + 1, Math.max(0, filtered.length - 1)))
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                setActiveIndex((idx) => Math.max(0, idx - 1))
+              } else if (event.key === 'Enter' && filtered[clampedIndex]) {
+                event.preventDefault()
+                filtered[clampedIndex].run()
+              }
+            }}
+            placeholder={t('projects.command.placeholder')}
+            className="h-8 flex-1 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
+            data-testid="project-command-input"
+          />
+          <Kbd>Esc</Kbd>
+        </ProjectRow>
 
-          <ScrollArea viewportClassName="max-h-[360px]">
-            {filtered.length === 0 ? (
-              <ProjectPane className="px-4 py-8 text-center">
-                <ProjectText className="text-sm text-muted-foreground">
-                  {t('projects.command.empty')}
-                </ProjectText>
-              </ProjectPane>
-            ) : (
-              <ProjectStack className="gap-1 p-2">
-                {filtered.map((entry, idx) => {
-                  const Icon = entry.icon
-                  const showGroup = idx === 0 || filtered[idx - 1].group !== entry.group
-                  const active = idx === clampedIndex
+        <ScrollArea viewportClassName="max-h-[360px]">
+          {filtered.length === 0 ? (
+            <ProjectPane className="px-4 py-8 text-center">
+              <ProjectText className="text-sm text-muted-foreground">{t('projects.command.empty')}</ProjectText>
+            </ProjectPane>
+          ) : (
+            <ProjectStack className="gap-1 p-2">
+              {filtered.map((entry, idx) => {
+                const Icon = entry.icon
+                const showGroup = idx === 0 || filtered[idx - 1].group !== entry.group
+                const active = idx === clampedIndex
 
-                  return (
-                    <ProjectStack key={entry.id}>
-                      {showGroup && (
-                        <>
-                          {idx > 0 && <Separator className="my-1" />}
-                          <ProjectText className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                            {groupLabels[entry.group]}
-                          </ProjectText>
-                        </>
-                      )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onMouseEnter={() => setActiveIndex(idx)}
-                        onClick={entry.run}
-                        data-testid={`project-command-item-${entry.id}`}
-                        className={`w-full cursor-pointer justify-between gap-2 px-2.5 font-normal ${
-                          active ? 'bg-selected text-selected-foreground font-medium' : ''
-                        }`}
-                      >
-                        <ProjectRow className="min-w-0 gap-2">
-                          {entry.group === 'issues' ? (
-                            <>
-                              {entry.issuePriority && <PriorityIcon priority={entry.issuePriority} />}
-                              {entry.issueStatus !== undefined && <StatusIcon status={entry.issueStatus} />}
-                              {entry.issueType && <IssueTypeIcon type={entry.issueType} />}
-                            </>
-                          ) : (
-                            <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                          )}
-                          {entry.meta && (
-                            <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                              {entry.meta}
-                            </Badge>
-                          )}
-                          <ProjectText className="truncate text-sm">{entry.label}</ProjectText>
-                        </ProjectRow>
-                        {entry.shortcut && <Kbd className="shrink-0">{entry.shortcut}</Kbd>}
-                      </Button>
-                    </ProjectStack>
-                  )
-                })}
-              </ProjectStack>
-            )}
-          </ScrollArea>
-        </ProjectStack>
-      </DialogContent>
+                return (
+                  <ProjectStack key={entry.id}>
+                    {showGroup && (
+                      <>
+                        {idx > 0 && <Separator className="my-1" />}
+                        <ProjectText className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                          {groupLabels[entry.group]}
+                        </ProjectText>
+                      </>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onClick={entry.run}
+                      data-testid={`project-command-item-${entry.id}`}
+                      className={`w-full cursor-pointer justify-between gap-2 px-2.5 font-normal ${
+                        active ? 'bg-selected text-selected-foreground font-medium' : ''
+                      }`}
+                    >
+                      <ProjectRow className="min-w-0 gap-2">
+                        {entry.group === 'issues' ? (
+                          <>
+                            {entry.issuePriority && <PriorityIcon priority={entry.issuePriority} />}
+                            {entry.issueStatus !== undefined && <StatusIcon status={entry.issueStatus} />}
+                            {entry.issueType && <IssueTypeIcon type={entry.issueType} />}
+                          </>
+                        ) : (
+                          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                        )}
+                        {entry.meta && (
+                          <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
+                            {entry.meta}
+                          </Badge>
+                        )}
+                        <ProjectText className="truncate text-sm">{entry.label}</ProjectText>
+                      </ProjectRow>
+                      {entry.shortcut && <Kbd className="shrink-0">{entry.shortcut}</Kbd>}
+                    </Button>
+                  </ProjectStack>
+                )
+              })}
+            </ProjectStack>
+          )}
+        </ScrollArea>
+      </ProjectStack>
+    </DialogContent>
   )
 }

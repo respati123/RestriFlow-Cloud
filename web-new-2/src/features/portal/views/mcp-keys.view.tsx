@@ -1,20 +1,20 @@
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Check, Copy, Search } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel, FieldTitle, FieldDescription } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import type { AdminMcpKey, McpKey, McpKeyValidDays } from '../models/portal.model'
 import type { McpKeysViewModel } from '../hooks/use-mcp-keys.viewmodel'
+import type { AdminMcpKey, McpKey, McpKeyValidDays } from '../models/portal.model'
 import { mcpSetupPrompt } from '../utils/mcp-setup-prompt'
-import { ErrorView, EmptyView, LoadingView } from './state.view'
+import { EmptyView, ErrorView, LoadingView } from './state.view'
 
 function validDaysOptions(t: TFunction): Array<{ value: string; label: string }> {
   return [
@@ -52,9 +52,7 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
         <Card data-testid="mcp-key-created-secret">
           <CardHeader>
             <CardTitle className="text-base">{t('mcp.copyNowTitle')}</CardTitle>
-            <CardDescription>
-              {t('mcp.copyNowDescription')}
-            </CardDescription>
+            <CardDescription>{t('mcp.copyNowDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <FieldGroup className="gap-2">
@@ -63,9 +61,7 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
             </FieldGroup>
             <FieldGroup className="gap-2">
               <FieldTitle className="text-sm font-medium text-foreground">{t('mcp.setupPromptTitle')}</FieldTitle>
-              <CardDescription className="text-xs">
-                {t('mcp.setupPromptDescription')}
-              </CardDescription>
+              <CardDescription className="text-xs">{t('mcp.setupPromptDescription')}</CardDescription>
               <SecretValue value={setupPrompt} multiline testId="mcp-key-setup-prompt" />
             </FieldGroup>
             <FieldGroup className="gap-2">
@@ -85,7 +81,7 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
 
       {keys.revokeError && <ErrorView error={keys.revokeError} testId="mcp-key-revoke-error" />}
       {keys.status === 'error' ? (
-        <ErrorView error={keys.error!} retry={keys.retry} testId="mcp-key-load-error" />
+        <ErrorView error={keys.error ?? new Error(t('common.actionFailed'))} retry={keys.retry} testId="mcp-key-load-error" />
       ) : keys.status === 'loading' ? (
         <LoadingView />
       ) : keys.status === 'empty' ? (
@@ -103,9 +99,13 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
           {keys.accessStatus === 'loading' ? (
             <LoadingView />
           ) : keys.accessStatus === 'error' ? (
-            <ErrorView error={keys.accessError!} retry={keys.retryAccess} testId="mcp-access-load-error" />
+            <ErrorView
+              error={keys.accessError ?? new Error(t('common.actionFailed'))}
+              retry={keys.retryAccess}
+              testId="mcp-access-load-error"
+            />
           ) : !keys.access.length ? (
-        <EmptyView title={t('mcp.noAccess')} description={t('mcp.noAccessDescription')} testId="mcp-access-empty" />
+            <EmptyView title={t('mcp.noAccess')} description={t('mcp.noAccessDescription')} testId="mcp-access-empty" />
           ) : (
             <Table>
               <TableHeader>
@@ -116,12 +116,16 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {keys.access.map(workspace => (
+                {keys.access.map((workspace) => (
                   <TableRow key={workspace.id} data-testid={`mcp-access-workspace-${workspace.id}`}>
                     <TableCell className="font-medium">{workspace.name}</TableCell>
                     <TableCell>
                       <FieldGroup className="flex-row flex-wrap gap-1">
-                        {workspace.roles.map(role => <Badge key={role} variant="outline">{t(`role.${role}`)}</Badge>)}
+                        {workspace.roles.map((role) => (
+                          <Badge key={role} variant="outline">
+                            {t(`role.${role}`)}
+                          </Badge>
+                        ))}
                       </FieldGroup>
                     </TableCell>
                     <TableCell>
@@ -143,14 +147,20 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
         <CardHeader>
           <CardTitle className="text-base">{t('mcp.guideTitle')}</CardTitle>
           <CardDescription>
-            {keys.guide ? t('mcp.guideMeta', { version: keys.guide.version, roles: keys.guide.roles.join(', ') || t('mcp.none') }) : t('mcp.guideDescription')}
+            {keys.guide
+              ? t('mcp.guideMeta', { version: keys.guide.version, roles: keys.guide.roles.join(', ') || t('mcp.none') })
+              : t('mcp.guideDescription')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {keys.guideStatus === 'loading' ? (
             <LoadingView />
           ) : keys.guideStatus === 'error' ? (
-            <ErrorView error={keys.guideError!} retry={keys.retryGuide} testId="mcp-guide-load-error" />
+            <ErrorView
+              error={keys.guideError ?? new Error(t('common.actionFailed'))}
+              retry={keys.retryGuide}
+              testId="mcp-guide-load-error"
+            />
           ) : (
             <ScrollArea className="rounded-md bg-muted" viewportClassName="max-h-96 p-4">
               <FieldDescription className="whitespace-pre-wrap font-mono text-xs text-foreground" data-testid="mcp-guide-content">
@@ -161,11 +171,11 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
         </CardContent>
       </Card>
 
-      <Dialog open={keys.createOpen} onOpenChange={open => keys.setCreateOpen(open)}>
+      <Dialog open={keys.createOpen} onOpenChange={(open) => keys.setCreateOpen(open)}>
         <DialogContent data-testid="mcp-key-create-dialog">
           <FieldGroup
             className="gap-4"
-            onKeyDown={event => {
+            onKeyDown={(event) => {
               if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
                 event.preventDefault()
                 if (keys.canSubmit) keys.submitCreate()
@@ -183,7 +193,7 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
                 autoFocus
                 maxLength={80}
                 value={keys.name}
-                onChange={event => keys.setName(event.target.value)}
+                onChange={(event) => keys.setName(event.target.value)}
                 placeholder={t('mcp.namePlaceholder')}
                 data-testid="mcp-key-name"
               />
@@ -192,24 +202,26 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
               <FieldLabel htmlFor="mcp-key-expiry">{t('mcp.expires')}</FieldLabel>
               <Select
                 value={keys.validDays === null ? 'never' : String(keys.validDays)}
-                onValueChange={value => keys.setValidDays(parseValidDays(value))}
+                onValueChange={(value) => keys.setValidDays(parseValidDays(value))}
               >
                 <SelectTrigger id="mcp-key-expiry" data-testid="mcp-key-expiry">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {validDaysOptions(t).map(option => (
-                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  {validDaysOptions(t).map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
-            {keys.validDays === null && (
-              <FieldDescription>{t('mcp.noExpiryNote')}</FieldDescription>
-            )}
+            {keys.validDays === null && <FieldDescription>{t('mcp.noExpiryNote')}</FieldDescription>}
             {keys.createError && <ErrorView error={keys.createError} testId="mcp-key-create-error" />}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => keys.setCreateOpen(false)}>{t('common.cancel')}</Button>
+              <Button type="button" variant="outline" onClick={() => keys.setCreateOpen(false)}>
+                {t('common.cancel')}
+              </Button>
               <Button type="button" disabled={!keys.canSubmit} onClick={keys.submitCreate} data-testid="mcp-key-create-submit">
                 {keys.createPending ? t('common.creating') : t('mcp.createKey')}
               </Button>
@@ -235,14 +247,14 @@ export function AdminMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
             type="search"
             className="pl-9"
             value={admin.search}
-            onChange={event => admin.setSearch(event.target.value)}
+            onChange={(event) => admin.setSearch(event.target.value)}
             data-testid="admin-mcp-key-search"
           />
         </FieldGroup>
       </Field>
       {admin.revokeError && <ErrorView error={admin.revokeError} testId="admin-mcp-key-revoke-error" />}
       {admin.status === 'error' ? (
-        <ErrorView error={admin.error!} retry={admin.retry} testId="admin-mcp-key-load-error" />
+        <ErrorView error={admin.error ?? new Error(t('common.actionFailed'))} retry={admin.retry} testId="admin-mcp-key-load-error" />
       ) : admin.status === 'loading' ? (
         <LoadingView />
       ) : admin.status === 'empty' ? (
@@ -291,7 +303,7 @@ function McpKeyTable<T extends McpKey | AdminMcpKey>({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {keys.map(key => (
+          {keys.map((key) => (
             <TableRow key={key.id} data-testid={`${testId}-row-${key.id}`}>
               {showOwner && <TableCell className="max-w-52 truncate">{(key as AdminMcpKey).owner.email}</TableCell>}
               <TableCell className="max-w-52 truncate font-medium">{key.name}</TableCell>
@@ -301,7 +313,9 @@ function McpKeyTable<T extends McpKey | AdminMcpKey>({
               <TableCell className="hidden md:table-cell">{formatDate(key.createdAt)}</TableCell>
               <TableCell className="hidden lg:table-cell">{key.lastUsedAt ? formatDate(key.lastUsedAt) : t('mcp.never')}</TableCell>
               <TableCell>{key.expiresAt ? formatDate(key.expiresAt) : t('mcp.neverExpires')}</TableCell>
-              <TableCell><Badge variant={key.status === 'active' ? 'secondary' : 'outline'}>{t(`mcp.status.${key.status}`)}</Badge></TableCell>
+              <TableCell>
+                <Badge variant={key.status === 'active' ? 'secondary' : 'outline'}>{t(`mcp.status.${key.status}`)}</Badge>
+              </TableCell>
               <TableCell className="text-right">
                 {key.status === 'active' && (
                   <RevokeKeyDialog
@@ -320,12 +334,28 @@ function McpKeyTable<T extends McpKey | AdminMcpKey>({
   )
 }
 
-function RevokeKeyDialog({ name, disabled, onConfirm, testId }: { name: string; disabled: boolean; onConfirm: () => void; testId: string }) {
+function RevokeKeyDialog({
+  name,
+  disabled,
+  onConfirm,
+  testId,
+}: {
+  name: string
+  disabled: boolean
+  onConfirm: () => void
+  testId: string
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="ghost" className="cursor-pointer text-destructive" disabled={disabled} onClick={() => setOpen(true)} data-testid={testId}>
+      <Button
+        variant="ghost"
+        className="cursor-pointer text-destructive"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        data-testid={testId}
+      >
         {t('mcp.revoke')}
       </Button>
       <DialogContent data-testid={`${testId}-dialog`}>
@@ -334,8 +364,16 @@ function RevokeKeyDialog({ name, disabled, onConfirm, testId }: { name: string; 
           <DialogDescription>{t('mcp.revokeDescription')}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="destructive" onClick={() => { onConfirm(); setOpen(false) }}>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              onConfirm()
+              setOpen(false)
+            }}
+          >
             {t('mcp.revokeKey')}
           </Button>
         </DialogFooter>
@@ -363,7 +401,13 @@ function SecretValue({ value, multiline = false, testId }: { value: string; mult
       >
         {value}
       </FieldDescription>
-      <Button type="button" variant="outline" className="shrink-0" onClick={() => void copy()} aria-label={copyState === 'copied' ? t('common.copied') : t('common.copy')}>
+      <Button
+        type="button"
+        variant="outline"
+        className="shrink-0"
+        onClick={() => void copy()}
+        aria-label={copyState === 'copied' ? t('common.copied') : t('common.copy')}
+      >
         {copyState === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {copyState === 'copied' ? t('common.copied') : copyState === 'failed' ? t('mcp.copyFailed') : t('common.copy')}
       </Button>

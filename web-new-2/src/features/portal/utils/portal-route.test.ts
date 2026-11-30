@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiNode } from '../models/portal.model'
-import { findRequestById, readRoute, routeUrl, type PortalRoute } from './portal-route'
+import { findRequestById, type PortalRoute, readRoute, routeUrl } from './portal-route'
 
 const WS = 'w-1'
 
@@ -68,7 +68,9 @@ describe('portal routes', () => {
 
   it('finds a request anywhere in the collection tree', () => {
     const request: ApiNode = { id: 'deep', kind: 'request', name: 'Login', method: 'POST', url: '/login' }
-    const tree: ApiNode[] = [{ id: 'f', kind: 'folder', name: 'Auth', children: [{ id: 'g', kind: 'folder', name: 'Sign in', children: [request] }] }]
+    const tree: ApiNode[] = [
+      { id: 'f', kind: 'folder', name: 'Auth', children: [{ id: 'g', kind: 'folder', name: 'Sign in', children: [request] }] },
+    ]
     expect(findRequestById(tree, 'deep')).toEqual(request)
     expect(findRequestById(tree, 'missing')).toBeNull()
     expect(findRequestById(tree, undefined)).toBeNull()

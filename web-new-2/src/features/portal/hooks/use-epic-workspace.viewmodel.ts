@@ -1,20 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CriterionInput, DesignMappingEntry, EpicDocumentKind, TicketDetails, TicketRole } from '../models/portal.model'
 import { projectService } from '../services/project.service'
 import { portalKeys } from './portal.keys'
-import type {
-  CriterionInput,
-  DesignMappingEntry,
-  EpicDocumentKind,
-  TicketDetails,
-  TicketRole,
-} from '../models/portal.model'
 
-export function useEpicWorkspaceViewModel(input: {
-  workspaceId: string
-  projectId: string
-  epicId: string
-  enabled: boolean
-}) {
+export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectId: string; epicId: string; enabled: boolean }) {
   const client = useQueryClient()
   const { workspaceId, projectId, epicId, enabled } = input
   const active = enabled && !!workspaceId && !!projectId && !!epicId
@@ -59,7 +48,6 @@ export function useEpicWorkspaceViewModel(input: {
   }
 
   const createDocument = useMutation({
-
     meta: { success: 'toast.documentCreated' },
     mutationFn: (payload: { kind: EpicDocumentKind; title?: string; sections: Record<string, string> }) =>
       projectService.createEpicDocument(workspaceId, projectId, epicId, payload),
@@ -67,7 +55,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const reviseDocument = useMutation({
-
     meta: { success: 'toast.documentSaved' },
     mutationFn: ({
       documentId,
@@ -84,28 +71,24 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const approveDocument = useMutation({
-
     meta: { success: 'toast.documentApproved' },
     mutationFn: (documentId: string) => projectService.approveEpicDocument(workspaceId, projectId, epicId, documentId),
     onSuccess: invalidateEpic,
   })
 
   const discardDocument = useMutation({
-
     meta: { success: 'toast.documentDiscarded' },
     mutationFn: (documentId: string) => projectService.discardEpicDocument(workspaceId, projectId, epicId, documentId),
     onSuccess: invalidateEpic,
   })
 
   const addCriterion = useMutation({
-
     meta: { success: 'toast.criterionAdded' },
     mutationFn: (payload: CriterionInput) => projectService.addEpicCriterion(workspaceId, projectId, epicId, payload),
     onSuccess: invalidateEpic,
   })
 
   const updateCriterion = useMutation({
-
     meta: { success: 'toast.criterionSaved' },
     mutationFn: ({ number, payload }: { number: number; payload: CriterionInput }) =>
       projectService.updateEpicCriterion(workspaceId, projectId, epicId, number, payload),
@@ -113,7 +96,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const strikeCriterion = useMutation({
-
     meta: { success: 'toast.criterionStruck' },
     mutationFn: ({ number, reason }: { number: number; reason: string }) =>
       projectService.strikeEpicCriterion(workspaceId, projectId, epicId, number, reason),
@@ -121,7 +103,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const mapCriterion = useMutation({
-
     meta: { success: 'toast.criterionMapped' },
     mutationFn: ({ number, entries }: { number: number; entries: DesignMappingEntry[] }) =>
       projectService.mapEpicCriterion(workspaceId, projectId, epicId, number, entries),
@@ -129,7 +110,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const saveTicket = useMutation({
-
     meta: { success: 'toast.ticketSaved' },
     mutationFn: async (payload: {
       ref: string
@@ -153,7 +133,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const createTicketTask = useMutation({
-
     meta: { success: 'toast.ticketCreated' },
     mutationFn: async (payload: {
       title: string
@@ -178,7 +157,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const setReadinessOverride = useMutation({
-
     meta: { success: 'toast.overrideSet' },
     mutationFn: ({ ref, reason }: { ref: string; reason: string }) =>
       projectService.setReadinessOverride(workspaceId, projectId, ref, reason),
@@ -189,7 +167,6 @@ export function useEpicWorkspaceViewModel(input: {
   })
 
   const clearReadinessOverride = useMutation({
-
     meta: { success: 'toast.overrideCleared' },
     mutationFn: (ref: string) => projectService.clearReadinessOverride(workspaceId, projectId, ref),
     onSuccess: async (_data, ref) => {

@@ -1,25 +1,13 @@
+import { BarChart3, CalendarRange, CheckSquare, Kanban, Layers, ListTodo, Plus, Search, Settings, Tag, Waypoints } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import {
-  BarChart3,
-  CalendarRange,
-  CheckSquare,
-  Kanban,
-  Layers,
-  ListTodo,
-  Plus,
-  Search,
-  Settings,
-  Tag,
-  Waypoints,
-} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Kbd, ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import type { Project } from '../models/portal.model'
 import type { ProjectSubTab, ProjectsViewModel } from '../hooks/use-projects.viewmodel'
+import type { Project } from '../models/portal.model'
 
 interface NavItem {
   tab: ProjectSubTab
@@ -30,13 +18,7 @@ interface NavItem {
   icon: typeof CheckSquare
 }
 
-export function ProjectSubSidebar({
-  vm,
-  project,
-}: {
-  vm: ProjectsViewModel
-  project: Project
-}) {
+export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; project: Project }) {
   const { t } = useTranslation()
 
   const workItems: NavItem[] = [
@@ -117,10 +99,8 @@ export function ProjectSubSidebar({
 
   const renderGroup = (title: string, items: NavItem[]) => (
     <ProjectStack className="gap-1">
-      <ProjectText className="px-2.5 py-1 text-xs font-medium text-muted-foreground">
-        {title}
-      </ProjectText>
-      {items.map(item => {
+      <ProjectText className="px-2.5 py-1 text-xs font-medium text-muted-foreground">{title}</ProjectText>
+      {items.map((item) => {
         const Icon = item.icon
         const active = vm.subTab === item.tab
         return (
@@ -170,15 +150,15 @@ export function ProjectSubSidebar({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {vm.projectList.map(item => (
-                    <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                  {vm.projectList.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             ) : (
-              <ProjectText className="min-w-0 truncate text-sm font-medium text-foreground">
-                {project.name}
-              </ProjectText>
+              <ProjectText className="min-w-0 truncate text-sm font-medium text-foreground">{project.name}</ProjectText>
             )}
             <Badge variant="outline" className="shrink-0 font-mono text-xs" data-testid="project-key-badge">
               {project.key}
@@ -241,24 +221,25 @@ export function ProjectSubSidebar({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {vm.projectList.map(item => (
-                      <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                    {vm.projectList.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               ) : (
                 <ProjectText className="truncate text-sm font-medium text-foreground">{project.name}</ProjectText>
               )}
-              <Badge variant="outline" className="font-mono text-xs">{project.key}</Badge>
-              <Badge variant="secondary" className="text-xs font-normal">{t(`projects.mode.${project.mode}`)}</Badge>
+              <Badge variant="outline" className="font-mono text-xs">
+                {project.key}
+              </Badge>
+              <Badge variant="secondary" className="text-xs font-normal">
+                {t(`projects.mode.${project.mode}`)}
+              </Badge>
             </ProjectRow>
             <ProjectRow className="shrink-0 gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                className="cursor-pointer px-2.5"
-                onClick={() => vm.setCommandBarOpen(true)}
-              >
+              <Button variant="outline" size="sm" className="cursor-pointer px-2.5" onClick={() => vm.setCommandBarOpen(true)}>
                 <Search className="size-3.5" />
               </Button>
               {vm.canEdit && (
@@ -271,7 +252,7 @@ export function ProjectSubSidebar({
 
           <ScrollArea viewportClassName="w-full pb-1">
             <ProjectRow className="w-max gap-1">
-              {allItems.map(item => {
+              {allItems.map((item) => {
                 const active = vm.subTab === item.tab
                 return (
                   <Button

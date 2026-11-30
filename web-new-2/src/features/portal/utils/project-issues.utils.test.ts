@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Issue, MemberOption, SprintWithIssues } from '../models/portal.model'
 import {
   boardColumnFor,
-  createOnce,
   computeEpicProgress,
   computeSprintProgress,
+  createOnce,
   dedupeWorkIssues,
   filterProjectIssues,
   groupProjectIssues,
@@ -59,8 +59,11 @@ describe('project-issues.utils', () => {
     const t1Updated = makeIssue({ id: 't-1', key: 'AD-1', title: 'New' })
     const b1 = makeIssue({ id: 'b-1', key: 'AD-2', type: 'bug' })
 
-    const deduped = dedupeWorkIssues([[epic, t1], [t1Updated, b1]])
-    expect(deduped.map(i => i.id)).toEqual(['t-1', 'b-1'])
+    const deduped = dedupeWorkIssues([
+      [epic, t1],
+      [t1Updated, b1],
+    ])
+    expect(deduped.map((i) => i.id)).toEqual(['t-1', 'b-1'])
     expect(deduped[0].title).toBe('New')
   })
 
@@ -71,12 +74,12 @@ describe('project-issues.utils', () => {
       makeIssue({ id: '3', key: 'AD-3', assigneeId: 'u-other', priority: 'low', status: 'done', parentId: 'ep-1' }),
     ]
 
-    expect(filterProjectIssues(issues, { preset: 'mine' }, 'u-me').map(i => i.id)).toEqual(['1'])
-    expect(filterProjectIssues(issues, { preset: 'unassigned' }, 'u-me').map(i => i.id)).toEqual(['2'])
-    expect(filterProjectIssues(issues, { preset: 'active' }, 'u-me').map(i => i.id)).toEqual(['1'])
-    expect(filterProjectIssues(issues, { preset: 'high_priority' }, 'u-me').map(i => i.id)).toEqual(['1', '2'])
-    expect(filterProjectIssues(issues, { search: 'auth-001/be-1' }, 'u-me').map(i => i.id)).toEqual(['1'])
-    expect(filterProjectIssues(issues, { epicId: 'ep-1', type: 'bug' }, 'u-me').map(i => i.id)).toEqual(['2'])
+    expect(filterProjectIssues(issues, { preset: 'mine' }, 'u-me').map((i) => i.id)).toEqual(['1'])
+    expect(filterProjectIssues(issues, { preset: 'unassigned' }, 'u-me').map((i) => i.id)).toEqual(['2'])
+    expect(filterProjectIssues(issues, { preset: 'active' }, 'u-me').map((i) => i.id)).toEqual(['1'])
+    expect(filterProjectIssues(issues, { preset: 'high_priority' }, 'u-me').map((i) => i.id)).toEqual(['1', '2'])
+    expect(filterProjectIssues(issues, { search: 'auth-001/be-1' }, 'u-me').map((i) => i.id)).toEqual(['1'])
+    expect(filterProjectIssues(issues, { epicId: 'ep-1', type: 'bug' }, 'u-me').map((i) => i.id)).toEqual(['2'])
   })
 
   it('groups by status, priority, epic, and assignee cleanly', () => {
@@ -87,10 +90,10 @@ describe('project-issues.utils', () => {
       makeIssue({ id: '2', status: 'in_progress', priority: 'urgent', parentId: null, assigneeId: null }),
     ]
 
-    expect(groupProjectIssues(issues, 'status', epics, members).map(g => g.key)).toEqual(['in_progress', 'todo'])
-    expect(groupProjectIssues(issues, 'priority', epics, members).map(g => g.key)).toEqual(['urgent', 'low'])
-    expect(groupProjectIssues(issues, 'epic', epics, members).map(g => g.key)).toEqual(['ep-1', 'no_epic'])
-    expect(groupProjectIssues(issues, 'assignee', epics, members).map(g => g.label)).toEqual(['dev@example.com', 'unassigned'])
+    expect(groupProjectIssues(issues, 'status', epics, members).map((g) => g.key)).toEqual(['in_progress', 'todo'])
+    expect(groupProjectIssues(issues, 'priority', epics, members).map((g) => g.key)).toEqual(['urgent', 'low'])
+    expect(groupProjectIssues(issues, 'epic', epics, members).map((g) => g.key)).toEqual(['ep-1', 'no_epic'])
+    expect(groupProjectIssues(issues, 'assignee', epics, members).map((g) => g.label)).toEqual(['dev@example.com', 'unassigned'])
   })
 
   it('computes epic and sprint progress metrics accurately', () => {

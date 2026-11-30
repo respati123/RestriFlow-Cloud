@@ -1,10 +1,4 @@
-import type {
-  AcceptanceCriterion,
-  EpicDocumentKind,
-  EpicDocuments,
-  EpicTicket,
-  Issue,
-} from '../models/portal.model'
+import type { AcceptanceCriterion, EpicDocumentKind, EpicDocuments, EpicTicket, Issue } from '../models/portal.model'
 
 export type EpicPipelineStage = 'spec' | 'design' | 'contract' | 'tickets'
 
@@ -46,11 +40,8 @@ export function isPopulatedSection(value: string | undefined): boolean {
   return trimmed.toLowerCase() !== 'none'
 }
 
-export function gateStateForDocument(
-  kind: EpicDocumentKind,
-  documents: EpicDocuments | undefined,
-): GateVisualState {
-  const doc = documents?.documents.find(item => item.kind === kind)
+export function gateStateForDocument(kind: EpicDocumentKind, documents: EpicDocuments | undefined): GateVisualState {
+  const doc = documents?.documents.find((item) => item.kind === kind)
   if (doc) {
     if (doc.stale) return 'stale'
     if (doc.status === 'approved') return 'approved'
@@ -67,9 +58,7 @@ export function summarizeEpicGates(input: {
   const spec = gateStateForDocument('spec', input.documents)
   const design = gateStateForDocument('design', input.documents)
   const contract = gateStateForDocument('contract', input.documents)
-  const childCount = input.workIssues.filter(
-    issue => issue.type !== 'epic' && issue.parentId === input.epicId,
-  ).length
+  const childCount = input.workIssues.filter((issue) => issue.type !== 'epic' && issue.parentId === input.epicId).length
   const upstreamApproved = spec === 'approved' && design === 'approved' && contract === 'approved'
   const ticketsReady = upstreamApproved && childCount > 0
   return {
@@ -89,10 +78,10 @@ export function computeEpicNextStep(input: {
   isTechLead: boolean
 }): EpicNextStep {
   const docs = input.documents?.documents ?? []
-  const spec = docs.find(doc => doc.kind === 'spec')
-  const design = docs.find(doc => doc.kind === 'design')
-  const contract = docs.find(doc => doc.kind === 'contract')
-  const activeCriteria = (input.criteria ?? []).filter(item => item.status === 'active')
+  const spec = docs.find((doc) => doc.kind === 'spec')
+  const design = docs.find((doc) => doc.kind === 'design')
+  const contract = docs.find((doc) => doc.kind === 'contract')
+  const activeCriteria = (input.criteria ?? []).filter((item) => item.status === 'active')
 
   if (!spec) {
     return { stage: 'spec', kind: 'draft_spec', owner: 'pm', canAct: input.isPm }
@@ -119,7 +108,7 @@ export function computeEpicNextStep(input: {
     return { stage: 'tickets', kind: 'split_tickets', owner: 'tech_lead', canAct: input.isTechLead }
   }
 
-  const unreadyCount = input.tickets.filter(ticket => !ticket.readiness.startable).length
+  const unreadyCount = input.tickets.filter((ticket) => !ticket.readiness.startable).length
   if (unreadyCount > 0) {
     return { stage: 'tickets', kind: 'fix_readiness', owner: 'tech_lead', canAct: input.isTechLead, count: unreadyCount }
   }

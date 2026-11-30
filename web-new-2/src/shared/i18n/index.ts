@@ -29,7 +29,7 @@ void i18next
     },
   })
 
-i18next.on('languageChanged', language => {
+i18next.on('languageChanged', (language) => {
   document.documentElement.lang = language
 })
 

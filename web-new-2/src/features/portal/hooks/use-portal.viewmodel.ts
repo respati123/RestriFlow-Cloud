@@ -1,22 +1,22 @@
-import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState, useSyncExternalStore } from 'react'
+import { toast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
+import i18n from '@/shared/i18n'
 import type { ApiNode, AppNotification, WorkspaceSection } from '../models/portal.model'
-import { findRequestById, readRoute, routeUrl, type PortalRoute } from '../utils/portal-route'
 import { portalService as service } from '../services/portal.service'
+import { notificationMessage } from '../utils/notification-message.utils'
+import { findRequestById, type PortalRoute, readRoute, routeUrl } from '../utils/portal-route'
 import { portalKeys } from './portal.keys'
-import { useWorkspaceTeamViewModel } from './use-workspace-team.viewmodel'
-import { useWorkspaceSettingsViewModel } from './use-workspace-settings.viewmodel'
-import { useMcpKeysViewModel } from './use-mcp-keys.viewmodel'
-import { useNotificationsViewModel } from './use-notifications.viewmodel'
 import { useAdminUsersViewModel } from './use-admin-users.viewmodel'
 import { useAdminWorkspacesViewModel } from './use-admin-workspaces.viewmodel'
-import { useProjectsViewModel } from './use-projects.viewmodel'
-import { usePortalRealtime } from './use-portal-realtime'
 import { useAutoAcceptInvite } from './use-auto-accept-invite'
-import i18n from '@/shared/i18n'
-import { toast } from '@/components/ui/toast'
-import { notificationMessage } from '../utils/notification-message.utils'
+import { useMcpKeysViewModel } from './use-mcp-keys.viewmodel'
+import { useNotificationsViewModel } from './use-notifications.viewmodel'
+import { usePortalRealtime } from './use-portal-realtime'
+import { useProjectsViewModel } from './use-projects.viewmodel'
+import { useWorkspaceSettingsViewModel } from './use-workspace-settings.viewmodel'
+import { useWorkspaceTeamViewModel } from './use-workspace-team.viewmodel'
 
 function subscribeLocation(onStoreChange: () => void) {
   window.addEventListener('popstate', onStoreChange)
@@ -34,9 +34,7 @@ function getLocationSnapshot() {
 export function usePortalViewModel() {
   const client = useQueryClient()
   const params = new URLSearchParams(location.search)
-  const [pendingInviteToken, setPendingInviteToken] = useState(
-    location.pathname === '/invite' ? params.get('token') ?? '' : '',
-  )
+  const [pendingInviteToken, setPendingInviteToken] = useState(location.pathname === '/invite' ? (params.get('token') ?? '') : '')
   const [mode, setMode] = useState(
     location.pathname === '/join' ? 'register' : location.pathname.includes('reset-password') ? 'reset' : 'login',
   )
@@ -70,12 +68,14 @@ export function usePortalViewModel() {
     // Notifications made before links named the issue keep its id in their data, so they open the issue too.
     const issueId = typeof notification.data?.issueId === 'string' ? notification.data.issueId : ''
     const named = notification.link.includes('issue=') || !issueId
-    const link = named ? notification.link : `${notification.link}${notification.link.includes('?') ? '&' : '?'}issue=${encodeURIComponent(issueId)}`
+    const link = named
+      ? notification.link
+      : `${notification.link}${notification.link.includes('?') ? '&' : '?'}issue=${encodeURIComponent(issueId)}`
     const [path, query] = link.split('?')
     const search = query ? `?${query}` : ''
     navigate(readRoute(path, search), false, search)
   }
-  const realtime = usePortalRealtime(authenticated, me.data?.id, notification =>
+  const realtime = usePortalRealtime(authenticated, me.data?.id, (notification) =>
     toast.notify(notificationMessage(i18n.t, notification), {
       onOpen: () => {
         openNotification(notification)
@@ -92,7 +92,7 @@ export function usePortalViewModel() {
     },
   })
   // An invite link fixes the address: it is the one the invitation was sent to, so the form shows it and does not take another.
-  const inviteToken = mode === 'register' ? params.get('token') ?? '' : ''
+  const inviteToken = mode === 'register' ? (params.get('token') ?? '') : ''
   const invite = useQuery({
     queryKey: portalKeys.authInvite(inviteToken),
     queryFn: () => service.inviteEmail(inviteToken),
@@ -105,11 +105,11 @@ export function usePortalViewModel() {
     queryKey: portalKeys.workspaces,
     queryFn: ({ pageParam }) => service.workspaces(pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated,
     staleTime: 30000,
   })
-  const items = workspaces.data?.pages.flatMap(page => page.items) ?? []
+  const items = workspaces.data?.pages.flatMap((page) => page.items) ?? []
   const snapshot = useQuery({
     queryKey: portalKeys.detail(workspaceId, 'snapshot'),
     queryFn: () => service.snapshot(workspaceId),
@@ -144,7 +144,8 @@ export function usePortalViewModel() {
     if (!workspaceId) return
     navigate({ page: 'workspace', workspaceId, tab: section })
   }
-  const selected: ApiNode | null = sampleSelected ?? findRequestById(snapshot.data?.tree ?? [], route.page === 'workspace' ? route.requestId : undefined)
+  const selected: ApiNode | null =
+    sampleSelected ?? findRequestById(snapshot.data?.tree ?? [], route.page === 'workspace' ? route.requestId : undefined)
   const setSelected = (node: ApiNode | null) => {
     if (route.page !== 'workspace') return
     if (node?.id.startsWith('sample-')) {
@@ -158,7 +159,7 @@ export function usePortalViewModel() {
     setSelectedCommitId(null)
     if (route.page === 'workspace') navigate({ ...route, branchId: value }, true)
   }
-  const workspace = snapshot.data ?? items.find(item => item.id === workspaceId)
+  const workspace = snapshot.data ?? items.find((item) => item.id === workspaceId)
   const team = useWorkspaceTeamViewModel({
     workspaceId,
     authenticated,
@@ -170,20 +171,18 @@ export function usePortalViewModel() {
     queryKey: portalKeys.detail(workspaceId, 'history'),
     queryFn: ({ pageParam }) => service.history(workspaceId, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated && !!workspaceId && snapshot.isSuccess && snapshot.data?.usesBranches !== true,
     staleTime: 30000,
   })
-  const requestedBranchId = route.page === 'workspace' ? route.branchId ?? '' : ''
+  const requestedBranchId = route.page === 'workspace' ? (route.branchId ?? '') : ''
   const branches = snapshot.data?.branches ?? []
-  const branchId = branches.length
-    ? (branches.some(branch => branch.id === requestedBranchId) ? requestedBranchId : branches[0].id)
-    : ''
+  const branchId = branches.length ? (branches.some((branch) => branch.id === requestedBranchId) ? requestedBranchId : branches[0].id) : ''
   const branchHistory = useInfiniteQuery({
     queryKey: portalKeys.branchHistory(workspaceId, branchId),
     queryFn: ({ pageParam }) => service.branchHistory(workspaceId, branchId, pageParam),
     initialPageParam: null as string | null,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: authenticated && !!workspaceId && !!branchId && snapshot.data?.usesBranches === true,
     staleTime: 30000,
   })
@@ -218,7 +217,7 @@ export function usePortalViewModel() {
     authenticated,
     isAdmin: me.data?.isAdmin === true,
     active: tab === 'admin-workspaces',
-    openWorkspace: id => openWorkspace(id),
+    openWorkspace: (id) => openWorkspace(id),
   })
   const projects = useProjectsViewModel({
     workspaceId,
@@ -232,7 +231,7 @@ export function usePortalViewModel() {
   const acceptWorkspaceInvite = useMutation({
     meta: { success: 'toast.inviteAccepted' },
     mutationFn: (token: string) => service.acceptInvite(token),
-    onSuccess: async workspaceResult => {
+    onSuccess: async (workspaceResult) => {
       setPendingInviteToken('')
       openWorkspace(workspaceResult.id)
       await client.invalidateQueries({ queryKey: portalKeys.workspaces })
@@ -242,7 +241,7 @@ export function usePortalViewModel() {
   const create = useMutation({
     meta: { success: 'toast.workspaceCreated' },
     mutationFn: () => service.create(name.trim()),
-    onSuccess: async workspaceResult => {
+    onSuccess: async (workspaceResult) => {
       setCreateOpen(false)
       setName('')
       openWorkspace(workspaceResult.id)

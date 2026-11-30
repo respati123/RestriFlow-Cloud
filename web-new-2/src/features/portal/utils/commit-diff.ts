@@ -35,12 +35,12 @@ function flattenTree(nodes: ApiNode[], prefix = '', out = new Map<string, FlatNo
 
 // The diff is shown to every reader of the workspace, so it masks secrets the same way the endpoint page does.
 const maskRows = <T extends KeyValueRow | RequestBodyField>(rows: T[]): T[] =>
-  rows.map(row => (isSensitiveName(row.name) ? { ...row, value: MASKED_VALUE } : row))
+  rows.map((row) => (isSensitiveName(row.name) ? { ...row, value: MASKED_VALUE } : row))
 
 const maskResponses = (responses: ResponseExample[]): ResponseExample[] =>
-  responses.map(response => ({
+  responses.map((response) => ({
     ...response,
-    content: response.content.map(content => ({ ...content, example: redactText(content.example) })),
+    content: response.content.map((content) => ({ ...content, example: redactText(content.example) })),
   }))
 
 function serializeNode(node: ApiNode, path: string): string {
@@ -74,10 +74,7 @@ export function computeLineDiff(beforeText: string, afterText: string): DiffLine
   const n = after.length
 
   if (m * n > 20000) {
-    return [
-      ...before.map(text => ({ type: 'remove' as const, text })),
-      ...after.map(text => ({ type: 'add' as const, text })),
-    ]
+    return [...before.map((text) => ({ type: 'remove' as const, text })), ...after.map((text) => ({ type: 'add' as const, text }))]
   }
 
   const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0))
@@ -146,8 +143,8 @@ export function diffTrees(parentTree: ApiNode[], currentTree: ApiNode[]): NodeDi
         method: after.node.method,
         status: 'modified',
         lines,
-        additions: lines.filter(l => l.type === 'add').length,
-        deletions: lines.filter(l => l.type === 'remove').length,
+        additions: lines.filter((l) => l.type === 'add').length,
+        deletions: lines.filter((l) => l.type === 'remove').length,
       })
     }
   }

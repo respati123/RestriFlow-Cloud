@@ -9,25 +9,15 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
-import type { AcceptanceCriterion, DesignMappingEntry } from '../models/portal.model'
 import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
+import type { AcceptanceCriterion, DesignMappingEntry } from '../models/portal.model'
 import { EmptyView, ErrorView, RowsSkeleton } from './state.view'
 
 function coveragePillClass(covered: boolean): string {
-  return covered
-    ? 'border-success/25 bg-success/10 text-success'
-    : 'border-border bg-secondary text-muted-foreground'
+  return covered ? 'border-success/25 bg-success/10 text-success' : 'border-border bg-secondary text-muted-foreground'
 }
 
-export function EpicCriteriaView({
-  vm,
-  isPm,
-  isTechLead,
-}: {
-  vm: EpicWorkspaceViewModel
-  isPm: boolean
-  isTechLead: boolean
-}) {
+export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceViewModel; isPm: boolean; isTechLead: boolean }) {
   const { t } = useTranslation()
   const [formOpen, setFormOpen] = useState(false)
   const [editingNumber, setEditingNumber] = useState<number | null>(null)
@@ -72,7 +62,10 @@ export function EpicCriteriaView({
   }
 
   const submitForm = () => {
-    const then = thenText.split('\n').map(line => line.trim()).filter(Boolean)
+    const then = thenText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
     if (!title.trim() || !given.trim() || !when.trim() || !then.length) return
     const payload = { flow: flow.trim() || undefined, title: title.trim(), given: given.trim(), when: when.trim(), then }
     if (editingNumber !== null) {
@@ -126,43 +119,29 @@ export function EpicCriteriaView({
                           <Badge variant="outline" className="font-mono text-xs">
                             {ac.code}
                           </Badge>
-                          <CardTitle className={`min-w-0 text-sm leading-snug ${struck ? 'line-through' : ''}`}>
-                            {ac.title}
-                          </CardTitle>
-                          {ac.flow && (
-                            <FieldDescription className="text-xs">
-                              {`· ${ac.flow}`}
-                            </FieldDescription>
-                          )}
+                          <CardTitle className={`min-w-0 text-sm leading-snug ${struck ? 'line-through' : ''}`}>{ac.title}</CardTitle>
+                          {ac.flow && <FieldDescription className="text-xs">{`· ${ac.flow}`}</FieldDescription>}
                         </FieldTitle>
 
                         {struck && ac.struckReason && (
-                          <FieldDescription className="text-xs text-destructive">
-                            {ac.struckReason}
-                          </FieldDescription>
+                          <FieldDescription className="text-xs text-destructive">{ac.struckReason}</FieldDescription>
                         )}
 
                         <FieldContent className="min-w-0 gap-2 rounded-md bg-muted/40 px-3.5 py-2.5">
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">Given</FieldDescription>
-                            <CardTitle className="min-w-0 break-words text-xs leading-relaxed font-normal">
-                              {ac.given}
-                            </CardTitle>
+                            <CardTitle className="min-w-0 break-words text-xs leading-relaxed font-normal">{ac.given}</CardTitle>
                           </FieldContent>
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">When</FieldDescription>
-                            <CardTitle className="min-w-0 break-words text-xs leading-relaxed font-normal">
-                              {ac.when}
-                            </CardTitle>
+                            <CardTitle className="min-w-0 break-words text-xs leading-relaxed font-normal">{ac.when}</CardTitle>
                           </FieldContent>
                           <FieldContent className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline gap-2">
                             <FieldDescription className="text-xs font-medium">Then</FieldDescription>
                             <FieldContent className="min-w-0 gap-1">
                               {ac.then.map((outcome, outcomeIdx) => (
-                                <CardTitle
-                                  key={outcomeIdx}
-                                  className="min-w-0 break-words text-xs leading-relaxed font-normal"
-                                >
+                                // biome-ignore lint/suspicious/noArrayIndexKey: criteria from one ordered list; the number repeats across sources
+                                <CardTitle key={outcomeIdx} className="min-w-0 break-words text-xs leading-relaxed font-normal">
                                   {ac.then.length > 1 ? `• ${outcome}` : outcome}
                                 </CardTitle>
                               ))}
@@ -188,13 +167,12 @@ export function EpicCriteriaView({
                           </FieldContent>
 
                           <FieldContent className="min-w-0 gap-1.5">
-                            <FieldDescription className="text-xs font-medium">
-                              {t('projects.acMapping')}
-                            </FieldDescription>
+                            <FieldDescription className="text-xs font-medium">{t('projects.acMapping')}</FieldDescription>
                             {ac.designMapping.length > 0 ? (
                               <FieldContent className="min-w-0 gap-1">
                                 {ac.designMapping.map((entry, idx) => (
                                   <FieldDescription
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: criteria from one ordered list; the number repeats across sources
                                     key={`${entry.repo}-${idx}`}
                                     className="min-w-0 break-words font-mono text-xs leading-relaxed"
                                   >
@@ -211,23 +189,13 @@ export function EpicCriteriaView({
                         {(isPm || isTechLead) && !struck && (
                           <FieldTitle className="w-full flex-wrap justify-end gap-1.5 pt-1">
                             {isTechLead && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 cursor-pointer text-xs"
-                                onClick={() => openMap(ac)}
-                              >
+                              <Button variant="outline" size="sm" className="h-7 cursor-pointer text-xs" onClick={() => openMap(ac)}>
                                 {t('projects.mapDesignAction')}
                               </Button>
                             )}
                             {isPm && (
                               <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 cursor-pointer text-xs"
-                                  onClick={() => openEdit(ac)}
-                                >
+                                <Button variant="ghost" size="sm" className="h-7 cursor-pointer text-xs" onClick={() => openEdit(ac)}>
                                   {t('projects.editAction')}
                                 </Button>
                                 <Button
@@ -265,30 +233,32 @@ export function EpicCriteriaView({
           <FieldGroup className="gap-3">
             <Field>
               <FieldLabel>{t('projects.acFlowLabel')}</FieldLabel>
-              <Input value={flow} onChange={event => setFlow(event.target.value)} placeholder="Sign in" />
+              <Input value={flow} onChange={(event) => setFlow(event.target.value)} placeholder="Sign in" />
             </Field>
             <Field>
               <FieldLabel>{t('projects.issueTitleLabel')}</FieldLabel>
-              <Input value={title} onChange={event => setTitle(event.target.value)} data-testid="epic-ac-title-input" />
+              <Input value={title} onChange={(event) => setTitle(event.target.value)} data-testid="epic-ac-title-input" />
             </Field>
             <Field>
               <FieldLabel>Given</FieldLabel>
-              <Textarea value={given} onChange={event => setGiven(event.target.value)} rows={2} data-testid="epic-ac-given-input" />
+              <Textarea value={given} onChange={(event) => setGiven(event.target.value)} rows={2} data-testid="epic-ac-given-input" />
             </Field>
             <Field>
               <FieldLabel>When</FieldLabel>
-              <Textarea value={when} onChange={event => setWhen(event.target.value)} rows={2} data-testid="epic-ac-when-input" />
+              <Textarea value={when} onChange={(event) => setWhen(event.target.value)} rows={2} data-testid="epic-ac-when-input" />
             </Field>
             <Field>
               <FieldLabel>{t('projects.acThenLabel')}</FieldLabel>
-              <Textarea value={thenText} onChange={event => setThenText(event.target.value)} rows={3} data-testid="epic-ac-then-input" />
+              <Textarea value={thenText} onChange={(event) => setThenText(event.target.value)} rows={3} data-testid="epic-ac-then-input" />
             </Field>
             {(vm.addCriterion.error || vm.updateCriterion.error) && (
               <FieldError>{(vm.addCriterion.error ?? vm.updateCriterion.error)?.message}</FieldError>
             )}
           </FieldGroup>
           <DialogFooter>
-            <Button variant="outline" className="cursor-pointer" onClick={() => setFormOpen(false)}>{t('common.cancel')}</Button>
+            <Button variant="outline" className="cursor-pointer" onClick={() => setFormOpen(false)}>
+              {t('common.cancel')}
+            </Button>
             <Button
               className="cursor-pointer"
               disabled={vm.addCriterion.isPending || vm.updateCriterion.isPending}
@@ -301,7 +271,12 @@ export function EpicCriteriaView({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={strikeNumber !== null} onOpenChange={open => { if (!open) setStrikeNumber(null) }}>
+      <Dialog
+        open={strikeNumber !== null}
+        onOpenChange={(open) => {
+          if (!open) setStrikeNumber(null)
+        }}
+      >
         <DialogContent data-testid="epic-ac-strike-dialog">
           <DialogHeader>
             <DialogTitle>{t('projects.strikeTitle', { number: strikeNumber ?? 0 })}</DialogTitle>
@@ -310,19 +285,24 @@ export function EpicCriteriaView({
           <FieldGroup className="gap-3">
             <Field>
               <FieldLabel>{t('projects.reasonLabel')}</FieldLabel>
-              <Input value={strikeReason} onChange={event => setStrikeReason(event.target.value)} />
+              <Input value={strikeReason} onChange={(event) => setStrikeReason(event.target.value)} />
             </Field>
             {vm.strikeCriterion.error && <FieldError>{vm.strikeCriterion.error.message}</FieldError>}
           </FieldGroup>
           <DialogFooter>
-            <Button variant="outline" className="cursor-pointer" onClick={() => setStrikeNumber(null)}>{t('common.cancel')}</Button>
+            <Button variant="outline" className="cursor-pointer" onClick={() => setStrikeNumber(null)}>
+              {t('common.cancel')}
+            </Button>
             <Button
               variant="destructive"
               className="cursor-pointer"
               disabled={!strikeReason.trim() || vm.strikeCriterion.isPending}
               onClick={() => {
                 if (strikeNumber !== null) {
-                  vm.strikeCriterion.mutate({ number: strikeNumber, reason: strikeReason.trim() }, { onSuccess: () => setStrikeNumber(null) })
+                  vm.strikeCriterion.mutate(
+                    { number: strikeNumber, reason: strikeReason.trim() },
+                    { onSuccess: () => setStrikeNumber(null) },
+                  )
                 }
               }}
             >
@@ -332,7 +312,12 @@ export function EpicCriteriaView({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={mapNumber !== null} onOpenChange={open => { if (!open) setMapNumber(null) }}>
+      <Dialog
+        open={mapNumber !== null}
+        onOpenChange={(open) => {
+          if (!open) setMapNumber(null)
+        }}
+      >
         <DialogContent data-testid="epic-ac-map-dialog">
           <DialogHeader>
             <DialogTitle>{t('projects.mapDesignTitle', { number: mapNumber ?? 0 })}</DialogTitle>
@@ -340,30 +325,44 @@ export function EpicCriteriaView({
           </DialogHeader>
           <FieldGroup className="gap-3">
             {mapEntries.map((entry, idx) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: criteria from one ordered list; the number repeats across sources
               <Field key={`${entry.repo}-${idx}`} orientation="horizontal" className="items-center justify-between gap-2">
                 <FieldDescription className="font-mono text-xs text-foreground">
                   {`${entry.repo} · ${entry.component} (${entry.testLevel})`}
                 </FieldDescription>
-                <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => setMapEntries(mapEntries.filter((_, i) => i !== idx))}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() => setMapEntries(mapEntries.filter((_, i) => i !== idx))}
+                >
                   {t('common.remove')}
                 </Button>
               </Field>
             ))}
             <FieldGroup className="grid grid-cols-3 gap-2">
               <Select value={mapRepo} onValueChange={setMapRepo}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {['backend', 'web', 'mobile', 'qa', 'ui_ux'].map(item => (
-                    <SelectItem key={item} value={item}>{item}</SelectItem>
+                  {['backend', 'web', 'mobile', 'qa', 'ui_ux'].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Input value={mapComponent} onChange={event => setMapComponent(event.target.value)} placeholder="Component / file" />
+              <Input value={mapComponent} onChange={(event) => setMapComponent(event.target.value)} placeholder="Component / file" />
               <Select value={mapLevel} onValueChange={setMapLevel}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {['unit', 'integration', 'e2e', 'manual'].map(item => (
-                    <SelectItem key={item} value={item}>{item}</SelectItem>
+                  {['unit', 'integration', 'e2e', 'manual'].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -384,7 +383,9 @@ export function EpicCriteriaView({
             {vm.mapCriterion.error && <FieldError>{vm.mapCriterion.error.message}</FieldError>}
           </FieldGroup>
           <DialogFooter>
-            <Button variant="outline" className="cursor-pointer" onClick={() => setMapNumber(null)}>{t('common.cancel')}</Button>
+            <Button variant="outline" className="cursor-pointer" onClick={() => setMapNumber(null)}>
+              {t('common.cancel')}
+            </Button>
             <Button
               className="cursor-pointer"
               disabled={vm.mapCriterion.isPending}

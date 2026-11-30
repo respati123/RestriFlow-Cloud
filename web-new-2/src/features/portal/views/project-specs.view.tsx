@@ -1,8 +1,7 @@
+import { ArrowLeft, ChevronRight, Layers, Plus, Waypoints } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ChevronRight, Layers, Plus, Waypoints } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { toneChip } from '@/components/ui/tone'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldGroup } from '@/components/ui/field'
@@ -12,21 +11,18 @@ import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import type { EpicTicket, MemberOption } from '../models/portal.model'
+import { toneChip } from '@/components/ui/tone'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import {
-  gateStateForDocument,
-  summarizeEpicGates,
-  type GateVisualState,
-} from '../utils/epic-workflow.utils'
+import type { EpicTicket, MemberOption } from '../models/portal.model'
+import { type GateVisualState, gateStateForDocument, summarizeEpicGates } from '../utils/epic-workflow.utils'
 import { computeEpicProgress } from '../utils/project-issues.utils'
 import type { EpicDetailTab } from '../utils/project-url.utils'
 import { EpicContextRail } from './epic-context-rail.view'
 import { EpicCriteriaView } from './epic-criteria.view'
 import { EpicDocumentsView } from './epic-documents.view'
 import { EpicTicketsView } from './epic-tickets.view'
-import { TicketContractDialog } from './ticket-contract-dialog.view'
 import { EmptyView, ErrorView, RowsSkeleton } from './state.view'
+import { TicketContractDialog } from './ticket-contract-dialog.view'
 
 function gatePillClass(state: GateVisualState): string {
   if (state === 'approved') return 'border-success/25 bg-success/10 text-success'
@@ -35,28 +31,22 @@ function gatePillClass(state: GateVisualState): string {
   return 'border-border bg-secondary text-muted-foreground'
 }
 
-export function ProjectSpecsView({
-  vm,
-  members,
-}: {
-  vm: ProjectsViewModel
-  members: MemberOption[]
-}) {
+export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; members: MemberOption[] }) {
   const { t } = useTranslation()
   const [overviewFilter, setOverviewFilter] = useState<'all' | 'needs_action' | 'ready'>('all')
   const [epicSearch, setEpicSearch] = useState('')
   const [editingTicket, setEditingTicket] = useState<EpicTicket | null>(null)
 
-  const selectedEpic = vm.epicList.find(epic => epic.id === vm.selectedEpicId) ?? vm.epicList[0] ?? null
+  const selectedEpic = vm.epicList.find((epic) => epic.id === vm.selectedEpicId) ?? vm.epicList[0] ?? null
   const docsData = vm.epicWorkspace.documents.data
   const criteriaList = vm.epicWorkspace.criteria.data?.criteria ?? []
-  const activeCriteriaCount = criteriaList.filter(item => item.status === 'active').length
+  const activeCriteriaCount = criteriaList.filter((item) => item.status === 'active').length
   const ticketsList = vm.epicWorkspace.tickets.data?.tickets ?? []
 
   const epicRows = useMemo(() => {
     const needle = epicSearch.trim().toLowerCase()
     return vm.epicList
-      .map(epic => {
+      .map((epic) => {
         const docs = vm.epicDocumentsByEpicId.get(epic.id)
         const gates = summarizeEpicGates({
           documents: docs,
@@ -87,11 +77,7 @@ export function ProjectSpecsView({
         <FieldGroup className="items-center gap-4">
           <EmptyView title={t('projects.noEpicsTitle')} description={t('projects.noEpicsDescription')} />
           {vm.isApprover && (
-            <Button
-              className="cursor-pointer"
-              onClick={() => vm.openCreateIssue('epic')}
-              data-testid="project-specs-new-epic-empty"
-            >
+            <Button className="cursor-pointer" onClick={() => vm.openCreateIssue('epic')} data-testid="project-specs-new-epic-empty">
               {t('projects.newEpic')}
             </Button>
           )}
@@ -117,9 +103,7 @@ export function ProjectSpecsView({
                 {vm.epicList.length}
               </Badge>
             </ProjectRow>
-            <ProjectText className="text-xs text-muted-foreground">
-              {t('projects.epicsOverviewSubtitle')}
-            </ProjectText>
+            <ProjectText className="text-xs text-muted-foreground">{t('projects.epicsOverviewSubtitle')}</ProjectText>
           </ProjectStack>
 
           {vm.isApprover && (
@@ -137,7 +121,7 @@ export function ProjectSpecsView({
 
         <ProjectRow className="flex-wrap justify-between gap-2">
           <ProjectRow className="flex-wrap gap-1.5">
-            {filterButtons.map(btn => {
+            {filterButtons.map((btn) => {
               const active = overviewFilter === btn.key
               return (
                 <Button
@@ -159,7 +143,7 @@ export function ProjectSpecsView({
 
           <Input
             value={epicSearch}
-            onChange={event => setEpicSearch(event.target.value)}
+            onChange={(event) => setEpicSearch(event.target.value)}
             placeholder={t('projects.searchPlaceholder')}
             className="h-8 w-full bg-card sm:w-56"
             data-testid="epics-search-input"
@@ -197,9 +181,7 @@ export function ProjectSpecsView({
                       <Badge variant="outline" className={`font-mono text-xs font-normal ${toneChip.violet}`}>
                         {epic.featureCode ?? epic.key}
                       </Badge>
-                      <ProjectText className="truncate text-sm font-medium text-foreground">
-                        {epic.title}
-                      </ProjectText>
+                      <ProjectText className="truncate text-sm font-medium text-foreground">{epic.title}</ProjectText>
                     </ProjectRow>
                     <ProjectText className="line-clamp-1 pl-6 text-xs text-muted-foreground">
                       {epic.description || t('projects.noDescription')}
@@ -216,7 +198,10 @@ export function ProjectSpecsView({
                     <Badge variant="outline" className={`px-2 py-0 text-xs font-normal ${gatePillClass(gates.contract)}`}>
                       {t('projects.epicTabs.contract')}
                     </Badge>
-                    <Badge variant="outline" className={`px-2 py-0 text-xs font-normal ${gatePillClass(gates.ticketsReady ? 'approved' : 'empty')}`}>
+                    <Badge
+                      variant="outline"
+                      className={`px-2 py-0 text-xs font-normal ${gatePillClass(gates.ticketsReady ? 'approved' : 'empty')}`}
+                    >
                       {t('projects.readiness.ready')}
                     </Badge>
                   </ProjectRow>
@@ -226,14 +211,12 @@ export function ProjectSpecsView({
                       <ProjectText className="text-xs text-muted-foreground">
                         {t('projects.epicProgress', { done: progress.done, total: progress.total })}
                       </ProjectText>
-                      <ProjectText className="font-mono text-xs text-muted-foreground">
-                        {`${progress.percent}%`}
-                      </ProjectText>
+                      <ProjectText className="font-mono text-xs text-muted-foreground">{`${progress.percent}%`}</ProjectText>
                     </ProjectRow>
                     <ProgressBar value={progress.percent} tone={progress.percent === 100 && progress.total > 0 ? 'success' : 'primary'} />
                   </ProjectStack>
 
-                  <ProjectRow className="justify-end gap-1" onClick={event => event.stopPropagation()}>
+                  <ProjectRow className="justify-end gap-1" onClick={(event) => event.stopPropagation()}>
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -295,7 +278,7 @@ export function ProjectSpecsView({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {vm.epicList.map(epic => (
+              {vm.epicList.map((epic) => (
                 <SelectItem key={epic.id} value={epic.id}>
                   {`${epic.featureCode ?? epic.key} · ${epic.title}`}
                 </SelectItem>
@@ -331,22 +314,16 @@ export function ProjectSpecsView({
           <Badge variant="outline" className={`font-mono text-xs font-normal ${toneChip.violet}`}>
             {selectedEpic.featureCode ?? selectedEpic.key}
           </Badge>
-          <ProjectText className="text-lg font-medium text-foreground">
-            {selectedEpic.title}
-          </ProjectText>
+          <ProjectText className="text-lg font-medium text-foreground">{selectedEpic.title}</ProjectText>
         </ProjectRow>
-        {selectedEpic.description && (
-          <ProjectText className="text-xs text-muted-foreground">
-            {selectedEpic.description}
-          </ProjectText>
-        )}
+        {selectedEpic.description && <ProjectText className="text-xs text-muted-foreground">{selectedEpic.description}</ProjectText>}
       </ProjectStack>
 
       <ProjectPane className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <ProjectStack className="min-w-0 gap-4">
           <ScrollArea viewportClassName="w-full pb-1">
             <ProjectRow className="w-max gap-1 rounded-lg border border-border bg-card p-1" data-testid="epic-detail-tabs">
-              {detailTabs.map(tab => {
+              {detailTabs.map((tab) => {
                 const active = vm.epicDetailTab === tab.key
                 return (
                   <Button
@@ -378,38 +355,17 @@ export function ProjectSpecsView({
           </ScrollArea>
 
           {vm.epicDetailTab === 'spec' && (
-            <EpicDocumentsView
-              vm={vm.epicWorkspace}
-              activeKind="spec"
-              isPm={vm.isPm}
-              isTechLead={vm.isTechLead}
-            />
+            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="spec" isPm={vm.isPm} isTechLead={vm.isTechLead} />
           )}
 
-          {vm.epicDetailTab === 'criteria' && (
-            <EpicCriteriaView
-              vm={vm.epicWorkspace}
-              isPm={vm.isPm}
-              isTechLead={vm.isTechLead}
-            />
-          )}
+          {vm.epicDetailTab === 'criteria' && <EpicCriteriaView vm={vm.epicWorkspace} isPm={vm.isPm} isTechLead={vm.isTechLead} />}
 
           {vm.epicDetailTab === 'design' && (
-            <EpicDocumentsView
-              vm={vm.epicWorkspace}
-              activeKind="design"
-              isPm={vm.isPm}
-              isTechLead={vm.isTechLead}
-            />
+            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="design" isPm={vm.isPm} isTechLead={vm.isTechLead} />
           )}
 
           {vm.epicDetailTab === 'contract' && (
-            <EpicDocumentsView
-              vm={vm.epicWorkspace}
-              activeKind="contract"
-              isPm={vm.isPm}
-              isTechLead={vm.isTechLead}
-            />
+            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="contract" isPm={vm.isPm} isTechLead={vm.isTechLead} />
           )}
 
           {vm.epicDetailTab === 'tickets' && (
@@ -420,22 +376,19 @@ export function ProjectSpecsView({
               members={members}
               isTechLead={vm.isTechLead}
               onSelectIssue={vm.setSelectedIssueId}
-              onEditTicket={ticket => setEditingTicket(ticket)}
+              onEditTicket={(ticket) => setEditingTicket(ticket)}
             />
           )}
         </ProjectStack>
 
-        <EpicContextRail
-          vm={vm}
-          epic={selectedEpic}
-          members={members}
-          onSelectTab={vm.setEpicDetailTab}
-        />
+        <EpicContextRail vm={vm} epic={selectedEpic} members={members} onSelectTab={vm.setEpicDetailTab} />
       </ProjectPane>
 
       <TicketContractDialog
         open={!!editingTicket}
-        onOpenChange={open => { if (!open) setEditingTicket(null) }}
+        onOpenChange={(open) => {
+          if (!open) setEditingTicket(null)
+        }}
         ticket={editingTicket}
         allTickets={ticketsList}
         epicCriteria={criteriaList}

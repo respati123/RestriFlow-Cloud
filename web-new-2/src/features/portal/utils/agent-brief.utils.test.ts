@@ -51,6 +51,7 @@ const makeTicket = (startable: boolean): Ticket => ({
     designNotes: 'Use X25519 sealed box.',
     codeFollow: 'routes/sessions.ts',
     codeTouch: 'routes/desktop.ts',
+    // biome-ignore lint/suspicious/noThenProperty: then is the Given/When/Then field of the ticket contract the API stores
     ticketAcs: [{ given: 'Valid key', when: 'Approve called', then: ['Returns 200'] }],
     requiredTests: [{ case: 'Rejects malformed key', unhappy: true }],
     outOfScope: 'Do not touch OIDC routes.',

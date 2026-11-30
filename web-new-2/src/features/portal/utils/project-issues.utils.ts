@@ -1,23 +1,6 @@
-import type {
-  Issue,
-  IssuePriority,
-  IssueStatus,
-  IssueType,
-  MemberOption,
-  SprintWithIssues,
-  TicketRole,
-} from '../models/portal.model'
+import type { Issue, IssuePriority, IssueStatus, IssueType, MemberOption, SprintWithIssues, TicketRole } from '../models/portal.model'
 
-export type ProjectSubTab =
-  | 'issues'
-  | 'board'
-  | 'backlog'
-  | 'specs'
-  | 'productFlow'
-  | 'timeline'
-  | 'reports'
-  | 'releases'
-  | 'settings'
+export type ProjectSubTab = 'issues' | 'board' | 'backlog' | 'specs' | 'productFlow' | 'timeline' | 'reports' | 'releases' | 'settings'
 
 export type IssueQuickPreset = 'all' | 'mine' | 'active' | 'unassigned' | 'high_priority'
 export type IssueGroupBy = 'status' | 'epic' | 'priority' | 'assignee' | 'none'
@@ -75,15 +58,11 @@ export function dedupeWorkIssues(lists: ReadonlyArray<ReadonlyArray<Issue>>): Is
   return Array.from(map.values())
 }
 
-export function filterProjectIssues(
-  issues: ReadonlyArray<Issue>,
-  filters: ProjectIssueFilters,
-  currentUserId?: string,
-): Issue[] {
+export function filterProjectIssues(issues: ReadonlyArray<Issue>, filters: ProjectIssueFilters, currentUserId?: string): Issue[] {
   const preset = filters.preset ?? 'all'
   const needle = (filters.search ?? '').trim().toLowerCase()
 
-  return issues.filter(issue => {
+  return issues.filter((issue) => {
     if (issue.type === 'epic') return false
 
     if (preset === 'mine' && (!currentUserId || issue.assigneeId !== currentUserId)) return false
@@ -125,32 +104,30 @@ export function groupProjectIssues(
   if (groupBy === 'status') {
     const statusOrder: BoardColumnKey[] = ['in_progress', 'in_review', 'todo', 'done']
     return statusOrder
-      .map(col => ({
+      .map((col) => ({
         key: col,
         kind: 'status' as const,
         label: col,
         boardColumn: col,
-        issues: issues.filter(issue => boardColumnFor(issue.status) === col),
+        issues: issues.filter((issue) => boardColumnFor(issue.status) === col),
       }))
-      .filter(group => group.issues.length > 0)
+      .filter((group) => group.issues.length > 0)
   }
 
   if (groupBy === 'priority') {
-    return PRIORITY_ORDER
-      .map(priority => ({
-        key: priority,
-        kind: 'priority' as const,
-        label: priority,
-        priority,
-        issues: issues.filter(issue => issue.priority === priority),
-      }))
-      .filter(group => group.issues.length > 0)
+    return PRIORITY_ORDER.map((priority) => ({
+      key: priority,
+      kind: 'priority' as const,
+      label: priority,
+      priority,
+      issues: issues.filter((issue) => issue.priority === priority),
+    })).filter((group) => group.issues.length > 0)
   }
 
   if (groupBy === 'epic') {
     const groups: IssueGroup[] = []
     for (const epic of epics) {
-      const matching = issues.filter(issue => issue.parentId === epic.id)
+      const matching = issues.filter((issue) => issue.parentId === epic.id)
       if (matching.length > 0) {
         groups.push({
           key: epic.id,
@@ -161,8 +138,8 @@ export function groupProjectIssues(
         })
       }
     }
-    const epicIds = new Set(epics.map(e => e.id))
-    const unparented = issues.filter(issue => !issue.parentId || !epicIds.has(issue.parentId))
+    const epicIds = new Set(epics.map((e) => e.id))
+    const unparented = issues.filter((issue) => !issue.parentId || !epicIds.has(issue.parentId))
     if (unparented.length > 0) {
       groups.push({
         key: 'no_epic',
@@ -188,7 +165,7 @@ export function groupProjectIssues(
       byAssignee.set(issue.assigneeId, bucket)
     }
   }
-  const memberById = new Map(members.map(m => [m.id, m.email]))
+  const memberById = new Map(members.map((m) => [m.id, m.email]))
   for (const [assigneeId, bucket] of byAssignee.entries()) {
     groups.push({
       key: assigneeId,
@@ -211,10 +188,10 @@ export function groupProjectIssues(
 }
 
 export function computeEpicProgress(epicId: string, issues: ReadonlyArray<Issue>) {
-  const children = issues.filter(issue => issue.type !== 'epic' && issue.parentId === epicId)
+  const children = issues.filter((issue) => issue.type !== 'epic' && issue.parentId === epicId)
   const total = children.length
-  const done = children.filter(issue => boardColumnFor(issue.status) === 'done').length
-  const inProgress = children.filter(issue => {
+  const done = children.filter((issue) => boardColumnFor(issue.status) === 'done').length
+  const inProgress = children.filter((issue) => {
     const col = boardColumnFor(issue.status)
     return col === 'in_progress' || col === 'in_review'
   }).length
@@ -225,10 +202,10 @@ export function computeEpicProgress(epicId: string, issues: ReadonlyArray<Issue>
 
 export function computeSprintProgress(sprint: SprintWithIssues) {
   const total = sprint.issues.length
-  const done = sprint.issues.filter(issue => boardColumnFor(issue.status) === 'done').length
+  const done = sprint.issues.filter((issue) => boardColumnFor(issue.status) === 'done').length
   const pointsTotal = sprint.issues.reduce((sum, issue) => sum + (issue.points ?? 0), 0)
   const pointsDone = sprint.issues
-    .filter(issue => boardColumnFor(issue.status) === 'done')
+    .filter((issue) => boardColumnFor(issue.status) === 'done')
     .reduce((sum, issue) => sum + (issue.points ?? 0), 0)
   const percent = total > 0 ? Math.round((done / total) * 100) : 0
   return { total, done, pointsTotal, pointsDone, percent }

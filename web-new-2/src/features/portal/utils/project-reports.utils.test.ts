@@ -12,8 +12,20 @@ describe('project-reports.utils', () => {
   it('picks active sprint first, otherwise latest closed, otherwise earliest planned', () => {
     const plannedLate = { id: 'p2', status: 'planned' as const, startsOn: '2026-12-10', endsOn: '2026-12-20', closedAt: null }
     const plannedEarly = { id: 'p1', status: 'planned' as const, startsOn: '2026-12-01', endsOn: '2026-12-09', closedAt: null }
-    const closedOld = { id: 'c1', status: 'closed' as const, startsOn: '2026-10-01', endsOn: '2026-10-14', closedAt: '2026-10-14T12:00:00Z' }
-    const closedNew = { id: 'c2', status: 'closed' as const, startsOn: '2026-11-01', endsOn: '2026-11-14', closedAt: '2026-11-14T12:00:00Z' }
+    const closedOld = {
+      id: 'c1',
+      status: 'closed' as const,
+      startsOn: '2026-10-01',
+      endsOn: '2026-10-14',
+      closedAt: '2026-10-14T12:00:00Z',
+    }
+    const closedNew = {
+      id: 'c2',
+      status: 'closed' as const,
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-14',
+      closedAt: '2026-11-14T12:00:00Z',
+    }
     const active = { id: 'a1', status: 'active' as const, startsOn: '2026-11-15', endsOn: '2026-11-29', closedAt: null }
 
     expect(pickDefaultReportSprint([plannedLate, closedNew, active])?.id).toBe('a1')
@@ -66,7 +78,15 @@ describe('project-reports.utils', () => {
     const velocityMd = buildVelocitySummaryMarkdown(
       {
         sprints: [
-          { sprintId: 's3', name: 'Sprint 3', startsOn: '2026-11-01', endsOn: '2026-11-14', committedPoints: 20, addedPoints: 3, completedPoints: 18 },
+          {
+            sprintId: 's3',
+            name: 'Sprint 3',
+            startsOn: '2026-11-01',
+            endsOn: '2026-11-14',
+            committedPoints: 20,
+            addedPoints: 3,
+            completedPoints: 18,
+          },
         ],
         averageCompleted: 18,
       },

@@ -1,6 +1,6 @@
+import { Check, Pencil, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Pencil, Plus, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-l
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
+import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
 import {
   EPIC_DOCUMENT_OWNER,
   EPIC_DOCUMENT_SECTIONS,
@@ -19,8 +20,7 @@ import {
   type EpicDocuments,
   type EpicTicket,
 } from '../models/portal.model'
-import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
-import { isPopulatedSection, type EpicPipelineStage } from '../utils/epic-workflow.utils'
+import { type EpicPipelineStage, isPopulatedSection } from '../utils/epic-workflow.utils'
 import { ErrorView, RowsSkeleton } from './state.view'
 
 export function docBadgeClass(status: string, stale: boolean): string {
@@ -52,7 +52,7 @@ export function EpicPipelineStrip({
 }) {
   const { t } = useTranslation()
   const docs = data?.documents ?? []
-  const startableCount = tickets.filter(item => item.readiness.startable).length
+  const startableCount = tickets.filter((item) => item.readiness.startable).length
 
   const docSteps: Array<{ stage: 'spec' | 'design' | 'contract'; number: number; title: string }> = [
     { stage: 'spec', number: 1, title: t('projects.pipeline.specStep') },
@@ -62,13 +62,17 @@ export function EpicPipelineStrip({
 
   return (
     <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="epic-pipeline-strip">
-      {docSteps.map(step => {
-        const doc = docs.find(item => item.kind === step.stage)
+      {docSteps.map((step) => {
+        const doc = docs.find((item) => item.kind === step.stage)
         const blocked = data?.blocked[step.stage] ?? null
         const selected = activeStage === step.stage
         const statusLabel = doc
-          ? (doc.stale ? t('projects.docStatus.stale') : t(`projects.docStatus.${doc.status}`))
-          : (blocked ? t('projects.docStatus.blocked') : t('projects.docStatus.empty'))
+          ? doc.stale
+            ? t('projects.docStatus.stale')
+            : t(`projects.docStatus.${doc.status}`)
+          : blocked
+            ? t('projects.docStatus.blocked')
+            : t('projects.docStatus.empty')
 
         return (
           <Card
@@ -80,9 +84,7 @@ export function EpicPipelineStrip({
             data-testid={`epic-pipeline-step-${step.stage}`}
           >
             <CardContent className="flex items-center justify-between gap-2 px-0">
-              <CardTitle className={`text-sm ${selected ? 'text-selected-foreground' : ''}`}>
-                {`${step.number}. ${step.title}`}
-              </CardTitle>
+              <CardTitle className={`text-sm ${selected ? 'text-selected-foreground' : ''}`}>{`${step.number}. ${step.title}`}</CardTitle>
               <Badge variant="outline" className={docBadgeClass(doc?.status ?? 'blocked', Boolean(doc?.stale))}>
                 {statusLabel}
               </Badge>
@@ -113,9 +115,7 @@ export function EpicPipelineStrip({
               : t('projects.pipeline.ticketsNone')}
           </Badge>
         </CardContent>
-        <CardDescription className="text-xs">
-          {t('projects.pipeline.teamOwner')}
-        </CardDescription>
+        <CardDescription className="text-xs">{t('projects.pipeline.teamOwner')}</CardDescription>
       </Card>
     </FieldGroup>
   )
@@ -140,7 +140,7 @@ export function EpicDocumentsView({
   const [addSectionPicker, setAddSectionPicker] = useState('')
 
   const data = vm.documents.data
-  const doc: EpicDocument | undefined = data?.documents.find(item => item.kind === activeKind)
+  const doc: EpicDocument | undefined = data?.documents.find((item) => item.kind === activeKind)
   const blocked = data?.blocked[activeKind] ?? null
   const canAuthor = EPIC_DOCUMENT_OWNER[activeKind] === 'pm' ? isPm : isTechLead
   const sectionKeys = EPIC_DOCUMENT_SECTIONS[activeKind]
@@ -153,16 +153,16 @@ export function EpicDocumentsView({
     return <ErrorView error={vm.documents.error} retry={() => void vm.documents.refetch()} />
   }
 
-  const populatedKeys = doc
-    ? sectionKeys.filter(key => isPopulatedSection(doc.sections[key]))
-    : []
-  const emptyKeys = doc
-    ? sectionKeys.filter(key => !isPopulatedSection(doc.sections[key]))
-    : []
+  const populatedKeys = doc ? sectionKeys.filter((key) => isPopulatedSection(doc.sections[key])) : []
+  const emptyKeys = doc ? sectionKeys.filter((key) => !isPopulatedSection(doc.sections[key])) : []
 
   const statusLabel = doc
-    ? (doc.stale ? t('projects.docStatus.stale') : t(`projects.docStatus.${doc.status}`))
-    : (blocked ? t('projects.docStatus.blocked') : t('projects.docStatus.empty'))
+    ? doc.stale
+      ? t('projects.docStatus.stale')
+      : t(`projects.docStatus.${doc.status}`)
+    : blocked
+      ? t('projects.docStatus.blocked')
+      : t('projects.docStatus.empty')
 
   const openInlineEditor = (focusSectionKey?: string) => {
     setTitle(doc?.title ?? t(`projects.docKind.${activeKind}`))
@@ -171,7 +171,7 @@ export function EpicDocumentsView({
       const current = doc?.sections[key]
       initial[key] = isPopulatedSection(current) ? String(current) : ''
     }
-    const baseVisible = sectionKeys.filter(key => isPopulatedSection(doc?.sections[key]))
+    const baseVisible = sectionKeys.filter((key) => isPopulatedSection(doc?.sections[key]))
     const nextVisible = baseVisible.length > 0 ? [...baseVisible] : [sectionKeys[0]]
     if (focusSectionKey && !nextVisible.includes(focusSectionKey)) {
       nextVisible.push(focusSectionKey)
@@ -209,7 +209,7 @@ export function EpicDocumentsView({
     }
   }
 
-  const hiddenEditKeys = sectionKeys.filter(key => !visibleKeys.includes(key))
+  const hiddenEditKeys = sectionKeys.filter((key) => !visibleKeys.includes(key))
   const saving = vm.createDocument.isPending || vm.reviseDocument.isPending
   const editorError = vm.createDocument.error ?? vm.reviseDocument.error
 
@@ -218,9 +218,7 @@ export function EpicDocumentsView({
       <ProjectRow className="flex-wrap justify-between gap-3 border-b border-border/70 px-6 py-4">
         <ProjectStack className="min-w-0 flex-1 gap-1">
           <ProjectRow className="flex-wrap gap-2">
-            <ProjectText className="text-base font-medium text-foreground">
-              {doc?.title ?? t(`projects.docKind.${activeKind}`)}
-            </ProjectText>
+            <ProjectText className="text-base font-medium text-foreground">{doc?.title ?? t(`projects.docKind.${activeKind}`)}</ProjectText>
             <Badge variant="outline" className={docBadgeClass(doc?.status ?? (blocked ? 'blocked' : 'empty'), Boolean(doc?.stale))}>
               {statusLabel}
             </Badge>
@@ -288,13 +286,7 @@ export function EpicDocumentsView({
             <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
               {t('common.cancel')}
             </Button>
-            <Button
-              size="sm"
-              className="cursor-pointer"
-              disabled={saving}
-              onClick={saveDocument}
-              data-testid="epic-doc-save-button"
-            >
+            <Button size="sm" className="cursor-pointer" disabled={saving} onClick={saveDocument} data-testid="epic-doc-save-button">
               {saving ? t('common.saving') : t('projects.saveChanges')}
             </Button>
           </ProjectRow>
@@ -314,19 +306,17 @@ export function EpicDocumentsView({
             <FieldLabel className="text-xs">{t('projects.issueTitleLabel')}</FieldLabel>
             <Input
               value={title}
-              onChange={event => setTitle(event.target.value)}
+              onChange={(event) => setTitle(event.target.value)}
               className="max-w-xl"
               data-testid="epic-doc-title-input"
             />
           </Field>
 
           <ProjectStack className="max-w-3xl gap-4">
-            {visibleKeys.map(key => (
+            {visibleKeys.map((key) => (
               <Field key={key}>
                 <ProjectRow className="justify-between gap-2">
-                  <FieldLabel className="text-xs text-muted-foreground">
-                    {t(`projects.docSection.${key}`)}
-                  </FieldLabel>
+                  <FieldLabel className="text-xs text-muted-foreground">{t(`projects.docSection.${key}`)}</FieldLabel>
                   {visibleKeys.length > 1 && (
                     <Button
                       type="button"
@@ -334,8 +324,8 @@ export function EpicDocumentsView({
                       size="sm"
                       className="h-6 cursor-pointer gap-1 px-1.5 text-xs text-muted-foreground"
                       onClick={() => {
-                        setSections(prev => ({ ...prev, [key]: '' }))
-                        setVisibleKeys(prev => prev.filter(item => item !== key))
+                        setSections((prev) => ({ ...prev, [key]: '' }))
+                        setVisibleKeys((prev) => prev.filter((item) => item !== key))
                       }}
                     >
                       <X className="size-3" />
@@ -345,7 +335,7 @@ export function EpicDocumentsView({
                 </ProjectRow>
                 <Textarea
                   value={sections[key] ?? ''}
-                  onChange={event => setSections({ ...sections, [key]: event.target.value })}
+                  onChange={(event) => setSections({ ...sections, [key]: event.target.value })}
                   rows={3}
                   className="text-sm leading-relaxed"
                   data-testid={`epic-doc-section-${key}`}
@@ -358,9 +348,9 @@ export function EpicDocumentsView({
             <ProjectRow className="flex-wrap gap-2 pt-1">
               <Select
                 value={addSectionPicker}
-                onValueChange={key => {
+                onValueChange={(key) => {
                   if (!visibleKeys.includes(key)) {
-                    setVisibleKeys(prev => [...prev, key])
+                    setVisibleKeys((prev) => [...prev, key])
                   }
                   setAddSectionPicker('')
                 }}
@@ -369,8 +359,10 @@ export function EpicDocumentsView({
                   <SelectValue placeholder={t('projects.docEditor.addSectionPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {hiddenEditKeys.map(key => (
-                    <SelectItem key={key} value={key}>{t(`projects.docSection.${key}`)}</SelectItem>
+                  {hiddenEditKeys.map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {t(`projects.docSection.${key}`)}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -383,12 +375,7 @@ export function EpicDocumentsView({
             <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
               {t('common.cancel')}
             </Button>
-            <Button
-              size="sm"
-              className="cursor-pointer"
-              disabled={saving}
-              onClick={saveDocument}
-            >
+            <Button size="sm" className="cursor-pointer" disabled={saving} onClick={saveDocument}>
               {saving ? t('common.saving') : t('projects.saveChanges')}
             </Button>
           </ProjectRow>
@@ -414,7 +401,7 @@ export function EpicDocumentsView({
                   <ProjectText className="mr-1 text-xs font-medium text-muted-foreground">
                     {t('projects.docEditor.outlineLabel')}
                   </ProjectText>
-                  {populatedKeys.map(key => (
+                  {populatedKeys.map((key) => (
                     <Button
                       key={key}
                       type="button"
@@ -432,21 +419,13 @@ export function EpicDocumentsView({
               )}
 
               {populatedKeys.length === 0 ? (
-                <ProjectText className="py-4 text-sm text-muted-foreground">
-                  {t('projects.docEditor.allSectionsEmpty')}
-                </ProjectText>
+                <ProjectText className="py-4 text-sm text-muted-foreground">{t('projects.docEditor.allSectionsEmpty')}</ProjectText>
               ) : (
                 <ProjectStack className="max-w-3xl gap-5">
                   {populatedKeys.map((key, idx) => (
-                    <ProjectStack
-                      key={key}
-                      id={`epic-doc-anchor-${key}`}
-                      className="gap-1.5"
-                    >
+                    <ProjectStack key={key} id={`epic-doc-anchor-${key}`} className="gap-1.5">
                       {idx > 0 && <Separator className="mb-3" />}
-                      <ProjectText className="text-xs font-medium text-muted-foreground">
-                        {t(`projects.docSection.${key}`)}
-                      </ProjectText>
+                      <ProjectText className="text-xs font-medium text-muted-foreground">{t(`projects.docSection.${key}`)}</ProjectText>
                       <ProjectText className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
                         {doc.sections[key]}
                       </ProjectText>
