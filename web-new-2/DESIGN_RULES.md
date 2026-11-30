@@ -66,6 +66,8 @@ Radius.
 - Full (`rounded-full`): badges, count dots, and member avatars (initials in a neutral circle, used in discussions). Avatars never stack or fan out.
 - Shadcn primitives keep 4px on menu rows and 2px on close and tooltip marks. Do not add other radii.
 
+Tables. Use `DataTable` and `DataCellText` from `components/ui/data-table.tsx`. Header text is 14px medium with a rule under it, rows are separated by a 1px rule, and there is no zebra or hover fill. Two-line cells (name and detail) use `DataCellText`.
+
 Spacing. Use the 4px scale: `gap-1` to `gap-6`, `p-3`, `p-4`, `p-6`. Side panels and summary cards use 16px padding. Auth cards use 20px on mobile and 24px from `sm`.
 
 Elevation.
