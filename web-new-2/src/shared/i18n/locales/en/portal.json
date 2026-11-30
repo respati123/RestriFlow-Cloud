@@ -360,7 +360,9 @@
     "tabUnreadCount": "Unread ({{count}})",
     "markRead": "Mark as read",
     "tabGeneral": "General",
-    "tabMentions": "Mentions"
+    "tabMentions": "Mentions",
+    "refresh": "Refresh",
+    "unreadShort": "{{count}} unread"
   },
   "role": {
     "editor": "editor",

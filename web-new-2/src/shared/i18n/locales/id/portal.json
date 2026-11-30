@@ -360,7 +360,9 @@
     "tabUnreadCount": "Belum dibaca ({{count}})",
     "markRead": "Tandai sudah dibaca",
     "tabGeneral": "Umum",
-    "tabMentions": "Mention"
+    "tabMentions": "Mention",
+    "refresh": "Muat ulang",
+    "unreadShort": "{{count}} belum dibaca"
   },
   "role": {
     "editor": "editor",

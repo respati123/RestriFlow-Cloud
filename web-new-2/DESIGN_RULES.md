@@ -70,6 +70,7 @@ Elevation.
 - `shadow-lg`: dialogs and sheets.
 - `shadow-md`: popovers and selects.
 - Cards and rows: `shadow-none` with a 1px border.
+- Notification cards in the notification panel: `shadow-xs`, `shadow-sm` on hover, with the 1px border.
 
 Motion, in milliseconds.
 
