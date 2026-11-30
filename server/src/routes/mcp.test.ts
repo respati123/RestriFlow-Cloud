@@ -317,8 +317,9 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       const malformed = await http.mcp(secret, 'resources/read', { uri: 'https://example.test/x' })
 
       expect(listed.resources).toEqual([])
-      expect(read.json).toMatchObject({ error: { code: -32002 } })
-      expect(malformed.json).toMatchObject({ error: { code: -32002 } })
+      // MCP 2025-11-25 answers an unknown resource with invalid params (-32602); the SDK follows it.
+      expect(read.json).toMatchObject({ error: { code: -32602 } })
+      expect(malformed.json).toMatchObject({ error: { code: -32602 } })
     })
   })
 })

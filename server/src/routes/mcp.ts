@@ -1,4 +1,5 @@
 import type { SQL } from 'bun'
+import { type CallToolResult, McpServer, ProtocolError, ResourceTemplate, WebStandardStreamableHTTPServerTransport, type StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { isRecord } from '@/lib/validation'
@@ -11,7 +12,7 @@ import { appActorOf, APPS } from '@/services/app-integrations'
 import { broadcastPlanningChange, type PlanningScope } from '@/services/events'
 import { type AudienceTarget, commentTarget, planningAudience } from '@/services/planning-audience'
 import { addMcpChecklistItem, listMcpIssues, commentMcpIssue, draftMcpIssue, getMcpActiveSprint, guideIsFresh, listMcpBacklog, readMcpGuide, readMcpIssue, setMcpChecklistItemDone, updateMcpSubtaskStatus, writeMcpStoryDetails } from '@/services/mcp-access'
-import { promptsFor, serverInstructions } from '@/services/mcp-guides'
+import { type GuidePrompt, promptsFor, serverInstructions } from '@/services/mcp-guides'
 import {
   addMcpCriterion,
   addMcpSubtask,
@@ -599,27 +600,10 @@ function errorResponse(id: RpcRequest['id'], code: number, message: string, { st
 }
 
 // The text block keeps the plain JSON for older clients. structuredContent must be an object, so a list is wrapped.
-function textResult(value: unknown, isError = false) {
-  const content = [{ type: 'text', text: JSON.stringify(value) }]
+function textResult(value: unknown, isError = false): CallToolResult {
+  const content = [{ type: 'text' as const, text: JSON.stringify(value) }]
   if (isError) return { content, isError }
   return { content, structuredContent: isRecord(value) ? value : Array.isArray(value) ? { items: value } : { value }, isError }
-}
-
-function toolList(principal: McpPrincipal) {
-  return principal.tools
-    .filter((name) => name in tools)
-    .map((name) => ({
-      name,
-      title: tools[name].title,
-      description: tools[name].description,
-      inputSchema: { type: 'object', properties: tools[name].properties, required: tools[name].required, additionalProperties: false },
-      annotations: annotationsFor(name),
-    }))
-}
-
-function negotiatedVersion(params: unknown): string {
-  const requested = isRecord(params) ? params.protocolVersion : undefined
-  return typeof requested === 'string' && SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[0]
 }
 
 async function authenticate(ctx: AppContext, request: Request, id: RpcRequest['id']): Promise<McpPrincipal | Response> {
@@ -628,6 +612,17 @@ async function authenticate(ctx: AppContext, request: Request, id: RpcRequest['i
   } catch (error) {
     if (!(error instanceof AppError)) throw error
     return errorResponse(id, RPC.unauthorized, error.message, { status: error.status, data: { code: error.code }, headers: { 'WWW-Authenticate': 'Bearer realm="api-documentation", error="invalid_token"' } })
+  }
+}
+
+// Older clients send only the protocol version, and an unknown one falls back to the first supported version.
+function initializeParams(params: Args): Args {
+  const requested = params.protocolVersion
+  return {
+    ...params,
+    protocolVersion: typeof requested === 'string' && SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[0],
+    clientInfo: isRecord(params.clientInfo) ? params.clientInfo : { name: 'client', version: '0' },
+    capabilities: isRecord(params.capabilities) ? params.capabilities : {},
   }
 }
 
@@ -653,87 +648,18 @@ export async function handleMcpRequest(ctx: AppContext, request: Request, method
   }
   // A notification has no id and never gets an answer.
   if (!('id' in body)) return new Response(null, { status: 202, headers: { 'Cache-Control': 'no-store' } })
-  const params = isRecord(rpc.params) ? rpc.params : {}
-
-  switch (rpc.method) {
-    case 'ping':
-      return rpcResponse({ jsonrpc: '2.0', id, result: {} })
-    case 'initialize':
-      return rpcResponse({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: negotiatedVersion(rpc.params),
-          capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
-          serverInfo: { name: 'api-documentation-cloud', title: 'API Documentation cloud', version: '1.1.0' },
-          instructions: serverInstructions(principal.roles),
-        },
-      })
-    case 'prompts/list':
-      return rpcResponse({ jsonrpc: '2.0', id, result: { prompts: promptsFor(principal.roles).map(({ text: _text, ...prompt }) => prompt) } })
-    case 'prompts/get':
-      return getPrompt(principal, id, params)
-    case 'resources/list':
-      return rpcResponse({ jsonrpc: '2.0', id, result: { resources: await listMcpDocumentResources(ctx.db, principal) } })
-    case 'resources/templates/list':
-      return rpcResponse({ jsonrpc: '2.0', id, result: { resourceTemplates: [{ uriTemplate: DOCUMENT_URI_TEMPLATE, name: 'Planning document', title: 'Planning document', description: 'A BRD or PRD of a workspace, as markdown.', mimeType: 'text/markdown' }] } })
-    case 'resources/read':
-      return readResource(ctx, principal, id, params)
-    case 'tools/list':
-      return rpcResponse({ jsonrpc: '2.0', id, result: { tools: [...toolList(principal), ...(await appToolList(ctx, principal))] } })
-    case 'tools/call':
-      if (typeof params.name === 'string' && appOfTool(params.name)) return callAppTool(ctx, principal, id, params)
-      return callTool(ctx, principal, id, params)
-    default:
-      return errorResponse(id, RPC.methodNotFound, 'Method not found.')
-  }
-}
-
-function getPrompt(principal: McpPrincipal, id: RpcRequest['id'], params: Args): Response {
-  const prompt = promptsFor(principal.roles).find((item) => item.name === params.name)
-  if (!prompt) return errorResponse(id, RPC.invalidParams, 'Prompt not found.')
-  const values = isRecord(params.arguments) ? Object.fromEntries(Object.entries(params.arguments).map(([key, value]) => [key, String(value)])) : {}
-  if (prompt.arguments.some((argument) => argument.required && !values[argument.name])) return errorResponse(id, RPC.invalidParams, 'Prompt arguments are missing.')
-  return rpcResponse({ jsonrpc: '2.0', id, result: { description: prompt.description, messages: [{ role: 'user', content: { type: 'text', text: prompt.text(values) } }] } })
-}
-
-async function readResource(ctx: AppContext, principal: McpPrincipal, id: RpcRequest['id'], params: Args): Promise<Response> {
+  const server = await mcpServerFor(ctx, principal)
+  if (rpc.method === 'initialize') body = { ...(body as Args), params: initializeParams(isRecord(rpc.params) ? rpc.params : {}) }
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
+  await server.connect(transport)
   try {
-    return rpcResponse({ jsonrpc: '2.0', id, result: { contents: await readMcpDocumentResource(ctx.db, principal, params.uri) } })
-  } catch (error) {
-    if (!(error instanceof AppError)) throw error
-    return errorResponse(id, RPC.resourceNotFound, 'Resource not found.', { data: { uri: params.uri, code: error.code } })
-  }
-}
-
-async function callTool(ctx: AppContext, principal: McpPrincipal, id: RpcRequest['id'], params: Args): Promise<Response> {
-  const name = params.name
-  if (typeof name !== 'string' || !(name in tools)) return errorResponse(id, RPC.invalidParams, 'Tool name or arguments are invalid.')
-  const tool = name as McpTool
-  const args = isRecord(params.arguments) ? params.arguments : {}
-  const ok = (value: unknown) => rpcResponse({ jsonrpc: '2.0', id, result: textResult(value) })
-  const refused = (value: unknown) => rpcResponse({ jsonrpc: '2.0', id, result: textResult(value, true) })
-  const write = MCP_WRITES[tool]
-  // The playbook is the agent's mandatory context. A refused write carries it, and reading it here counts.
-  if (write && principal.tools.includes(tool) && !guideIsFresh(principal)) {
-    const error = new AppError('MCP_GUIDE_REQUIRED')
-    return refused({ code: error.code, error: error.message, guide: await readMcpGuide(ctx.db, principal) })
-  }
-  const replayId = REPLAYABLE.has(tool) && typeof args.clientRequestId === 'string' && args.clientRequestId.length > 0 && args.clientRequestId.length <= 100 ? args.clientRequestId : null
-  try {
-    if (replayId && !(await reserveMcpReplay(ctx.db, principal.keyId, tool, replayId))) {
-      const stored = await findMcpReplay(ctx.db, principal.keyId, tool, replayId)
-      if (!stored) throw new AppError('MCP_REQUEST_IN_PROGRESS')
-      return ok(stored.result)
-    }
-    const result = await runTool(ctx, principal, tool, args, replayId)
-    if (write && typeof args.workspaceId === 'string')
-      broadcastPlanningChange(ctx, args.workspaceId, write.scope, principal.userId, await planningAudience(ctx.db, args.workspaceId, write.target(args)))
-    return ok(result)
-  } catch (error) {
-    // The details name what to fix: missing sections, the approval a step waits for, failing readiness items.
-    if (error instanceof AppError) return refused({ code: error.code, error: error.message, ...(error.details === undefined ? {} : { details: error.details }) })
-    throw error
+    // Older clients send only application/json, which the SDK refuses with 406. The body is already read, so the request is rebuilt from it.
+    const headers = new Headers(request.headers)
+    headers.set('Accept', 'application/json, text/event-stream')
+    const forwarded = new Request(request.url, { method: 'POST', headers, body: JSON.stringify(body) })
+    return await transport.handleRequest(forwarded, { parsedBody: body })
+  } finally {
+    await server.close()
   }
 }
 
@@ -824,25 +750,153 @@ async function appToolList(ctx: AppContext, principal: McpPrincipal) {
   return listed
 }
 
-async function callAppTool(ctx: AppContext, principal: McpPrincipal, id: RpcRequest['id'], params: Args): Promise<Response> {
-  const name = String(params.name)
+async function callAppTool(ctx: AppContext, principal: McpPrincipal, name: string, args: Args): Promise<unknown> {
   const app = appOfTool(name) as AppName
-  const args = isRecord(params.arguments) ? { ...params.arguments } : {}
-  const refused = (value: unknown) => rpcResponse({ jsonrpc: '2.0', id, result: textResult(value, true) })
+  const forwarded = { ...args }
   try {
     if (!ctx.apps.enabled(app)) throw new AppError('APP_NOT_CONFIGURED')
     if (BLOCKED_APP_TOOLS.has(name)) throw new AppError('MCP_PERMISSION_DENIED')
     const tools = await appToolsOf(ctx, app, principal)
     const readOnly = tools.find((tool) => `${APP_PREFIX[app]}${tool.name}` === name)?.annotations?.readOnlyHint === true
-    const workspaceId = await requireAppWorkspace(ctx.db, principal, app, args.workspaceId, !readOnly)
+    const workspaceId = await requireAppWorkspace(ctx.db, principal, app, forwarded.workspaceId, !readOnly)
     // A tool that names a project may only touch a project linked to this workspace.
-    if (typeof args.projectId === 'string' && !(await findAppLink(ctx.db, workspaceId, app, args.projectId))) throw new AppError('APP_PROJECT_NOT_LINKED')
-    delete args.workspaceId
-    const answer = await ctx.apps.mcp(app, await appActorOf(ctx.db, principal.userId), 'tools/call', { name: name.slice(APP_PREFIX[app].length), arguments: args })
-    if (answer.error) return refused({ code: 'APP_TOOL_FAILED', error: answer.error.message })
-    return rpcResponse({ jsonrpc: '2.0', id, result: answer.result })
+    if (typeof forwarded.projectId === 'string' && !(await findAppLink(ctx.db, workspaceId, app, forwarded.projectId))) throw new AppError('APP_PROJECT_NOT_LINKED')
+    delete forwarded.workspaceId
+    const answer = await ctx.apps.mcp(app, await appActorOf(ctx.db, principal.userId), 'tools/call', { name: name.slice(APP_PREFIX[app].length), arguments: forwarded })
+    if (answer.error) return textResult({ code: 'APP_TOOL_FAILED', error: answer.error.message }, true)
+    return answer.result
   } catch (error) {
-    if (error instanceof AppError) return refused({ code: error.code, error: error.message })
+    if (error instanceof AppError) return textResult({ code: error.code, error: error.message }, true)
     throw error
   }
+}
+
+// The services check their own arguments and answer with their own messages, so the SDK only needs the shape of each tool.
+function passThroughSchema(jsonSchema: Record<string, unknown>): StandardSchemaWithJSON<unknown> {
+  const standard = {
+    version: 1,
+    vendor: 'api-documentation',
+    validate: (value: unknown) => ({ value }),
+    jsonSchema: { input: () => jsonSchema, output: () => jsonSchema },
+  }
+  return { '~standard': standard } as unknown as StandardSchemaWithJSON<unknown>
+}
+
+// The tools this key may use, as they are listed. Calls to others are still answered, with the permission refusal.
+function toolList(principal: McpPrincipal) {
+  return principal.tools
+    .filter((name) => name in tools)
+    .map((name) => ({ name, title: tools[name].title, description: tools[name].description, inputSchema: inputSchemaOf(name), annotations: annotationsFor(name) }))
+}
+
+function inputSchemaOf(tool: McpTool): Record<string, unknown> {
+  return { type: 'object', properties: tools[tool].properties, required: tools[tool].required, additionalProperties: false }
+}
+
+type ToolOutcome = { value: unknown; isError: boolean }
+
+// One portal tool call: the guide check, the replay of a retried write, the run, and the broadcast after a write.
+async function runToolCall(ctx: AppContext, principal: McpPrincipal, tool: McpTool, args: Args): Promise<ToolOutcome> {
+  const write = MCP_WRITES[tool]
+  // The playbook is the agent's mandatory context. A refused write carries it, and reading it here counts.
+  if (write && principal.tools.includes(tool) && !guideIsFresh(principal)) {
+    const error = new AppError('MCP_GUIDE_REQUIRED')
+    return { value: { code: error.code, error: error.message, guide: await readMcpGuide(ctx.db, principal) }, isError: true }
+  }
+  const replayId = REPLAYABLE.has(tool) && typeof args.clientRequestId === 'string' && args.clientRequestId.length > 0 && args.clientRequestId.length <= 100 ? args.clientRequestId : null
+  try {
+    if (replayId && !(await reserveMcpReplay(ctx.db, principal.keyId, tool, replayId))) {
+      const stored = await findMcpReplay(ctx.db, principal.keyId, tool, replayId)
+      if (!stored) throw new AppError('MCP_REQUEST_IN_PROGRESS')
+      return { value: stored.result, isError: false }
+    }
+    const result = await runTool(ctx, principal, tool, args, replayId)
+    if (write && typeof args.workspaceId === 'string')
+      broadcastPlanningChange(ctx, args.workspaceId, write.scope, principal.userId, await planningAudience(ctx.db, args.workspaceId, write.target(args)))
+    return { value: result, isError: false }
+  } catch (error) {
+    // The details name what to fix: missing sections, the approval a step waits for, failing readiness items.
+    if (error instanceof AppError) return { value: { code: error.code, error: error.message, ...(error.details === undefined ? {} : { details: error.details }) }, isError: true }
+    throw error
+  }
+}
+
+function promptResult(prompt: GuidePrompt, args: Args | undefined) {
+  const values = Object.fromEntries(Object.entries(args ?? {}).map(([key, value]) => [key, String(value)]))
+  if (prompt.arguments.some((argument) => argument.required && !values[argument.name])) throw new ProtocolError(RPC.invalidParams, 'Prompt arguments are missing.')
+  return { description: prompt.description, messages: [{ role: 'user' as const, content: { type: 'text' as const, text: prompt.text(values) } }] }
+}
+
+function promptArgumentsSchema(prompt: GuidePrompt): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: Object.fromEntries(prompt.arguments.map((argument) => [argument.name, { type: 'string', description: argument.description }])),
+    required: prompt.arguments.filter((argument) => argument.required).map((argument) => argument.name),
+  }
+}
+
+// One MCP server per request, built from the key that made it: the tools, prompts, and documents it may use.
+async function mcpServerFor(ctx: AppContext, principal: McpPrincipal): Promise<McpServer> {
+  const server = new McpServer(
+    { name: 'api-documentation-cloud', title: 'API Documentation cloud', version: '1.1.0' },
+    {
+      instructions: serverInstructions(principal.roles),
+      // Advertised as before, whatever the key holds, so clients that check these up front keep working.
+      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
+    },
+  )
+  // Every portal tool answers a call, so a key that may not use one gets the same refusal as before. Only the list is per key.
+  for (const name of Object.keys(tools) as McpTool[]) {
+    const tool = name
+    server.registerTool(
+      tool,
+      { title: tools[tool].title, description: tools[tool].description, inputSchema: passThroughSchema(inputSchemaOf(tool)), annotations: annotationsFor(tool) },
+      async (args) => {
+        const outcome = await runToolCall(ctx, principal, tool, isRecord(args) ? args : {})
+        return textResult(outcome.value, outcome.isError)
+      },
+    )
+  }
+  // Every app tool answers a call, as portal tools do; the list below holds only what this key may see.
+  for (const app of APPS) {
+    if (!ctx.apps.enabled(app)) continue
+    let all: AppTool[]
+    try {
+      all = await appToolsOf(ctx, app, principal)
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error
+      continue
+    }
+    for (const tool of all) {
+      const name = `${APP_PREFIX[app]}${tool.name}`
+      server.registerTool(
+        name,
+        { title: tool.title, description: tool.description, inputSchema: passThroughSchema(tool.inputSchema ?? { type: 'object', properties: {} }), annotations: tool.annotations },
+        async (args) => (await callAppTool(ctx, principal, name, isRecord(args) ? args : {})) as CallToolResult,
+      )
+    }
+  }
+  const appTools = await appToolList(ctx, principal)
+  const listed = [...toolList(principal), ...appTools]
+  server.server.setRequestHandler('tools/list', () => ({ tools: listed as never }))
+  for (const prompt of promptsFor(principal.roles)) {
+    server.registerPrompt(prompt.name, { title: prompt.title, description: prompt.description, argsSchema: passThroughSchema(promptArgumentsSchema(prompt)) }, async (args) =>
+      promptResult(prompt, isRecord(args) ? (args as Args) : undefined),
+    )
+  }
+  server.registerResource(
+    'planning-document',
+    new ResourceTemplate(DOCUMENT_URI_TEMPLATE, { list: async () => ({ resources: await listMcpDocumentResources(ctx.db, principal) }) }),
+    { title: 'Planning document', description: 'A BRD or PRD of a workspace, as markdown.', mimeType: 'text/markdown' },
+    async (uri) => {
+      try {
+        return { contents: await readMcpDocumentResource(ctx.db, principal, uri.toString()) }
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error
+        // The SDK turns a -32002 error that carries data.uri into -32602, so the URI goes under another key.
+        throw new ProtocolError(RPC.resourceNotFound, 'Resource not found.', { requested: uri.toString(), code: error.code })
+      }
+    },
+  )
+  return server
 }
