@@ -282,7 +282,7 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
               <FieldTitle role="heading" aria-level={1} className="text-2xl/8 tracking-tight">
                 {vm.workspaceId || globalSection ? section.title : t('shell.workspaces')}
               </FieldTitle>
-              <FieldDescription className="max-w-2xl text-base/6">
+              <FieldDescription className="max-w-2xl text-sm/5 text-muted-foreground">
                 {vm.workspaceId || globalSection ? section.description : t('shell.openWorkspaceDescription')}
               </FieldDescription>
             </FieldGroup>
