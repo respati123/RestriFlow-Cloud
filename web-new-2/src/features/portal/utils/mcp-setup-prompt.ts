@@ -1,10 +1,10 @@
-export const MCP_SERVER_NAME = 'api-documentation-cloud'
+export const MCP_SERVER_NAME = 'restriflow'
 
 // One prompt for any MCP-capable agent. The agent picks its own command or config format,
 // so the same text works for Claude Code, Codex, and other agents.
 export function mcpSetupPrompt(endpoint: string, secret: string): string {
   return [
-    `Connect this agent to the API Documentation Cloud MCP server, then check that it works. Do not change any other MCP server.`,
+    `Connect this agent to the RestriFlow MCP server, then check that it works. Do not change any other MCP server.`,
     ``,
     `Server name: ${MCP_SERVER_NAME}`,
     `Endpoint: ${endpoint}`,
