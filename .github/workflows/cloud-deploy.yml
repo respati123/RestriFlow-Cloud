@@ -1,4 +1,5 @@
 name: Cloud Deploy
+run-name: deploy-v${{ inputs.version }}
 
 on:
   workflow_dispatch:
@@ -119,7 +120,8 @@ jobs:
           fi
       - name: Copy compose file and production environment
         run: |
-          ssh -i ~/.ssh/id_deploy "$VPS" "mkdir -p ~/api-docs-cloud/secrets && chmod 700 ~/api-docs-cloud/secrets"
+          # Secret files are read-only (444) after each deploy, so scp cannot overwrite them; make them writable again first.
+          ssh -i ~/.ssh/id_deploy "$VPS" "mkdir -p ~/api-docs-cloud/secrets && chmod 700 ~/api-docs-cloud/secrets && (chmod 600 ~/api-docs-cloud/secrets/* 2>/dev/null || true)"
           scp -i ~/.ssh/id_deploy docker-compose.prod.yml "$VPS:~/api-docs-cloud/"
           scp -i ~/.ssh/id_deploy "$RUNNER_TEMP/compose.env" "$VPS:~/api-docs-cloud/.env"
           if [ -d "$RUNNER_TEMP/production-secrets" ]; then
