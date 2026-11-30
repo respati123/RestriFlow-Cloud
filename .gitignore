@@ -9,3 +9,8 @@ dist/
 release/
 postman-rea-evidence.json
 web/.agents/skills/impeccable/scripts/bin/
+
+# Local scratch: design explorations and notes that are not part of the project
+server/docs/
+web-new-2/prototypes/
+web-new-2/unslop-ui-design/
