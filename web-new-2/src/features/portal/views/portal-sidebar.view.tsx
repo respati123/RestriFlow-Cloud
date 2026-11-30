@@ -13,13 +13,13 @@ import {
   Search,
   Settings,
   UserCog,
-  UserRound,
   Users,
   Waypoints,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ProductMark } from '@/components/product-mark'
+import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -93,7 +93,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
   }
 
   return (
-    <Sidebar collapsible="icon" data-testid="portal-sidebar">
+    <Sidebar collapsible="icon" className="dark text-sidebar-foreground" data-testid="portal-sidebar">
       <SidebarHeader className="gap-2 p-2">
         <SidebarMenu>
           <SidebarMenuItem>
@@ -317,7 +317,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                   className="group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
                   data-testid="portal-account-menu-trigger"
                 >
-                  <UserRound className="size-4 shrink-0" aria-hidden="true" />
+                  <Avatar name={vm.me.data?.email ?? ''} size="sm" className="size-6 text-[10px]" />
                   <SidebarMenuLabel className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">
                     {vm.me.data?.email}
                   </SidebarMenuLabel>
@@ -498,7 +498,7 @@ function WorkspaceSectionGroup({
             </SidebarMenuButton>
           </PopoverTrigger>
           <PopoverContent side="right" align="start" className="w-60">
-            <FieldDescription className="px-2 py-1 text-xs font-medium text-foreground">{label}</FieldDescription>
+            <FieldDescription className="px-2 py-1 text-xs font-medium text-sidebar-foreground/70">{label}</FieldDescription>
             <FieldGroup className="gap-1">
               {sections.map((section) => {
                 return (
