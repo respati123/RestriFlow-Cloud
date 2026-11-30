@@ -251,7 +251,9 @@ export function NotificationsMenu({
           >
             {t('notif.markAllRead')}
           </Button>
-          <ProjectText className="text-xs/4 text-muted-foreground tabular-nums">{t('notif.unreadShort', { count: unreadCount })}</ProjectText>
+          <ProjectText className="text-xs/4 text-muted-foreground tabular-nums">
+            {t('notif.unreadShort', { count: unreadCount })}
+          </ProjectText>
         </ProjectRow>
       </PopoverContent>
     </Popover>
