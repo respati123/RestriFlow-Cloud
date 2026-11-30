@@ -22,7 +22,8 @@ describe.skipIf(!databaseEnabled)('project settings', () => {
     await world.db`INSERT INTO project_members (project_id, user_id, discipline) VALUES (${id}, ${world.people.pm}, 'pm'), (${id}, ${world.people.lead}, 'tech_lead')`
     return { workspaceId: world.workspaceId, projectId: id }
   }
-  const letters = () => randomUUID().replace(/[^a-f]/g, '').toUpperCase().slice(0, 6).padEnd(4, 'Z')
+  // Keys are letters only, so this draws six random letters: a collision is far less likely than the old hex filter.
+  const letters = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => String.fromCharCode(65 + (b % 26))).join('')
 
   test('the PM sets the key, the goal, and the mode', async () => {
     const scope = await freshProject(`OLD${letters()}`)
