@@ -6,14 +6,19 @@ import { databaseEnabled, openTestDatabase } from '@/testing/database'
 import { createTestHttp, type TestAccount } from '@/testing/http'
 import { resetAppToolCacheForTests } from '@/routes/mcp'
 
-type Seen = { audience?: unknown; failToolsList?: boolean; calls: Array<{ name: string; args: Record<string, unknown> }> }
+type Seen = {
+  audience?: unknown
+  failToolsList?: boolean
+  calls: Array<{ name: string; args: Record<string, unknown> }>
+  syncs: Array<{ projectId: string; members: Array<{ sub: string; email: string; role: string }> }>
+}
 
 // A fake DBDesign or Stitchkit: project lists, one project detail, and an MCP endpoint that echoes tool calls.
 function fakeApp(kind: 'dbdesign' | 'stitchkit') {
-  const seen: Seen = { calls: [] }
+  const seen: Seen = { calls: [], syncs: [] }
   const tools =
     kind === 'dbdesign'
-      ? [{ name: 'dbdesign_project_get', inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'dbdesign_project_create', inputSchema: { properties: {} } }]
+      ? [{ name: 'dbdesign_project_get', annotations: { readOnlyHint: true }, inputSchema:{ properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'dbdesign_project_create', inputSchema: { properties: {} } }]
       : [{ name: 'get_project', annotations: { readOnlyHint: true }, inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'create_screen', inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'create_project', inputSchema: { properties: {} } }]
   const server = Bun.serve({
     port: 0,
@@ -23,6 +28,12 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
       const url = new URL(request.url)
       if (url.pathname === '/api/projects') {
         return kind === 'dbdesign' ? Response.json({ projects: [{ id: 'd1', name: 'Toko' }, { id: 'd2', name: 'Gudang' }] }) : Response.json([{ id: 's1', name: 'Kopi' }])
+      }
+      if (url.pathname.startsWith('/api/sync/projects/') && request.method === 'PUT') {
+        const projectId = url.pathname.split('/')[4]
+        if (projectId !== 'd1' && projectId !== 'd2') return Response.json({ error: 'nope' }, { status: 404 })
+        seen.syncs.push({ projectId, members: ((await request.json()) as { members: Seen['syncs'][number]['members'] }).members })
+        return Response.json({ ok: true })
       }
       if (url.pathname === '/api/projects/d1') return Response.json({ project: { id: 'd1', name: 'Toko', diagram_json: { tables: [{ id: 't1', name: 'orders' }] } } })
       if (url.pathname === '/api/projects/s1') return Response.json({ screens: [{ screen: { id: 'sc1', name: 'Masuk', kind: 'screen' } }] })
@@ -72,7 +83,7 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     await db.close()
   })
 
-  async function team(label: string, roles: string[]) {
+  async function team(label: string, roles: string[], ownerRoles: string[] = []) {
     const owner = await http.signUp(`${label}-owner`)
     const made = await http.call('POST', '/api/workspaces', { token: owner.token, body: { name: `${label} space`, tree: [], variables: { globals: [], environments: [] } } })
     const workspaceId = (made.json.data as { workspace: { id: string } }).workspace.id
@@ -81,6 +92,7 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     const projects = await http.call('GET', `/api/workspaces/${workspaceId}/projects`, { token: owner.token })
     const projectId = (projects.json.data as { projects: Array<{ id: string }> }).projects[0].id
     await http.call('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/members`, { token: owner.token, body: { userId: member.user.id, disciplines: roles } })
+    if (ownerRoles.length) await http.call('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/members`, { token: owner.token, body: { userId: owner.user.id, disciplines: ownerRoles } })
     return { owner, member, workspaceId }
   }
 
@@ -123,6 +135,15 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect((await http.call('DELETE', `/api/workspaces/${workspaceId}/apps/links/${linkId}`, { token: owner.token })).json.code).toBe('APP_LINK_NOT_FOUND')
   })
 
+  test('linking gives the DBDesign project the workspace roles: backend and tech lead edit, the rest read', async () => {
+    const { owner, member, workspaceId } = await team('apps-sync', ['backend'])
+    await link(owner, workspaceId, 'dbdesign', 'd1')
+    const sync = dbdesign.seen.syncs.at(-1)
+    expect(sync?.projectId).toBe('d1')
+    expect(sync?.members.find((item) => item.sub === member.user.id)?.role).toBe('editor')
+    expect(sync?.members.find((item) => item.sub === owner.user.id)?.role).toBe('viewer')
+  })
+
   test('the pickers list screens and tables of the linked projects only', async () => {
     const { owner, member, workspaceId } = await team('apps-pickers', ['backend'])
     await link(owner, workspaceId, 'stitchkit', 's1')
@@ -150,19 +171,19 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     resetAppToolCacheForTests()
   })
 
-  test('DBDesign is closed to disciplines outside backend, tech lead, and PM', async () => {
+  test('every workspace member reads DBDesign projects, and only backend and tech lead may change them', async () => {
     const { owner, member, workspaceId } = await team('apps-frontend', ['frontend'])
     await link(owner, workspaceId, 'dbdesign', 'd1')
     const tables = await http.call('GET', `/api/workspaces/${workspaceId}/apps/dbdesign/tables`, { token: member.token })
-    expect(tables.status).toBe(403)
+    expect(tables.status).toBe(200)
     const listed = await http.call('GET', `/api/workspaces/${workspaceId}/apps`, { token: member.token })
     const apps = (listed.json.data as { apps: Array<{ app: string; canUse: boolean }> }).apps
-    expect(apps.find((item) => item.app === 'dbdesign')?.canUse).toBe(false)
+    expect(apps.find((item) => item.app === 'dbdesign')?.canUse).toBe(true)
     expect(apps.find((item) => item.app === 'stitchkit')?.canUse).toBe(true)
   })
 
   test('a story data model takes tables from linked projects only, shows on the story, and can be removed', async () => {
-    const { owner, workspaceId } = await team('apps-story', [])
+    const { owner, workspaceId } = await team('apps-story', [], ['backend'])
     await link(owner, workspaceId, 'dbdesign', 'd1')
     const epicId = randomUUID()
     const storyId = randomUUID()

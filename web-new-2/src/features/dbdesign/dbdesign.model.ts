@@ -84,6 +84,8 @@ export interface ProjectDetail {
   version: number
   updated_at: string
   owner_id: string
+  // What the caller may do: owner and editors change the diagram, viewers only read it.
+  role: 'owner' | 'editor' | 'viewer'
 }
 
 export type Operation =

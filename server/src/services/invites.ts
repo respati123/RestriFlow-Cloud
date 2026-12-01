@@ -19,6 +19,7 @@ import {
 } from '@/repositories/invites.repository'
 import { tokenHash } from '@/services/auth'
 import { broadcastWorkspaceChange } from '@/services/events'
+import { syncWorkspaceDbdesign } from '@/services/dbdesign-members'
 import { sendInviteEmail } from '@/services/mail'
 
 type InviteRole = 'editor' | 'viewer'
@@ -63,6 +64,7 @@ export async function acceptInvite(ctx: AppContext, user: AuthUser, rawToken: st
     return { ...workspace, role: invite.role, ...parseSnapshot(commit?.snapshot ?? []) }
   })
   if (!accepted) throw new AppError('INVITE_INVALID')
+  await syncWorkspaceDbdesign(ctx, accepted.id)
   await broadcastWorkspaceChange(ctx, accepted.id, 'members')
   return accepted
 }

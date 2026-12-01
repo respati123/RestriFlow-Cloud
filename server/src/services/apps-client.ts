@@ -124,6 +124,25 @@ export function createAppsClient(options: { apps: Record<AppName, string | null>
       return { projectName: body.project?.name, tables: tables.map((table) => ({ id: table.id, name: table.name })) }
     },
 
+    // Sets the members of a DBDesign project to this list. The call carries a sync token, not a member's token.
+    async syncDbdesignMembers(appProjectId: string, members: Array<{ sub: string; email: string; role: 'editor' | 'viewer' }>): Promise<void> {
+      const base = baseOf('dbdesign')
+      const token = await (options.keys as OidcKeys).signSyncToken({ audience: 'dbdesign' })
+      let response: Response
+      try {
+        response = await fetchFn(`${base}/api/sync/projects/${encodeURIComponent(appProjectId)}/members`, {
+          method: 'PUT',
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ members }),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        })
+      } catch {
+        throw new AppError('APP_UNAVAILABLE')
+      }
+      if (response.status === 404) throw new AppError('APP_PROJECT_NOT_FOUND')
+      if (!response.ok) throw new AppError('APP_UNAVAILABLE')
+    },
+
     // One JSON-RPC call to the app's MCP endpoint. The app may answer with JSON or with server-sent events.
     async mcp(app: AppName, actor: OidcUser, method: string, params: unknown): Promise<RpcAnswer> {
       const request = mcpRequest(app, method, params)

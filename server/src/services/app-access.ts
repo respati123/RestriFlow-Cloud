@@ -5,10 +5,11 @@ import { findRole } from '@/repositories/memberships.repository'
 import { listUserDisciplines } from '@/repositories/planning-audience.repository'
 
 // What a member may do in each app. Stitchkit: everyone who is in a workspace can open it, only UI/UX can change it.
-// DBDesign: only the owner and the backend, tech lead, and PM disciplines can use it at all.
+// DBDesign: every workspace member can read the projects linked to the workspace; only backend and tech lead can change them.
 export type AppRole = 'editor' | 'viewer' | 'none'
+export type DbdesignRole = 'editor' | 'viewer'
 
-const DBDESIGN_DISCIPLINES = ['backend', 'tech_lead', 'pm'] as const
+const DBDESIGN_EDITOR_DISCIPLINES: readonly string[] = ['backend', 'tech_lead']
 const STITCHKIT_EDITOR_DISCIPLINE = 'ui_ux'
 
 export interface Membership {
@@ -16,21 +17,31 @@ export interface Membership {
   disciplines: string[]
 }
 
+// The role a workspace member has on the DBDesign projects linked to that workspace. Workspace viewers and non-members get none.
+export function dbdesignRoleFor(role: string | undefined, disciplines: string[]): DbdesignRole | null {
+  if (!role || role === 'viewer') return null
+  return disciplines.some((d) => DBDESIGN_EDITOR_DISCIPLINES.includes(d)) ? 'editor' : 'viewer'
+}
+
 // The role an app gets for one account, across all its workspaces. The app sees it as the app_role claim.
 export function appRoleFor(app: AppName, memberships: Membership[]): AppRole {
-  const active = memberships.filter((item) => item.role !== 'viewer')
   if (app === 'dbdesign') {
-    const allowed = active.some((item) => item.role === 'owner' || item.disciplines.some((d) => (DBDESIGN_DISCIPLINES as readonly string[]).includes(d)))
-    return allowed ? 'editor' : 'none'
+    const roles = memberships.map((item) => dbdesignRoleFor(item.role, item.disciplines))
+    if (roles.includes('editor')) return 'editor'
+    return roles.includes('viewer') ? 'viewer' : 'none'
   }
+  const active = memberships.filter((item) => item.role !== 'viewer')
   if (active.some((item) => item.disciplines.includes(STITCHKIT_EDITOR_DISCIPLINE))) return 'editor'
   return memberships.length > 0 ? 'viewer' : 'none'
 }
 
 // Whether a member of one workspace may use an app there. write is true for changes, false for reads.
 export function workspaceAppAllowed(app: AppName, role: string | undefined, disciplines: string[], write: boolean): boolean {
+  if (app === 'dbdesign') {
+    const access = dbdesignRoleFor(role, disciplines)
+    return access !== null && (!write || access === 'editor')
+  }
   if (!role || role === 'viewer') return false
-  if (app === 'dbdesign') return role === 'owner' || disciplines.some((d) => (DBDESIGN_DISCIPLINES as readonly string[]).includes(d))
   return !write || disciplines.includes(STITCHKIT_EDITOR_DISCIPLINE)
 }
 

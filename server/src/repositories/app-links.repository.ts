@@ -39,6 +39,23 @@ export async function listAppLinks(db: SQL, workspaceId: string, app?: AppName):
   return rows as AppLinkRow[]
 }
 
+export async function findAppLinkById(db: SQL, workspaceId: string, linkId: string): Promise<AppLinkRow | null> {
+  const [row] = await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_at AS "createdAt"
+    FROM workspace_app_links WHERE id = ${linkId} AND workspace_id = ${workspaceId}`
+  return row ? (row as AppLinkRow) : null
+}
+
+// Every workspace that links this app project. A project can be linked by more than one workspace.
+export async function listLinkedWorkspaceIds(db: SQL, app: AppName, appProjectId: string): Promise<string[]> {
+  const rows: Array<{ workspaceId: string }> = await db`SELECT workspace_id AS "workspaceId" FROM workspace_app_links WHERE app = ${app} AND app_project_id = ${appProjectId}`
+  return rows.map((row) => row.workspaceId)
+}
+
+export async function listLinkedProjectIds(db: SQL, app: AppName): Promise<string[]> {
+  const rows: Array<{ appProjectId: string }> = await db`SELECT DISTINCT app_project_id AS "appProjectId" FROM workspace_app_links WHERE app = ${app}`
+  return rows.map((row) => row.appProjectId)
+}
+
 export async function findAppLink(db: SQL, workspaceId: string, app: AppName, appProjectId: string): Promise<AppLinkRow | null> {
   const [row] = await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_at AS "createdAt"
     FROM workspace_app_links WHERE workspace_id = ${workspaceId} AND app = ${app} AND app_project_id = ${appProjectId}`

@@ -47,16 +47,19 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
   const selected = diagram?.tables.find((table) => table.id === selectedId) ?? null
   const routes = useMemo(() => (shown ? routeRelations(shown) : []), [shown])
   const junctions = useMemo(() => (diagram ? junctionTableIds(diagram) : new Set<string>()), [diagram])
+  // Viewers read the diagram; every change is refused on the server, so the editor never offers one.
+  const readOnly = project.data?.role === 'viewer'
 
   // Every change is saved as it is made, and the diagram before it goes on the undo stack. `onSettled` runs when the server has answered.
   function send(operation: Operation, onSettled?: () => void) {
+    if (readOnly) return
     if (diagram) setHistory((current) => recordHistory(current, diagram))
     apply.mutate(operation, onSettled ? { onSettled } : undefined)
   }
 
   // Arranges the tables by their foreign keys, as one undoable change.
   async function autoArrange() {
-    if (!diagram || apply.isPending) return
+    if (readOnly || !diagram || apply.isPending) return
     const positions = autoLayout(diagram)
     const moves = diagram.tables.flatMap((table) => {
       const position = positions.get(table.id)
@@ -125,11 +128,13 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
     setPendingDelete(null)
   }
 
-  const saveState = apply.isPending
-    ? t('dbdesign.editor.saving')
-    : apply.error
-      ? t('dbdesign.editor.saveFailed')
-      : t('dbdesign.editor.saved')
+  const saveState = readOnly
+    ? t('dbdesign.editor.readOnly')
+    : apply.isPending
+      ? t('dbdesign.editor.saving')
+      : apply.error
+        ? t('dbdesign.editor.saveFailed')
+        : t('dbdesign.editor.saved')
   const conflict = apply.error instanceof ApiError && apply.error.status === 409
 
   return (
@@ -173,10 +178,12 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
           })}
           selectedId={selectedId}
           onSelectNode={setSelectedId}
-          onDragNode={(id, x, y) => setDragged((current) => ({ ...current, [id]: { x, y } }))}
+          onDragNode={(id, x, y) => {
+            if (!readOnly) setDragged((current) => ({ ...current, [id]: { x, y } }))
+          }}
           onMoveNode={(id, x, y) => {
             const table = diagram.tables.find((item) => item.id === id)
-            if (!table) return
+            if (!table || readOnly) return
             if (table.position.x === x && table.position.y === y) {
               setDragged((current) => without(current, id))
               return
@@ -267,11 +274,17 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
               >
                 <Redo2 aria-hidden="true" />
               </Button>
-              <Button type="button" variant="outline" size="sm" disabled={!diagram || apply.isPending} onClick={() => void autoArrange()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!diagram || apply.isPending || readOnly}
+                onClick={() => void autoArrange()}
+              >
                 <LayoutGrid aria-hidden="true" />
                 {t('dbdesign.editor.autoLayout')}
               </Button>
-              <Button type="button" variant="outline" size="sm" disabled={!diagram} onClick={addTable}>
+              <Button type="button" variant="outline" size="sm" disabled={!diagram || readOnly} onClick={addTable}>
                 <Plus aria-hidden="true" />
                 {t('dbdesign.editor.addTable')}
               </Button>
@@ -307,6 +320,7 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
                         dialect={diagram.dialect}
                         relations={diagram.relations}
                         pending={apply.isPending}
+                        readOnly={readOnly}
                         onSave={(table) => send({ type: 'table.upsert', table })}
                         onDelete={() => {
                           send({ type: 'table.remove', id: selected.id })
@@ -334,6 +348,7 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
                   selected={selectedNode}
                   onEdit={() => setSelectedId(node.table.id)}
                   onDelete={() => setPendingDelete(node.table)}
+                  readOnly={readOnly}
                 />
               }
               className="h-full"
@@ -389,7 +404,19 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
 
 // Edit and delete for a table card. They are hidden until the card is hovered, focused, or selected. Focus reveals them
 // too, so the keyboard reaches both actions.
-function TableActions({ name, selected, onEdit, onDelete }: { name: string; selected: boolean; onEdit: () => void; onDelete: () => void }) {
+function TableActions({
+  name,
+  selected,
+  readOnly,
+  onEdit,
+  onDelete,
+}: {
+  name: string
+  selected: boolean
+  readOnly: boolean
+  onEdit: () => void
+  onDelete: () => void
+}) {
   const { t } = useTranslation()
   return (
     <ProjectRow
@@ -416,6 +443,7 @@ function TableActions({ name, selected, onEdit, onDelete }: { name: string; sele
         className="size-6 hover:text-destructive"
         aria-label={t('dbdesign.editor.deleteTable', { name })}
         title={t('dbdesign.editor.deleteTable', { name })}
+        disabled={readOnly}
         onClick={onDelete}
       >
         <Trash2 aria-hidden="true" />
