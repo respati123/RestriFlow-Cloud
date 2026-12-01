@@ -2,6 +2,9 @@ name: Cloud CI
 
 on:
   pull_request:
+  # Checks also run on a push to main, so a direct push or a merge is checked the same way.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -29,5 +32,5 @@ jobs:
       TEST_DATABASE_URL: postgres://apidocs:test@127.0.0.1:5432/apidocs_test
       PUBLIC_WEB_URL: http://localhost:5174
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/cloud-build-test
