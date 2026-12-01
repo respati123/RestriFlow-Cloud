@@ -4,6 +4,7 @@ import { listMcpCatalog, MCP_DESCRIPTION_MAX, replaceMcpCatalog, type McpCatalog
 import { databaseEnabled, openTestDatabase } from '@/testing/database'
 import { createTestHttp, type TestAccount } from '@/testing/http'
 import { catalogForAdmin, categoryFor, MCP_CATEGORIES } from '@/services/mcp-tool-catalog'
+import { DBDESIGN_TOOL_NAMES } from '@/services/dbdesign-tool-names'
 
 const row = (app: string, name: string, category = 'issues'): McpCatalogRow => ({
   app,
@@ -22,8 +23,10 @@ describe('every tool has a group the catalog page can show', () => {
     const names = portalToolCatalog().map((tool) => tool.name)
     const { BLOCKED_APP_TOOLS } = await import('@/routes/mcp')
     expect(names.filter((name) => categoryFor(name) === 'other')).toEqual([])
-    const dbdesign = await Bun.file(new URL('../../../../../dbdesign/apps/mcp/catalog.json', import.meta.url)).json().catch(() => null) as { tools: Array<{ name: string }> } | null
-    expect(dbdesign!.tools.filter((tool) => !BLOCKED_APP_TOOLS.has(tool.name) && categoryFor(tool.name) === 'other').map((tool) => tool.name)).toEqual([])
+    expect(DBDESIGN_TOOL_NAMES.filter((name) => !BLOCKED_APP_TOOLS.has(name) && categoryFor(name) === 'other')).toEqual([])
+    // Where the DBDesign repository sits next to this one, its catalog must match the list, so a new tool cannot skip the check.
+    const live = await Bun.file(new URL('../../../../../dbdesign/apps/mcp/catalog.json', import.meta.url)).json().catch(() => null) as { tools: Array<{ name: string }> } | null
+    if (live) expect(live.tools.map((tool) => tool.name).sort()).toEqual([...DBDESIGN_TOOL_NAMES].sort())
   })
 
   test('the group ids are unique', () => {
