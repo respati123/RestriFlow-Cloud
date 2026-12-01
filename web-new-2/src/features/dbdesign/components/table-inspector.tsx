@@ -30,6 +30,7 @@ export function TableInspector({
   dialect,
   relations,
   pending,
+  readOnly = false,
   onSave,
   onDelete,
   onAddRelation,
@@ -40,6 +41,7 @@ export function TableInspector({
   dialect: Dialect
   relations: Relation[]
   pending: boolean
+  readOnly?: boolean
   onSave: (table: Table) => void
   onDelete: () => void
   onAddRelation: (relation: Relation) => void
@@ -64,6 +66,7 @@ export function TableInspector({
 
   // Saves the table with the given changes. An invalid name, or no change at all, saves nothing.
   function save(changes: { name?: string; softDelete?: boolean; columns?: Column[] }) {
+    if (readOnly) return
     const next = {
       name: (changes.name ?? name).trim(),
       softDelete: changes.softDelete ?? softDelete,
@@ -126,6 +129,7 @@ export function TableInspector({
           onBlur={() => save({ name })}
           onKeyDown={leaveOnEnter}
           aria-invalid={nameProblem ? true : undefined}
+          disabled={readOnly}
         />
         {nameProblem && (
           <FieldDescription className="text-destructive">{t(`dbdesign.inspector.nameProblem.${nameProblem}`)}</FieldDescription>
@@ -136,6 +140,7 @@ export function TableInspector({
         <Checkbox
           id="dbdesign-soft-delete"
           checked={softDelete}
+          disabled={readOnly}
           onCheckedChange={(value) => {
             const next = value === true
             setSoftDelete(next)
@@ -152,7 +157,7 @@ export function TableInspector({
       <FieldGroup className="gap-2">
         <ProjectRow className="items-center justify-between">
           <FieldTitle className="text-sm font-medium">{t('dbdesign.inspector.columns')}</FieldTitle>
-          <Button type="button" variant="ghost" size="sm" onClick={addColumn}>
+          <Button type="button" variant="ghost" size="sm" onClick={addColumn} disabled={readOnly}>
             <Plus aria-hidden="true" />
             {t('dbdesign.inspector.addColumn')}
           </Button>
@@ -194,6 +199,7 @@ export function TableInspector({
                         <Input
                           id={`column-name-${column.id}`}
                           value={column.name}
+                          disabled={readOnly}
                           onChange={(event) => draftColumn(column.id, { name: event.target.value })}
                           onBlur={() => save({ columns })}
                           onKeyDown={leaveOnEnter}
@@ -203,7 +209,7 @@ export function TableInspector({
 
                       <Field className="gap-1.5">
                         <FieldLabel className="text-xs font-normal">{t('dbdesign.inspector.type')}</FieldLabel>
-                        <Select value={column.type} onValueChange={(value) => changeColumn(column.id, { type: value })}>
+                        <Select value={column.type} onValueChange={(value) => changeColumn(column.id, { type: value })} disabled={readOnly}>
                           <SelectTrigger aria-label={t('dbdesign.inspector.type')} className="h-8 w-full font-mono text-xs">
                             <SelectValue />
                           </SelectTrigger>
@@ -221,6 +227,7 @@ export function TableInspector({
                         <FieldLabel className="text-xs font-normal">
                           <Checkbox
                             checked={column.primaryKey}
+                            disabled={readOnly}
                             onCheckedChange={(value) =>
                               changeColumn(column.id, { primaryKey: value === true, nullable: value === true ? false : column.nullable })
                             }
@@ -230,6 +237,7 @@ export function TableInspector({
                         <FieldLabel className="text-xs font-normal">
                           <Checkbox
                             checked={!column.nullable}
+                            disabled={readOnly}
                             onCheckedChange={(value) => changeColumn(column.id, { nullable: value !== true })}
                           />
                           {t('dbdesign.inspector.required')}
@@ -237,6 +245,7 @@ export function TableInspector({
                         <FieldLabel className="text-xs font-normal">
                           <Checkbox
                             checked={column.unique}
+                            disabled={readOnly}
                             onCheckedChange={(value) => changeColumn(column.id, { unique: value === true })}
                           />
                           {t('dbdesign.inspector.unique')}
@@ -259,6 +268,7 @@ export function TableInspector({
                             id={`column-default-${column.id}`}
                             placeholder={t('dbdesign.inspector.default')}
                             value={column.defaultValue}
+                            disabled={readOnly}
                             onChange={(event) => draftColumn(column.id, { defaultValue: event.target.value })}
                             onBlur={() => save({ columns })}
                             onKeyDown={leaveOnEnter}
@@ -271,6 +281,7 @@ export function TableInspector({
                           size="icon"
                           className="size-8 shrink-0"
                           aria-label={t('dbdesign.inspector.removeColumn', { name: column.name })}
+                          disabled={readOnly}
                           onClick={() => removeColumn(column.id)}
                         >
                           <Trash2 aria-hidden="true" />
@@ -287,19 +298,26 @@ export function TableInspector({
 
       <ProjectRow className="items-center justify-between gap-2">
         {confirming ? (
-          <Button type="button" variant="destructive" onClick={onDelete} disabled={pending}>
+          <Button type="button" variant="destructive" onClick={onDelete} disabled={pending || readOnly}>
             <Trash2 aria-hidden="true" />
             {t('dbdesign.inspector.confirmDelete')}
           </Button>
         ) : (
-          <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
+          <Button type="button" variant="ghost" onClick={() => setConfirming(true)} disabled={readOnly}>
             <Trash2 aria-hidden="true" />
             {t('dbdesign.inspector.delete')}
           </Button>
         )}
       </ProjectRow>
 
-      <RelationList table={table} tables={tables} relations={relations} onAdd={onAddRelation} onRemove={onRemoveRelation} />
+      <RelationList
+        table={table}
+        tables={tables}
+        relations={relations}
+        readOnly={readOnly}
+        onAdd={onAddRelation}
+        onRemove={onRemoveRelation}
+      />
     </FieldGroup>
   )
 }
@@ -318,11 +336,13 @@ function RelationList({
   relations,
   onAdd,
   onRemove,
+  readOnly,
 }: {
   table: Table
   tables: Table[]
   relations: Relation[]
   onAdd: (relation: Relation) => void
+  readOnly: boolean
   onRemove: (id: string) => void
 }) {
   const { t } = useTranslation()
@@ -354,6 +374,7 @@ function RelationList({
               size="icon"
               className="size-8 shrink-0"
               aria-label={t('dbdesign.relations.remove')}
+              disabled={readOnly}
               onClick={() => onRemove(relation.id)}
             >
               <X aria-hidden="true" />
@@ -363,7 +384,7 @@ function RelationList({
       </ProjectStack>
 
       <FieldGroup className="gap-2 rounded-md border border-border p-3">
-        <Select value={sourceColumnId} onValueChange={setSourceColumnId}>
+        <Select value={sourceColumnId} onValueChange={setSourceColumnId} disabled={readOnly}>
           <SelectTrigger aria-label={t('dbdesign.relations.sourceColumn')} className="h-8 w-full font-mono text-xs">
             <SelectValue placeholder={t('dbdesign.relations.sourceColumn')} />
           </SelectTrigger>
@@ -377,6 +398,7 @@ function RelationList({
         </Select>
         <Select
           value={targetTableId}
+          disabled={readOnly}
           onValueChange={(value) => {
             setTargetTableId(value)
             setTargetColumnId('')
@@ -393,7 +415,7 @@ function RelationList({
             ))}
           </SelectContent>
         </Select>
-        <Select value={targetColumnId} onValueChange={setTargetColumnId} disabled={!targetTable}>
+        <Select value={targetColumnId} onValueChange={setTargetColumnId} disabled={readOnly || !targetTable}>
           <SelectTrigger aria-label={t('dbdesign.relations.targetColumn')} className="h-8 w-full font-mono text-xs">
             <SelectValue placeholder={t('dbdesign.relations.targetColumn')} />
           </SelectTrigger>
@@ -405,7 +427,7 @@ function RelationList({
             ))}
           </SelectContent>
         </Select>
-        <Select value={onDelete} onValueChange={(value) => setOnDelete(value as OnDelete)}>
+        <Select value={onDelete} onValueChange={(value) => setOnDelete(value as OnDelete)} disabled={readOnly}>
           <SelectTrigger aria-label={t('dbdesign.relations.onDelete')} className="h-8 w-full text-xs">
             <SelectValue />
           </SelectTrigger>
@@ -420,7 +442,7 @@ function RelationList({
         <Button
           type="button"
           variant="outline"
-          disabled={!sourceColumnId || !targetTable || !targetColumnId}
+          disabled={readOnly || !sourceColumnId || !targetTable || !targetColumnId}
           onClick={() => {
             onAdd({
               id: crypto.randomUUID(),

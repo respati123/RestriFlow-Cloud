@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
+import type { AppContext } from '@/context'
 import { insertStatusEvent } from '@/repositories/issues.repository'
 import { AppError } from '@/lib/errors/app-error'
 import { PROJECT_DISCIPLINES, type ProjectDiscipline, type TaskPriority, type TaskStatus } from '@/models/project'
@@ -8,6 +9,7 @@ import { isWorkRole } from '@/models/story'
 import { findIssueProjectId } from '@/repositories/planning-items.repository'
 import { insertPlanningEvent } from '@/repositories/planning-events.repository'
 import { findUserById } from '@/repositories/users.repository'
+import { syncWorkspaceDbdesign } from '@/services/dbdesign-members'
 import { notify } from '@/services/notifications'
 import { resolveAccess } from '@/services/access'
 
@@ -115,7 +117,8 @@ export async function getProjectMembers(db: SQL, workspaceId: string, projectId:
 }
 
 // The owner, or a PM of the project, sets a member's roles. Several roles are allowed, and an empty list removes them.
-export async function assignProjectMember(db: SQL, workspaceId: string, projectId: string, actorId: string, userId: string, roles: ProjectDiscipline[]) {
+export async function assignProjectMember(ctx: AppContext, workspaceId: string, projectId: string, actorId: string, userId: string, roles: ProjectDiscipline[]) {
+  const db = ctx.db
   const role = (await resolveAccess(db, workspaceId, actorId))?.role
   if (!role) throw new AppError('WORKSPACE_NOT_FOUND')
   if (role === 'viewer') throw new AppError('ROLE_NOT_ALLOWED')
@@ -123,6 +126,7 @@ export async function assignProjectMember(db: SQL, workspaceId: string, projectI
   if (unique.length > disciplines.length || unique.some((value) => !disciplines.includes(value)) || !(await isProjectInWorkspace(db, projectId, workspaceId)) || !(await ensureAssigneeInWorkspace(db, workspaceId, userId))) throw new AppError('PROJECT_INPUT_INVALID')
   if (role !== 'owner' && !(await hasProjectDiscipline(db, projectId, actorId, 'pm'))) throw new AppError('ROLE_NOT_ALLOWED')
   await setProjectMemberDisciplines(db, projectId, userId, unique)
+  await syncWorkspaceDbdesign(ctx, workspaceId)
   const member = (await listProjectMembers(db, projectId)).find((row) => row.id === userId)
   return member ?? { id: userId, email: '', discipline: null, disciplines: [] }
 }

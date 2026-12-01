@@ -8,12 +8,21 @@ const actor = { id: 'user-1', email: 'ana@example.test', isAdmin: false }
 
 // A fake app: project lists in both app shapes, one project detail each, and an MCP endpoint that answers over SSE.
 function startFakeApp() {
-  const seen: { authorization?: string; mcp?: { headers: Headers; body: { method: string; params: Record<string, unknown> } } } = {}
+  const seen: {
+    authorization?: string
+    mcp?: { headers: Headers; body: { method: string; params: Record<string, unknown> } }
+    sync?: { authorization?: string; body: unknown }
+  } = {}
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
       const url = new URL(request.url)
       seen.authorization = request.headers.get('authorization') ?? undefined
+      if (url.pathname === '/api/sync/projects/d1/members' && request.method === 'PUT') {
+        seen.sync = { authorization: seen.authorization, body: await request.json() }
+        return Response.json({ ok: true })
+      }
+      if (url.pathname === '/api/sync/projects/missing/members') return Response.json({ error: 'nope' }, { status: 404 })
       if (url.pathname === '/api/projects' && url.searchParams.get('shape') === 'dbdesign') return Response.json({ projects: [{ id: 'd1', name: 'Toko' }] })
       if (url.pathname === '/api/projects') return Response.json([{ id: 's1', name: 'Aplikasi kopi' }])
       if (url.pathname === '/api/projects/s1') return Response.json({ project: { id: 's1' }, screens: [{ screen: { id: 'sc1', name: 'Masuk', kind: 'screen' } }, { screen: { id: 'c1', name: 'Tombol', kind: 'component' } }] })
@@ -71,6 +80,25 @@ describe('apps client', () => {
     await expect(client.dbdesignTables(actor, 'missing')).rejects.toMatchObject({ code: 'APP_PROJECT_NOT_FOUND' })
     await expect(client.listProjects('stitchkit', actor)).rejects.toMatchObject({ code: 'APP_UNAVAILABLE' })
     await expect(createAppsClient({ apps: { dbdesign: null, stitchkit: null }, keys }).listProjects('dbdesign', actor)).rejects.toMatchObject({ code: 'APP_NOT_CONFIGURED' })
+  })
+
+  test('member sync sends the member list with a sync token, which names no user', async () => {
+    const client = createAppsClient({ apps: { dbdesign: fake.base, stitchkit: null }, keys })
+    const members = [{ sub: 'user-1', email: 'ana@example.test', role: 'editor' as const }]
+    await client.syncDbdesignMembers('d1', members)
+    expect(fake.seen.sync?.body).toEqual({ members })
+    const token = (fake.seen.sync?.authorization ?? '').replace('Bearer ', '')
+    const key = await importJWK((await keys.publicJwks()).keys[0]!, 'ES256')
+    const { payload } = await jwtVerify(token, key, { issuer, audience: 'dbdesign' })
+    expect(payload).toMatchObject({ token_use: 'sync' })
+    expect(payload).not.toHaveProperty('email')
+  })
+
+  test('a sync the app refuses or cannot take becomes a portal error', async () => {
+    const client = createAppsClient({ apps: { dbdesign: fake.base, stitchkit: null }, keys })
+    await expect(client.syncDbdesignMembers('missing', [])).rejects.toMatchObject({ code: 'APP_PROJECT_NOT_FOUND' })
+    const unreachable = createAppsClient({ apps: { dbdesign: 'http://127.0.0.1:9', stitchkit: null }, keys })
+    await expect(unreachable.syncDbdesignMembers('d1', [])).rejects.toMatchObject({ code: 'APP_UNAVAILABLE' })
   })
 
   test('an MCP call reads a JSON-RPC answer sent as server-sent events', async () => {

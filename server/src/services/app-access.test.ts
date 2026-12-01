@@ -1,16 +1,31 @@
 import { describe, expect, test } from 'bun:test'
-import { appRoleFor, workspaceAppAllowed } from '@/services/app-access'
+import { appRoleFor, dbdesignRoleFor, workspaceAppAllowed } from '@/services/app-access'
 
-describe('appRoleFor', () => {
-  test('DBDesign: owner, backend, tech lead, and PM edit; other disciplines get nothing', () => {
-    expect(appRoleFor('dbdesign', [{ role: 'owner', disciplines: [] }])).toBe('editor')
-    expect(appRoleFor('dbdesign', [{ role: 'editor', disciplines: ['backend'] }])).toBe('editor')
-    expect(appRoleFor('dbdesign', [{ role: 'editor', disciplines: ['pm'] }])).toBe('editor')
-    expect(appRoleFor('dbdesign', [{ role: 'editor', disciplines: ['ui_ux', 'qa'] }])).toBe('none')
+describe('dbdesignRoleFor', () => {
+  test('backend and tech lead edit DBDesign projects; other members read them', () => {
+    expect(dbdesignRoleFor('editor', ['backend'])).toBe('editor')
+    expect(dbdesignRoleFor('editor', ['tech_lead'])).toBe('editor')
+    expect(dbdesignRoleFor('editor', ['pm'])).toBe('viewer')
+    expect(dbdesignRoleFor('owner', [])).toBe('viewer')
+    expect(dbdesignRoleFor('editor', ['ui_ux', 'qa'])).toBe('viewer')
   })
 
-  test('DBDesign: a viewer membership does not count', () => {
+  test('a workspace viewer has no DBDesign access, and neither has a non-member', () => {
+    expect(dbdesignRoleFor('viewer', ['backend'])).toBeNull()
+    expect(dbdesignRoleFor(undefined, [])).toBeNull()
+  })
+})
+
+describe('appRoleFor', () => {
+  test('DBDesign: the account is an editor when any workspace gives editing, a viewer when it only reads', () => {
+    expect(appRoleFor('dbdesign', [{ role: 'editor', disciplines: ['backend'] }])).toBe('editor')
+    expect(appRoleFor('dbdesign', [{ role: 'owner', disciplines: [] }])).toBe('viewer')
+    expect(appRoleFor('dbdesign', [{ role: 'editor', disciplines: ['pm'] }])).toBe('viewer')
+  })
+
+  test('DBDesign: a viewer membership or no membership gives no access', () => {
     expect(appRoleFor('dbdesign', [{ role: 'viewer', disciplines: ['backend'] }])).toBe('none')
+    expect(appRoleFor('dbdesign', [])).toBe('none')
   })
 
   test('Stitchkit: UI/UX edits, every other member reads, and a non-member has no access', () => {
@@ -31,10 +46,13 @@ describe('appRoleFor', () => {
 })
 
 describe('workspaceAppAllowed', () => {
-  test('DBDesign works for owner and the three roles, read or write', () => {
-    expect(workspaceAppAllowed('dbdesign', 'owner', [], true)).toBe(true)
-    expect(workspaceAppAllowed('dbdesign', 'editor', ['tech_lead'], false)).toBe(true)
-    expect(workspaceAppAllowed('dbdesign', 'editor', ['frontend'], false)).toBe(false)
+  test('DBDesign: every non-viewer reads, only backend and tech lead write', () => {
+    expect(workspaceAppAllowed('dbdesign', 'editor', ['tech_lead'], true)).toBe(true)
+    expect(workspaceAppAllowed('dbdesign', 'editor', ['frontend'], false)).toBe(true)
+    expect(workspaceAppAllowed('dbdesign', 'editor', ['frontend'], true)).toBe(false)
+    expect(workspaceAppAllowed('dbdesign', 'editor', ['pm'], true)).toBe(false)
+    expect(workspaceAppAllowed('dbdesign', 'owner', [], false)).toBe(true)
+    expect(workspaceAppAllowed('dbdesign', 'owner', [], true)).toBe(false)
   })
 
   test('Stitchkit: anyone not a viewer reads, only UI/UX writes', () => {

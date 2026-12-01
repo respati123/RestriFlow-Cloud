@@ -1413,6 +1413,7 @@
       "closeInspector": "Close table editor",
       "saving": "Saving…",
       "saved": "Saved",
+      "readOnly": "Read only",
       "saveFailed": "Save failed",
       "loadFailed": "The diagram could not be loaded.",
       "conflict": "Another editor changed this diagram. The latest version is loaded."

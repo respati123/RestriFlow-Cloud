@@ -21,6 +21,16 @@ describe('OIDC keys', () => {
     expect(key).not.toHaveProperty('d')
   })
 
+  test('a sync token verifies for its app and names no user', async () => {
+    const keys = createOidcKeys({ signingKeyPem: await testPem(), keyId: '2026-11', issuer })
+    const token = await keys.signSyncToken({ audience: 'dbdesign' })
+    const publicKey = await importJWK((await keys.publicJwks()).keys[0]!, 'ES256')
+    const { payload } = await jwtVerify(token, publicKey, { issuer, audience: 'dbdesign', algorithms: ['ES256'] })
+    expect(payload).toMatchObject({ token_use: 'sync' })
+    expect(payload).not.toHaveProperty('email')
+    await expect(jwtVerify(token, publicKey, { issuer, audience: 'stitchkit', algorithms: ['ES256'] })).rejects.toThrow()
+  })
+
   test('an ID token verifies with the published key and carries the expected claims', async () => {
     const keys = createOidcKeys({ signingKeyPem: await testPem(), keyId: '2026-11', issuer })
     const token = await keys.signIdToken({ user, clientId: 'dbdesign', nonce: 'n-123' })

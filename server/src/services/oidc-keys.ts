@@ -82,6 +82,20 @@ export function createOidcKeys(options: OidcKeyOptions) {
         .sign(signing)
     },
 
+    // Lets the portal set which members a DBDesign project has. It names no user, so it cannot open a project.
+    async signSyncToken(input: { audience: string }): Promise<string> {
+      const { signing } = await load()
+      return new SignJWT({ token_use: 'sync' })
+        .setProtectedHeader({ alg: 'ES256', kid: options.keyId, typ: 'JWT' })
+        .setIssuer(options.issuer)
+        .setSubject('portal')
+        .setAudience(input.audience)
+        .setIssuedAt()
+        .setExpirationTime(SERVICE_TOKEN_LIFETIME)
+        .setJti(randomUUID())
+        .sign(signing)
+    },
+
     // Accepts only tokens made for the user info endpoint. Throws when the token is not valid.
     async verifyAccessToken(token: string): Promise<{ sub: string; client_id: string; scope: string }> {
       const { publicJwk } = await load()

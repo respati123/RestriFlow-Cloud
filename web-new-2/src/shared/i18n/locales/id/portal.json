@@ -1413,6 +1413,7 @@
       "closeInspector": "Tutup editor tabel",
       "saving": "Menyimpan…",
       "saved": "Tersimpan",
+      "readOnly": "Hanya baca",
       "saveFailed": "Gagal menyimpan",
       "loadFailed": "Diagram tidak dapat dimuat.",
       "conflict": "Editor lain mengubah diagram ini. Versi terbaru sudah dimuat."

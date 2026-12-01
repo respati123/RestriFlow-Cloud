@@ -6,6 +6,7 @@ import type { AuthUser, Role } from '@/models/workspace'
 import { deleteMembership, findRole, insertMembership, listAvailableMembersPage, listMembersPage as listMemberRows, updateRole, type MemberRow } from '@/repositories/memberships.repository'
 import { findUserById } from '@/repositories/users.repository'
 import { broadcastWorkspaceChange } from '@/services/events'
+import { syncWorkspaceDbdesign } from '@/services/dbdesign-members'
 import { revokeKeyIfNoWorkspace } from '@/services/mcp-keys'
 
 export async function listMembersPage(db: SQL, workspaceId: string, limit: number, cursor: CursorKeys | null) {
@@ -28,6 +29,7 @@ export async function addExistingMember(ctx: AppContext, workspaceId: string, us
   if (!await findUserById(ctx.db, userId)) throw new AppError('ACCOUNT_NOT_FOUND')
   if (await findRole(ctx.db, workspaceId, userId)) throw new AppError('ALREADY_MEMBER')
   await insertMembership(ctx.db, { workspaceId, userId, role })
+  await syncWorkspaceDbdesign(ctx, workspaceId)
   await broadcastWorkspaceChange(ctx, workspaceId, 'members')
 }
 
@@ -36,6 +38,7 @@ export async function changeMemberRole(ctx: AppContext, workspaceId: string, mem
   if (!targetRole) throw new AppError('MEMBER_NOT_FOUND')
   if (targetRole === 'owner') throw new AppError('OWNER_ROLE_IMMUTABLE')
   await updateRole(ctx.db, workspaceId, memberId, role)
+  await syncWorkspaceDbdesign(ctx, workspaceId)
   await broadcastWorkspaceChange(ctx, workspaceId, 'members')
 }
 
@@ -47,6 +50,7 @@ export async function removeMember(ctx: AppContext, workspaceId: string, actor: 
   if (targetRole === 'owner') throw new AppError('OWNER_CANNOT_LEAVE')
   await broadcastWorkspaceChange(ctx, workspaceId, 'members')
   await deleteMembership(ctx.db, workspaceId, targetId)
+  await syncWorkspaceDbdesign(ctx, workspaceId)
   await revokeKeyIfNoWorkspace(ctx.db, targetId)
 }
 

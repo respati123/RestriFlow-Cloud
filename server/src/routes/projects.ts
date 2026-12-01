@@ -42,7 +42,7 @@ export async function handleProjectRoutes(ctx: AppContext, request: Request, met
     // `disciplines` sets every role at once. A single `discipline` is still accepted from older clients.
     const roles = Array.isArray(body.disciplines) ? body.disciplines : typeof body.discipline === 'string' ? [body.discipline] : null
     if (typeof body.userId !== 'string' || !roles || roles.some((value) => typeof value !== 'string' || !disciplines.includes(value as ProjectDiscipline))) throw new AppError('PROJECT_INPUT_INVALID')
-    return ok({ member: await assignProjectMember(db, workspaceId, projectMembersMatch[1], user.id, body.userId, roles as ProjectDiscipline[]) })
+    return ok({ member: await assignProjectMember(ctx, workspaceId, projectMembersMatch[1], user.id, body.userId, roles as ProjectDiscipline[]) })
   }
 
   const taskCollection = action.match(/^projects\/([\w-]+)\/tasks$/)
