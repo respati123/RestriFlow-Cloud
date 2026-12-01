@@ -783,9 +783,12 @@ async function callAppTool(ctx: AppContext, principal: McpPrincipal, name: strin
     const readOnly = tools.find((tool) => `${APP_PREFIX[app]}${tool.name}` === name)?.annotations?.readOnlyHint === true
     const workspaceId = await requireAppWorkspace(ctx.db, principal, app, forwarded.workspaceId, !readOnly)
     // A tool that names a project may only touch a project linked to this workspace.
-    if (typeof forwarded.projectId === 'string' && !(await findAppLink(ctx.db, workspaceId, app, forwarded.projectId))) throw new AppError('APP_PROJECT_NOT_LINKED')
+    const link = typeof forwarded.projectId === 'string' ? await findAppLink(ctx.db, workspaceId, app, forwarded.projectId) : null
+    if (typeof forwarded.projectId === 'string' && !link) throw new AppError('APP_PROJECT_NOT_LINKED')
     delete forwarded.workspaceId
-    const answer = await ctx.apps.mcp(app, await appActorOf(ctx.db, principal.userId), 'tools/call', { name: name.slice(APP_PREFIX[app].length), arguments: forwarded })
+    // DBDesign members come from the workspace roles, so the member's own account is the actor.
+    const actor = await appActorOf(ctx.db, principal.userId)
+    const answer = await ctx.apps.mcp(app, actor, 'tools/call', { name: name.slice(APP_PREFIX[app].length), arguments: forwarded })
     if (answer.error) return textResult({ code: 'APP_TOOL_FAILED', error: answer.error.message }, true)
     return answer.result
   } catch (error) {

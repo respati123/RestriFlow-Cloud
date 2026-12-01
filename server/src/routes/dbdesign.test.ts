@@ -14,10 +14,17 @@ describe('dbdesign proxy routes', () => {
     expect(dbdesignUpstreamOf('POST', `/api/dbdesign/projects/${id}/operations`)).toBe(`/api/projects/${id}/operations`)
   })
 
+  test('passes soft delete, restore, and the trash list on to the DBDesign server', () => {
+    expect(dbdesignUpstreamOf('DELETE', `/api/dbdesign/projects/${id}`)).toBe(`/api/projects/${id}`)
+    expect(dbdesignUpstreamOf('POST', `/api/dbdesign/projects/${id}/restore`)).toBe(`/api/projects/${id}/restore`)
+    expect(dbdesignUpstreamOf('GET', '/api/dbdesign/projects/trash')).toBe('/api/projects/trash')
+  })
+
   test('refuses auth, admin, and malformed paths', () => {
     expect(dbdesignUpstreamOf('POST', '/api/dbdesign/auth/login')).toBeNull()
     expect(dbdesignUpstreamOf('GET', '/api/dbdesign/projects/not-a-uuid')).toBeNull()
-    expect(dbdesignUpstreamOf('DELETE', `/api/dbdesign/projects/${id}`)).toBeNull()
+    expect(dbdesignUpstreamOf('DELETE', `/api/dbdesign/projects/${id}/operations`)).toBeNull()
+    expect(dbdesignUpstreamOf('DELETE', '/api/dbdesign/projects')).toBeNull()
     expect(dbdesignUpstreamOf('GET', `/api/dbdesign/projects/${id}/operations`)).toBeNull()
   })
 })

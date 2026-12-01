@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
-import { deleteAppLink, findAppLinkById, insertAppLink, listAppLinks, listLinkedWorkspaceIds, type AppName } from '@/repositories/app-links.repository'
+import { type AppLinkRow, deleteAppLink, findAppLinkById, insertAppLink, listAppLinks, listLinkedWorkspaceIds, type AppName } from '@/repositories/app-links.repository'
 import { findRole } from '@/repositories/memberships.repository'
 import { findUserById, isAdminUser } from '@/repositories/users.repository'
 import { appRolesOf, requireWorkspaceApp, workspaceAppAllowedFor } from '@/services/app-access'
@@ -91,6 +91,84 @@ export async function unlinkAppProject(ctx: AppContext, workspaceId: string, use
     })
   }
   if (!(await deleteAppLink(ctx.db, workspaceId, linkId))) throw new AppError('APP_LINK_NOT_FOUND')
+}
+
+// A workspace has one DBDesign, which holds every database of the workspace.
+async function workspaceDbdesignLink(ctx: AppContext, workspaceId: string): Promise<AppLinkRow | null> {
+  return (await listAppLinks(ctx.db, workspaceId, 'dbdesign'))[0] ?? null
+}
+
+type DbdesignDatabase = { id: string; name: string; dialect: string; deletedAt?: string | null; tables?: unknown[] }
+
+// Whether DBDesign has this project in its trash. The trash list is per account, so only the workspace owner asks.
+async function isDbdesignTrashed(ctx: AppContext, actor: OidcUser, projectId: string): Promise<boolean> {
+  const answer = await ctx.apps.forward('dbdesign', actor, 'GET', '/api/projects/trash')
+  if (!answer.ok) return false
+  return ((await answer.json()) as { projects?: Array<{ id: string }> }).projects?.some((item) => item.id === projectId) ?? false
+}
+
+// The workspace DBDesign for the Design page. Members read it with their own account, which DBDesign knows from the synced members.
+export async function getWorkspaceDbdesign(ctx: AppContext, workspaceId: string, userId: string) {
+  await requireWorkspaceApp(ctx.db, userId, workspaceId, 'dbdesign', false)
+  const canManage = (await findRole(ctx.db, workspaceId, userId)) === 'owner'
+  const link = await workspaceDbdesignLink(ctx, workspaceId)
+  if (!link) return { dbdesign: null, canManage }
+  const actor = await appActorOf(ctx.db, userId)
+  const summary = { linkId: link.id, projectId: link.appProjectId, url: ctx.apps.openUrl('dbdesign', link.appProjectId) }
+  const answer = await ctx.apps.forward('dbdesign', actor, 'GET', `/api/projects/${encodeURIComponent(link.appProjectId)}`)
+  if (answer.status === 404) {
+    if (canManage && (await isDbdesignTrashed(ctx, actor, link.appProjectId)))
+      return { dbdesign: { ...summary, name: link.appProjectName, trashed: true, role: null, databases: [] }, canManage }
+    throw new AppError('APP_PROJECT_NOT_FOUND')
+  }
+  if (!answer.ok) throw new AppError('APP_UNAVAILABLE')
+  const { project } = (await answer.json()) as { project: { name: string; role: string; diagram_json?: { databases?: DbdesignDatabase[] } } }
+  const databases = (project.diagram_json?.databases ?? []).map((db) => ({ id: db.id, name: db.name, dialect: db.dialect, tableCount: db.tables?.length ?? 0, deletedAt: db.deletedAt ?? null }))
+  return { dbdesign: { ...summary, name: project.name, trashed: false, role: project.role, databases }, canManage }
+}
+
+// Creates the workspace DBDesign and links it in one call. The members are synced before the link is saved; if that fails,
+// the new project goes back to the trash so nothing is left without a link.
+export async function createWorkspaceDbdesign(ctx: AppContext, workspaceId: string, userId: string, input: Record<string, unknown>) {
+  await requireOwner(ctx.db, workspaceId, userId)
+  const name = typeof input.name === 'string' ? input.name.trim() : ''
+  if (!name || name.length > 80) throw new AppError('PROJECT_INPUT_INVALID')
+  if (await workspaceDbdesignLink(ctx, workspaceId)) throw new AppError('PLANNING_CONFLICT')
+  const actor = await appActorOf(ctx.db, userId)
+  const answer = await ctx.apps.forward('dbdesign', actor, 'POST', '/api/projects', JSON.stringify({ name, dialect: input.dialect ?? 'postgresql' }))
+  if (!answer.ok) throw new AppError('APP_UNAVAILABLE')
+  const { project } = (await answer.json()) as { project: { id: string; name: string } }
+  try {
+    await syncDbdesignProject(ctx, project.id, [workspaceId])
+  } catch (error) {
+    await ctx.apps.forward('dbdesign', actor, 'DELETE', `/api/projects/${encodeURIComponent(project.id)}`).catch(() => undefined)
+    throw error
+  }
+  const link = { id: randomUUID(), workspaceId, app: 'dbdesign' as const, appProjectId: project.id, appProjectName: project.name.slice(0, 200) || project.id, createdBy: userId }
+  if (!(await insertAppLink(ctx.db, link))) throw new AppError('PLANNING_CONFLICT')
+  return { project, link: { id: link.id, app: link.app, projectId: project.id, name: project.name, url: ctx.apps.openUrl('dbdesign', project.id) } }
+}
+
+// Soft delete: DBDesign keeps the project in its trash, and the link stays so restore brings everything back.
+export async function trashWorkspaceDbdesign(ctx: AppContext, workspaceId: string, userId: string, restore: boolean) {
+  await requireOwner(ctx.db, workspaceId, userId)
+  const link = await workspaceDbdesignLink(ctx, workspaceId)
+  if (!link) throw new AppError('APP_LINK_NOT_FOUND')
+  const path = `/api/projects/${encodeURIComponent(link.appProjectId)}${restore ? '/restore' : ''}`
+  const answer = await ctx.apps.forward('dbdesign', await appActorOf(ctx.db, userId), restore ? 'POST' : 'DELETE', path)
+  if (answer.status === 404) throw new AppError('APP_PROJECT_NOT_FOUND')
+  if (!answer.ok) throw new AppError('APP_UNAVAILABLE')
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// The editor's calls for the workspace DBDesign. DBDesign decides what the member may do (viewers cannot change anything).
+export async function forwardWorkspaceDbdesign(ctx: AppContext, workspaceId: string, userId: string, call: { method: 'GET' | 'POST'; part: '' | '/sql' | '/operations'; databaseId?: string | null; body?: string }) {
+  await requireWorkspaceApp(ctx.db, userId, workspaceId, 'dbdesign', call.method === 'POST')
+  const link = await workspaceDbdesignLink(ctx, workspaceId)
+  if (!link) throw new AppError('APP_LINK_NOT_FOUND')
+  const query = call.part === '/sql' && call.databaseId && UUID.test(call.databaseId) ? `?databaseId=${call.databaseId}` : ''
+  return ctx.apps.forward('dbdesign', await appActorOf(ctx.db, userId), call.method, `/api/projects/${encodeURIComponent(link.appProjectId)}${call.part}${query}`, call.body)
 }
 
 // A project the member cannot open in the app shows with its error code instead of hiding every other project.

@@ -2,7 +2,7 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-11-29.1'
+export const GUIDE_VERSION = '2026-12-01.1'
 
 const shared = `## Rules for every agent
 
@@ -299,7 +299,7 @@ ${shared}
 - Find work with issues_list and ready true. Read the story, its approved design, and its acceptance criteria with story_read.
 - Read the BRD and the approved PRD behind the story with documents_list and documents_read, so the API covers the business rules and limits they state.
 - Keep the API contract in the workspace API docs. Find each request's id with api_requests_search (by name, path, or method), then link it to the story with story_link_api_contract.
-- When the workspace links a DBDesign project under Design, design the tables there with the dbdesign_ tools (each needs workspaceId), then add the tables the story reads or writes with story_link_data_model.
+- A workspace has one DBDesign under Design, and it holds every database of the workspace, each with its own dialect. Design the tables there with the dbdesign_ tools (each needs workspaceId): pass the databaseId on table.upsert for a new table, keep relations inside one database, then add the tables the story reads or writes with story_link_data_model.
 - Track steps with checklist_add and checklist_set_done, and move your sub-task with subtask_update_status.
 
 ${projectView}

@@ -117,11 +117,16 @@ export function createAppsClient(options: { apps: Record<AppName, string | null>
 
     // The tables of a DBDesign project, with the project name the app knows.
     async dbdesignTables(actor: OidcUser, projectId: string): Promise<{ projectName: string | undefined; tables: AppItem[] }> {
+      type Named = { id: string; name: string }
       const body = (await getJson('dbdesign', actor, `/api/projects/${encodeURIComponent(projectId)}`)) as {
-        project?: { name?: string; diagram_json?: { tables?: Array<{ id: string; name: string }> } }
+        project?: { name?: string; diagram_json?: { tables?: Named[]; databases?: Array<Named & { deletedAt?: string | null; tables?: Named[] }> } }
       }
-      const tables = body.project?.diagram_json?.tables ?? []
-      return { projectName: body.project?.name, tables: tables.map((table) => ({ id: table.id, name: table.name })) }
+      const diagram = body.project?.diagram_json
+      // Older DBDesign servers send the tables at the top level.
+      const databases = (diagram?.databases ?? [{ id: '', name: '', tables: diagram?.tables }]).filter((db) => !db.deletedAt)
+      // The database name is shown only when there is more than one, so a single database reads as before.
+      const tables = databases.flatMap((db) => (db.tables ?? []).map((table) => ({ id: table.id, name: databases.length > 1 ? `${db.name}.${table.name}` : table.name })))
+      return { projectName: body.project?.name, tables }
     },
 
     // Sets the members of a DBDesign project to this list. The call carries a sync token, not a member's token.

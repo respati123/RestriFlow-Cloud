@@ -8,7 +8,10 @@ const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
 const ROUTES: Array<{ method: string; pattern: RegExp; upstream: (id: string) => string }> = [
   { method: 'GET', pattern: /^\/api\/dbdesign\/projects$/, upstream: () => '/api/projects' },
   { method: 'POST', pattern: /^\/api\/dbdesign\/projects$/, upstream: () => '/api/projects' },
+  { method: 'GET', pattern: /^\/api\/dbdesign\/projects\/trash$/, upstream: () => '/api/projects/trash' },
   { method: 'GET', pattern: new RegExp(`^/api/dbdesign/projects/${ID}$`), upstream: (id) => `/api/projects/${id}` },
+  { method: 'DELETE', pattern: new RegExp(`^/api/dbdesign/projects/${ID}$`), upstream: (id) => `/api/projects/${id}` },
+  { method: 'POST', pattern: new RegExp(`^/api/dbdesign/projects/${ID}/restore$`), upstream: (id) => `/api/projects/${id}/restore` },
   { method: 'GET', pattern: new RegExp(`^/api/dbdesign/projects/${ID}/sql$`), upstream: (id) => `/api/projects/${id}/sql` },
   { method: 'POST', pattern: new RegExp(`^/api/dbdesign/projects/${ID}/operations$`), upstream: (id) => `/api/projects/${id}/operations` },
 ]
