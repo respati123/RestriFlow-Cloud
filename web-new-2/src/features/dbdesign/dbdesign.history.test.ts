@@ -77,6 +77,13 @@ describe('diffOperations', () => {
     expect(diffOperations(base(), target)).toEqual([{ type: 'table.move', id: 'orders', position: { x: 500, y: 40 } }])
   })
 
+  test('a table that comes back carries the database it belongs to', () => {
+    const current = base()
+    const removed = { ...current, tables: current.tables.slice(1), relations: [] }
+    const ops = diffOperations(removed, current, 'db-analytics')
+    expect(ops).toContainEqual({ type: 'table.upsert', databaseId: 'db-analytics', table: current.tables[0] })
+  })
+
   test('a column change is an upsert of the table', () => {
     const target = base()
     target.tables[0] = { ...target.tables[0], columns: [column('u-id', 'id'), column('u-email', 'email', 'varchar(255)')] }

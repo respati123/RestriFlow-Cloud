@@ -1,48 +1,74 @@
 import { cn } from 'cn'
-import { ArrowLeft, LayoutGrid, Pencil, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react'
+import { LayoutGrid, Pencil, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react'
 import { type KeyboardEvent, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CodeBlock } from '@/components/ui/code-block'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EntityCard, type EntityCardRow } from '@/components/ui/entity-card'
 import { FieldDescription, FieldTitle } from '@/components/ui/field'
 import { type CanvasNode, NodeCanvas } from '@/components/ui/node-canvas'
-import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ProjectRow, ProjectStack } from '@/components/ui/project-layout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
+import { DatabaseDialog } from '../components/database-dialog'
+import { DbdesignPill } from '../components/dbdesign-pill'
 import { TableInspector } from '../components/table-inspector'
 import { autoLayout } from '../dbdesign.arrange'
 import { diffOperations, EMPTY_HISTORY, type History, recordHistory, redoHistory, undoHistory } from '../dbdesign.history'
 import { junctionTableIds, routeRelations } from '../dbdesign.layout'
-import { DIALECT_LABELS, type Diagram, newTable, type Operation, type Point, TABLE_WIDTH, type Table, tableHeight } from '../dbdesign.model'
-import { useApplyDbdesignOperation, useDbdesignProject, useDbdesignSql } from '../dbdesign.queries'
+import {
+  activeDatabases,
+  type Database,
+  DIALECT_LABELS,
+  type Diagram,
+  databaseNameProblem,
+  newId,
+  newTable,
+  type Operation,
+  type Point,
+  TABLE_WIDTH,
+  type Table,
+  tableHeight,
+} from '../dbdesign.model'
+import { useApplyDbdesignOperation, useDbdesignProject, useDbdesignSql, useTrashWorkspaceDbdesign } from '../dbdesign.queries'
 
 type TableNode = CanvasNode & { table: Table }
 
 // The inspector floats beside the selected table. It scrolls inside this height.
 const INSPECTOR = { width: 320, height: 440 }
 
-// The editor for one diagram. The canvas fills the page, with the diagram name and table list floating in the top-left corner,
-// the save state and actions in the top-right, and the inspector beside the selected table.
-export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBack: () => void }) {
+type DatabaseDialogState = { mode: 'add' } | { mode: 'edit'; database: Database } | null
+
+// The editor for the workspace DBDesign. The canvas shows one database at a time and fills the page, with the DBDesign name,
+// its databases, and the table list floating in the top-left corner, the save state and actions in the top-right, and the
+// inspector beside the selected table.
+export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string; canManage: boolean }) {
   const { t } = useTranslation()
-  const project = useDbdesignProject(projectId)
-  const apply = useApplyDbdesignOperation(projectId)
+  const project = useDbdesignProject(workspaceId, true)
+  const apply = useApplyDbdesignOperation(workspaceId)
+  const trash = useTrashWorkspaceDbdesign(workspaceId)
+  const [databaseId, setDatabaseId] = useState<string | null>(null)
+  const [databaseDialog, setDatabaseDialog] = useState<DatabaseDialogState>(null)
+  const [pendingDatabaseDelete, setPendingDatabaseDelete] = useState<Database | null>(null)
+  const [trashOpen, setTrashOpen] = useState(false)
+  const [tablesOpen, setTablesOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Table | null>(null)
   const [sqlOpen, setSqlOpen] = useState(false)
-  const sql = useDbdesignSql(projectId, sqlOpen)
   const [history, setHistory] = useState<History>(EMPTY_HISTORY)
   // Where tables are being dragged, or were just dropped, before the server confirms the move. Lines and cards follow these.
   const [dragged, setDragged] = useState<Record<string, Point>>({})
   // Bumped to frame the whole diagram again, such as after an automatic layout.
   const [fitKey, setFitKey] = useState(0)
 
-  const diagram: Diagram | null = project.data?.diagram_json ?? null
+  const allDatabases = project.data?.diagram_json.databases ?? []
+  const databases = project.data ? activeDatabases(project.data.diagram_json) : []
+  const trashedDatabases = allDatabases.filter((database) => database.deletedAt)
+  // The chosen database, or the first one when nothing is chosen yet or the chosen one went to the trash.
+  const diagram: Database | null = databases.find((database) => database.id === databaseId) ?? databases[0] ?? null
+  const sql = useDbdesignSql(workspaceId, diagram?.id ?? null, sqlOpen)
   const shown = useMemo(() => (diagram ? withPositions(diagram, dragged) : null), [diagram, dragged])
   const selected = diagram?.tables.find((table) => table.id === selectedId) ?? null
   const routes = useMemo(() => (shown ? routeRelations(shown) : []), [shown])
@@ -54,7 +80,41 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
   function send(operation: Operation, onSettled?: () => void) {
     if (readOnly) return
     if (diagram) setHistory((current) => recordHistory(current, diagram))
-    apply.mutate(operation, onSettled ? { onSettled } : undefined)
+    // A new table goes to the database on screen, so the server never has to guess.
+    const placed = operation.type === 'table.upsert' && diagram ? { ...operation, databaseId: diagram.id } : operation
+    apply.mutate(placed, onSettled ? { onSettled } : undefined)
+  }
+
+  // History and drags belong to one database, so they start over when another database is shown.
+  function showDatabase(id: string | null) {
+    setDatabaseId(id)
+    setSelectedId(null)
+    setHistory(EMPTY_HISTORY)
+    setDragged({})
+  }
+
+  function saveDatabase(name: string, dialect: Database['dialect']) {
+    if (!databaseDialog || readOnly) return
+    const database =
+      databaseDialog.mode === 'edit'
+        ? { id: databaseDialog.database.id, name, dialect, position: databaseDialog.database.position }
+        : { id: newId(), name, dialect, position: Math.max(-1, ...allDatabases.map((item) => item.position)) + 1 }
+    apply.mutate(
+      { type: 'database.upsert', database },
+      {
+        onSuccess: () => {
+          setDatabaseDialog(null)
+          if (databaseDialog.mode === 'add') showDatabase(database.id)
+        },
+      },
+    )
+  }
+
+  function confirmDatabaseDelete() {
+    if (!pendingDatabaseDelete || readOnly) return
+    apply.mutate({ type: 'database.remove', id: pendingDatabaseDelete.id })
+    if (diagram?.id === pendingDatabaseDelete.id) showDatabase(null)
+    setPendingDatabaseDelete(null)
   }
 
   // Arranges the tables by their foreign keys, as one undoable change.
@@ -88,7 +148,7 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
     const result = direction === 'undo' ? undoHistory(history, diagram) : redoHistory(history, diagram)
     if (!result) return
     setHistory(result.history)
-    for (const operation of diffOperations(diagram, result.target)) {
+    for (const operation of diffOperations(diagram, result.target, diagram.id)) {
       try {
         await apply.mutateAsync(operation)
       } catch {
@@ -97,11 +157,17 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
     }
   }
 
-  // Ctrl+Z and Ctrl+Shift+Z work anywhere in the editor, except inside a text field or an open list, which keep their own keys.
+  // Ctrl+Z and Ctrl+Shift+Z work anywhere in the editor, and "/" opens the table search, except inside a text field or an
+  // open list, which keep their own keys.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (!(event.ctrlKey || event.metaKey)) return
     if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="combobox"]'))
       return
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault()
+      setTablesOpen(true)
+      return
+    }
+    if (!(event.ctrlKey || event.metaKey)) return
     const key = event.key.toLowerCase()
     if (key === 'z' && !event.shiftKey) {
       event.preventDefault()
@@ -193,57 +259,25 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
           }}
           fitKey={fitKey}
           topLeft={
-            <ProjectStack className="w-56 gap-2">
-              <ProjectRow className="items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-sm">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0"
-                  aria-label={t('dbdesign.editor.back')}
-                  title={t('dbdesign.editor.back')}
-                  onClick={onBack}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                </Button>
-                <FieldTitle role="heading" aria-level={2} className="min-w-0 flex-1 truncate text-sm font-medium">
-                  {project.data?.name ?? t('dbdesign.editor.loading')}
-                </FieldTitle>
-                {diagram && (
-                  <Badge variant="outline" className="shrink-0">
-                    {DIALECT_LABELS[diagram.dialect]}
-                  </Badge>
-                )}
-              </ProjectRow>
-              {diagram && (
-                <ProjectStack className="gap-1 rounded-lg border border-border bg-card/95 p-1.5 shadow-sm">
-                  <ProjectRow className="items-center justify-between px-2 pt-1">
-                    <ProjectText className="text-xs text-muted-foreground">{t('dbdesign.editor.tables')}</ProjectText>
-                    <ProjectText className="font-mono text-xs text-muted-foreground">{diagram.tables.length}</ProjectText>
-                  </ProjectRow>
-                  {diagram.tables.length === 0 && (
-                    <FieldDescription className="px-2 pb-1 text-xs/4">{t('dbdesign.editor.noTables')}</FieldDescription>
-                  )}
-                  <ScrollArea className="max-h-[50vh]">
-                    <ProjectStack className="gap-0.5 pr-2">
-                      {diagram.tables.map((table) => (
-                        <Button
-                          key={table.id}
-                          type="button"
-                          variant={table.id === selectedId ? 'secondary' : 'ghost'}
-                          size="sm"
-                          aria-pressed={table.id === selectedId}
-                          className="h-7 justify-start font-mono text-xs"
-                          onClick={() => setSelectedId(table.id)}
-                        >
-                          {table.name}
-                        </Button>
-                      ))}
-                    </ProjectStack>
-                  </ScrollArea>
-                </ProjectStack>
-              )}
-            </ProjectStack>
+            project.data && (
+              <DbdesignPill
+                name={project.data.name}
+                databases={databases}
+                trashed={trashedDatabases}
+                current={diagram}
+                selectedTableId={selectedId}
+                pending={apply.isPending}
+                tablesOpen={tablesOpen}
+                onTablesOpenChange={setTablesOpen}
+                onSelectDatabase={showDatabase}
+                onSelectTable={setSelectedId}
+                onAdd={() => setDatabaseDialog({ mode: 'add' })}
+                onEdit={(database) => setDatabaseDialog({ mode: 'edit', database })}
+                onDelete={setPendingDatabaseDelete}
+                onRestore={(id) => apply.mutate({ type: 'database.restore', id })}
+                readOnly={readOnly}
+              />
+            )
           }
           topRight={
             <ProjectRow className="items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-sm">
@@ -291,6 +325,19 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
               <Button type="button" variant="outline" size="sm" disabled={!diagram} onClick={() => setSqlOpen(true)}>
                 {t('dbdesign.editor.sql')}
               </Button>
+              {canManage && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 hover:text-destructive"
+                  aria-label={t('dbdesign.workspace.trash')}
+                  title={t('dbdesign.workspace.trash')}
+                  onClick={() => setTrashOpen(true)}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              )}
             </ProjectRow>
           }
           anchor={
@@ -374,12 +421,73 @@ export function DbdesignEditor({ projectId, onBack }: { projectId: string; onBac
         </DialogContent>
       </Dialog>
 
+      <DatabaseDialog
+        open={databaseDialog !== null}
+        onOpenChange={(open) => !open && setDatabaseDialog(null)}
+        title={databaseDialog?.mode === 'edit' ? t('dbdesign.databases.editTitle') : t('dbdesign.databases.addTitle')}
+        description={t('dbdesign.databases.description')}
+        submitLabel={databaseDialog?.mode === 'edit' ? t('dbdesign.databases.save') : t('dbdesign.databases.add')}
+        nameLabel={t('dbdesign.databases.name')}
+        initial={
+          databaseDialog?.mode === 'edit'
+            ? { name: databaseDialog.database.name, dialect: databaseDialog.database.dialect }
+            : { name: '', dialect: diagram?.dialect ?? 'postgresql' }
+        }
+        dialectLocked={databaseDialog?.mode === 'edit' && databaseDialog.database.tables.length > 0}
+        nameProblem={(name) => {
+          const problem = databaseNameProblem(name, allDatabases, databaseDialog?.mode === 'edit' ? databaseDialog.database.id : undefined)
+          return problem ? t(`dbdesign.databases.problem.${problem}`) : null
+        }}
+        pending={apply.isPending}
+        error={databaseDialog ? apply.error : null}
+        onSubmit={saveDatabase}
+      />
+
+      <Dialog open={pendingDatabaseDelete !== null} onOpenChange={(open) => !open && setPendingDatabaseDelete(null)}>
+        <DialogContent data-testid="dbdesign-database-delete-dialog" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('dbdesign.databases.deleteTitle', { name: pendingDatabaseDelete?.name ?? '' })}</DialogTitle>
+            <DialogDescription>{t('dbdesign.databases.deleteDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPendingDatabaseDelete(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="button" variant="destructive" onClick={confirmDatabaseDelete}>
+              {t('dbdesign.databases.deleteConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={trashOpen} onOpenChange={setTrashOpen}>
+        <DialogContent data-testid="dbdesign-trash-dialog" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('dbdesign.workspace.trashTitle', { name: project.data?.name ?? '' })}</DialogTitle>
+            <DialogDescription>{t('dbdesign.workspace.trashDescription')}</DialogDescription>
+          </DialogHeader>
+          {trash.error && (
+            <Alert variant="destructive">
+              <AlertDescription>{trash.error.message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setTrashOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="button" variant="destructive" disabled={trash.isPending} onClick={() => trash.mutate(false)}>
+              {t('dbdesign.workspace.trashConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={sqlOpen} onOpenChange={setSqlOpen}>
         <DialogContent data-testid="dbdesign-sql-dialog" className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('dbdesign.editor.sqlTitle')}</DialogTitle>
             <DialogDescription>
-              {t('dbdesign.editor.sqlDescription', { dialect: diagram ? DIALECT_LABELS[diagram.dialect] : '' })}
+              {t('dbdesign.editor.sqlDescription', { name: diagram?.name ?? '', dialect: diagram ? DIALECT_LABELS[diagram.dialect] : '' })}
             </DialogDescription>
           </DialogHeader>
           {sql.isPending && <Skeleton className="h-48 w-full" />}

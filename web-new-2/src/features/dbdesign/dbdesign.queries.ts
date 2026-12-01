@@ -4,50 +4,75 @@ import { dbdesignApi } from './dbdesign.api'
 import type { Dialect, Operation, ProjectDetail } from './dbdesign.model'
 
 export const dbdesignKeys = {
-  projects: ['dbdesign', 'projects'] as const,
-  project: (id: string) => ['dbdesign', 'project', id] as const,
-  sql: (id: string) => ['dbdesign', 'sql', id] as const,
+  summary: (workspaceId: string) => ['dbdesign', 'summary', workspaceId] as const,
+  project: (workspaceId: string) => ['dbdesign', 'project', workspaceId] as const,
+  sql: (workspaceId: string, databaseId: string) => ['dbdesign', 'sql', workspaceId, databaseId] as const,
 }
 
-export function useDbdesignProjects() {
-  return useQuery({ queryKey: dbdesignKeys.projects, queryFn: dbdesignApi.list })
-}
-
-export function useDbdesignProject(id: string) {
-  return useQuery({ queryKey: dbdesignKeys.project(id), queryFn: () => dbdesignApi.get(id), enabled: Boolean(id), retry: false })
-}
-
-export function useCreateDbdesignProject() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ name, dialect }: { name: string; dialect: Dialect }) => dbdesignApi.create(name, dialect),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: dbdesignKeys.projects }),
+export function useWorkspaceDbdesign(workspaceId: string) {
+  return useQuery({
+    queryKey: dbdesignKeys.summary(workspaceId),
+    queryFn: () => dbdesignApi.summary(workspaceId),
+    enabled: Boolean(workspaceId),
   })
 }
 
-// Changes to one diagram run one at a time, in order, so each one is checked against the version the last one produced.
-// A conflict means another editor changed the diagram first; the editor reloads it instead of guessing.
-export function useApplyDbdesignOperation(projectId: string) {
+export function useDbdesignProject(workspaceId: string, enabled: boolean) {
+  return useQuery({ queryKey: dbdesignKeys.project(workspaceId), queryFn: () => dbdesignApi.get(workspaceId), enabled, retry: false })
+}
+
+// Create, trash, and restore change what the whole workspace sees, so the summary and the diagram are read again.
+function useWorkspaceChange<T>(workspaceId: string, change: (input: T) => Promise<unknown>) {
   const queryClient = useQueryClient()
   return useMutation({
-    scope: { id: `dbdesign-${projectId}` },
+    mutationFn: change,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: dbdesignKeys.summary(workspaceId) })
+      await queryClient.invalidateQueries({ queryKey: dbdesignKeys.project(workspaceId) })
+    },
+  })
+}
+
+export function useCreateWorkspaceDbdesign(workspaceId: string) {
+  return useWorkspaceChange(workspaceId, ({ name, dialect }: { name: string; dialect: Dialect }) =>
+    dbdesignApi.create(workspaceId, name, dialect),
+  )
+}
+
+export function useTrashWorkspaceDbdesign(workspaceId: string) {
+  return useWorkspaceChange(workspaceId, (restore: boolean) =>
+    restore ? dbdesignApi.restore(workspaceId) : dbdesignApi.trash(workspaceId),
+  )
+}
+
+// Changes to the DBDesign run one at a time, in order, so each one is checked against the version the last one produced.
+// A conflict means another editor changed it first; the editor reloads it instead of guessing.
+export function useApplyDbdesignOperation(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    scope: { id: `dbdesign-${workspaceId}` },
     mutationFn: async (operation: Operation) => {
-      const current = queryClient.getQueryData<ProjectDetail>(dbdesignKeys.project(projectId))
+      const current = queryClient.getQueryData<ProjectDetail>(dbdesignKeys.project(workspaceId))
       if (!current) throw new Error('Diagram belum dimuat.')
-      return dbdesignApi.apply(projectId, current.version, operation)
+      return dbdesignApi.apply(workspaceId, current.version, operation)
     },
     onSuccess: (answer) => {
-      queryClient.setQueryData<ProjectDetail>(dbdesignKeys.project(projectId), (current) =>
+      queryClient.setQueryData<ProjectDetail>(dbdesignKeys.project(workspaceId), (current) =>
         current ? { ...current, diagram_json: answer.diagram, version: answer.version } : current,
       )
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409)
-        void queryClient.invalidateQueries({ queryKey: dbdesignKeys.project(projectId) })
+        void queryClient.invalidateQueries({ queryKey: dbdesignKeys.project(workspaceId) })
     },
   })
 }
 
-export function useDbdesignSql(projectId: string, enabled: boolean) {
-  return useQuery({ queryKey: dbdesignKeys.sql(projectId), queryFn: () => dbdesignApi.sql(projectId), enabled, retry: false })
+export function useDbdesignSql(workspaceId: string, databaseId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: dbdesignKeys.sql(workspaceId, databaseId ?? ''),
+    queryFn: () => dbdesignApi.sql(workspaceId, databaseId ?? ''),
+    enabled: enabled && Boolean(databaseId),
+    retry: false,
+  })
 }

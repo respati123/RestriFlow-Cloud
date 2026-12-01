@@ -1,19 +1,27 @@
-import { request } from '@/lib/api'
-import type { Dialect, Operation, ProjectDetail, ProjectSummary } from './dbdesign.model'
+import { data, request } from '@/lib/api'
+import type { Dialect, Operation, ProjectDetail, WorkspaceDbdesign } from './dbdesign.model'
 
-// Calls go through the portal, which passes each one to the DBDesign server for the signed-in member.
+const base = (workspaceId: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/apps/dbdesign`
+
+// The workspace DBDesign. The portal checks the member's workspace role and passes the editor's calls to the DBDesign server.
 export const dbdesignApi = {
-  list: async (): Promise<ProjectSummary[]> => (await request<{ projects: ProjectSummary[] }>('/api/dbdesign/projects')).projects,
+  summary: async (workspaceId: string) =>
+    data(await request<{ data: { dbdesign: WorkspaceDbdesign | null; canManage: boolean } }>(base(workspaceId))),
 
-  create: async (name: string, dialect: Dialect): Promise<ProjectSummary> =>
-    (await request<{ project: ProjectSummary }>('/api/dbdesign/projects', 'POST', { name, dialect })).project,
+  create: async (workspaceId: string, name: string, dialect: Dialect) => request(base(workspaceId), 'POST', { name, dialect }),
 
-  get: async (id: string): Promise<ProjectDetail> => (await request<{ project: ProjectDetail }>(`/api/dbdesign/projects/${id}`)).project,
+  trash: async (workspaceId: string) => request(base(workspaceId), 'DELETE'),
 
-  sql: async (id: string): Promise<string> => (await request<{ sql: string }>(`/api/dbdesign/projects/${id}/sql`)).sql,
+  restore: async (workspaceId: string) => request(`${base(workspaceId)}/restore`, 'POST'),
 
-  apply: async (id: string, expectedVersion: number, operation: Operation) =>
-    request<{ diagram: ProjectDetail['diagram_json']; version: number }>(`/api/dbdesign/projects/${id}/operations`, 'POST', {
+  get: async (workspaceId: string): Promise<ProjectDetail> =>
+    (await request<{ project: ProjectDetail }>(`${base(workspaceId)}/project`)).project,
+
+  sql: async (workspaceId: string, databaseId: string): Promise<string> =>
+    (await request<{ sql: string }>(`${base(workspaceId)}/sql?databaseId=${encodeURIComponent(databaseId)}`)).sql,
+
+  apply: (workspaceId: string, expectedVersion: number, operation: Operation) =>
+    request<{ diagram: ProjectDetail['diagram_json']; version: number }>(`${base(workspaceId)}/operations`, 'POST', {
       expectedVersion,
       operation,
     }),

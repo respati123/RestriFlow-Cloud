@@ -64,23 +64,35 @@ export interface Relation {
   onDelete: OnDelete
 }
 
+// One database: its dialect, tables, and relations. The canvas, layout, and history work on one database at a time.
 export interface Diagram {
   dialect: Dialect
   tables: Table[]
   relations: Relation[]
 }
 
-export interface ProjectSummary {
+export interface DatabaseInfo {
   id: string
   name: string
   dialect: Dialect
-  updated_at: string
+  position: number
+}
+
+// A database inside the workspace DBDesign. One with deletedAt is in the trash and can be restored.
+export interface Database extends Diagram, DatabaseInfo {
+  deletedAt: string | null
+}
+
+// What the DBDesign server stores for a project: every database of the workspace.
+export interface DbdesignDiagram {
+  format: 2
+  databases: Database[]
 }
 
 export interface ProjectDetail {
   id: string
   name: string
-  diagram_json: Diagram
+  diagram_json: DbdesignDiagram
   version: number
   updated_at: string
   owner_id: string
@@ -88,9 +100,21 @@ export interface ProjectDetail {
   role: 'owner' | 'editor' | 'viewer'
 }
 
+// The workspace DBDesign as the portal summarizes it. A trashed one has no databases until it is restored.
+export interface WorkspaceDbdesign {
+  linkId: string
+  projectId: string
+  name: string
+  trashed: boolean
+  databases: Array<{ id: string; name: string; dialect: Dialect; tableCount: number; deletedAt: string | null }>
+}
+
 export type Operation =
-  | { type: 'dialect.set'; dialect: Dialect }
-  | { type: 'table.upsert'; table: Table }
+  | { type: 'dialect.set'; databaseId?: string; dialect: Dialect }
+  | { type: 'database.upsert'; database: DatabaseInfo }
+  | { type: 'database.remove'; id: string }
+  | { type: 'database.restore'; id: string }
+  | { type: 'table.upsert'; databaseId?: string; table: Table }
   | { type: 'table.remove'; id: string }
   | { type: 'table.move'; id: string; position: Point }
   | { type: 'relation.upsert'; relation: Relation }
@@ -174,4 +198,18 @@ export function relationLabel(relation: Relation, diagram: Diagram): string {
   const sourceColumn = source?.columns.find((column) => column.id === relation.sourceColumnId)
   const targetColumn = target?.columns.find((column) => column.id === relation.targetColumnId)
   return `${source?.name ?? '?'}.${sourceColumn?.name ?? '?'} → ${target?.name ?? '?'}.${targetColumn?.name ?? '?'}`
+}
+
+export function activeDatabases(diagram: DbdesignDiagram): Database[] {
+  return diagram.databases.filter((database) => !database.deletedAt)
+}
+
+// A database name the server accepts: one to 63 characters, unique in the DBDesign (ignoring case), trashed ones included.
+export function databaseNameProblem(name: string, databases: Database[], currentId?: string): 'empty' | 'long' | 'duplicate' | null {
+  const trimmed = name.trim()
+  if (!trimmed) return 'empty'
+  if (trimmed.length > 63) return 'long'
+  const lower = trimmed.toLowerCase()
+  if (databases.some((database) => database.id !== currentId && database.name.toLowerCase() === lower)) return 'duplicate'
+  return null
 }

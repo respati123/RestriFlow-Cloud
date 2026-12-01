@@ -1368,37 +1368,23 @@
   },
   "dbdesign": {
     "title": "DB Design",
-    "projects": {
-      "title": "Diagram database",
-      "description": "Setiap diagram adalah skema database. Buka untuk mengedit tabel, kolom, dan relasi.",
-      "new": "Diagram baru",
-      "empty": "Belum ada diagram. Buat satu untuk mulai membuat skema.",
-      "loadFailed": "Diagram tidak dapat dimuat.",
-      "columns": {
-        "name": "Nama",
-        "dialect": "Dialek",
-        "updated": "Diperbarui"
-      }
-    },
     "create": {
-      "title": "Diagram baru",
-      "description": "Dialek dikunci setelah tabel pertama dibuat.",
-      "name": "Nama",
+      "title": "Buat DBDesign",
+      "description": "Satu DBDesign menampung semua database workspace ini. Dialek ini untuk database pertama; database lain bisa memakai dialek berbeda.",
+      "name": "Nama DBDesign",
       "dialect": "Dialek",
       "submit": "Buat",
       "cancel": "Batal"
     },
     "editor": {
-      "back": "Semua diagram",
       "loading": "Memuat diagram",
       "addTable": "Tambah tabel",
       "sql": "SQL",
       "sqlTitle": "Ekspor SQL",
-      "sqlDescription": "Skema untuk {{dialect}}, dibuat dari diagram ini.",
+      "sqlDescription": "Skema database {{name}} untuk {{dialect}}.",
       "copy": "Salin",
       "copied": "Tersalin",
       "canvas": "Kanvas diagram",
-      "tables": "Tabel",
       "noTables": "Belum ada tabel.",
       "noColumns": "Belum ada kolom",
       "autoLayout": "Susun otomatis",
@@ -1416,7 +1402,13 @@
       "readOnly": "Hanya baca",
       "saveFailed": "Gagal menyimpan",
       "loadFailed": "Diagram tidak dapat dimuat.",
-      "conflict": "Editor lain mengubah diagram ini. Versi terbaru sudah dimuat."
+      "conflict": "Editor lain mengubah diagram ini. Versi terbaru sudah dimuat.",
+      "tablesIn": "Tabel di {{name}}",
+      "tableCount": "{{count}} tabel",
+      "searchTables": "Cari tabel",
+      "noMatch": "Tidak ada tabel yang cocok.",
+      "searchHintBefore": "Tekan",
+      "searchHintAfter": "untuk mencari tabel"
     },
     "inspector": {
       "name": "Nama tabel",
@@ -1451,6 +1443,46 @@
       "onDelete": "Saat dihapus",
       "submit": "Tambah relasi",
       "remove": "Hapus relasi"
+    },
+    "databases": {
+      "title": "Database",
+      "addTitle": "Tambah database",
+      "editTitle": "Ubah database",
+      "description": "Tiap database punya dialek sendiri. Relasi hanya bisa dibuat antar tabel di database yang sama.",
+      "name": "Nama database",
+      "add": "Tambah",
+      "save": "Simpan",
+      "edit": "Ubah {{name}}",
+      "delete": "Pindahkan {{name}} ke Sampah",
+      "restore": "Pulihkan {{name}}",
+      "lastOne": "DBDesign harus punya paling sedikit satu database.",
+      "trash": "Sampah",
+      "dialectLocked": "Dialek terkunci karena database ini sudah punya tabel.",
+      "deleteTitle": "Pindahkan database “{{name}}” ke Sampah?",
+      "deleteDescription": "Tabel dan relasinya ikut disimpan di Sampah. Database bisa dipulihkan kapan saja dari daftar database.",
+      "deleteConfirm": "Pindahkan ke Sampah",
+      "problem": {
+        "empty": "Isi nama database.",
+        "long": "Nama database paling panjang 63 karakter.",
+        "duplicate": "Nama ini sudah dipakai database lain."
+      },
+      "pick": "Pilih database",
+      "restoreShort": "Pulihkan"
+    },
+    "workspace": {
+      "loadFailed": "DBDesign workspace tidak dapat dimuat.",
+      "emptyTitle": "Workspace ini belum punya DBDesign",
+      "emptyOwner": "Buat DBDesign untuk menyusun semua database workspace ini di satu tempat.",
+      "emptyMember": "Owner workspace belum membuat DBDesign.",
+      "create": "Buat DBDesign",
+      "trashedTitle": "DBDesign “{{name}}” ada di Sampah",
+      "trashedOwner": "Semua database dan tabelnya masih tersimpan. Pulihkan untuk mengeditnya lagi.",
+      "trashedMember": "Owner workspace memindahkannya ke Sampah. Minta owner memulihkannya.",
+      "restore": "Pulihkan DBDesign",
+      "trash": "Pindahkan DBDesign ke Sampah",
+      "trashTitle": "Pindahkan DBDesign “{{name}}” ke Sampah?",
+      "trashDescription": "Semua database di dalamnya ikut ke Sampah dan tidak bisa diedit sampai dipulihkan. Tidak ada data yang dihapus.",
+      "trashConfirm": "Pindahkan ke Sampah"
     }
   },
   "mcpCatalog": {

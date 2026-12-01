@@ -1,4 +1,5 @@
 import type { AppContext } from '@/context'
+import { AppError } from '@/lib/errors/app-error'
 import { listLinkedProjectIds, listLinkedWorkspaceIds, listAppLinks } from '@/repositories/app-links.repository'
 import { listWorkspaceTeam } from '@/repositories/memberships.repository'
 import { dbdesignRoleFor, type DbdesignRole } from '@/services/app-access'
@@ -52,6 +53,8 @@ async function syncQuietly(ctx: AppContext, appProjectId: string): Promise<void>
   try {
     await syncDbdesignProject(ctx, appProjectId)
   } catch (error) {
+    // A project in DBDesign's trash answers not found. It is synced again after a restore, so that is not an error to log.
+    if (error instanceof AppError && error.code === 'APP_PROJECT_NOT_FOUND') return
     ctx.logger.error('DBDesign member sync failed', { appProjectId, error })
   }
 }

@@ -8,14 +8,19 @@ import { resetAppToolCacheForTests } from '@/routes/mcp'
 
 type Seen = {
   audience?: unknown
+  subject?: unknown
   failToolsList?: boolean
   calls: Array<{ name: string; args: Record<string, unknown> }>
   syncs: Array<{ projectId: string; members: Array<{ sub: string; email: string; role: string }> }>
+  created: unknown[]
+  creator?: string
+  requests: string[]
+  trashed: Set<string>
 }
 
 // A fake DBDesign or Stitchkit: project lists, one project detail, and an MCP endpoint that echoes tool calls.
 function fakeApp(kind: 'dbdesign' | 'stitchkit') {
-  const seen: Seen = { calls: [], syncs: [] }
+  const seen: Seen = { calls: [], syncs: [], created: [], requests: [], trashed: new Set() }
   const tools =
     kind === 'dbdesign'
       ? [{ name: 'dbdesign_project_get', annotations: { readOnlyHint: true }, inputSchema:{ properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'dbdesign_project_create', inputSchema: { properties: {} } }]
@@ -26,12 +31,55 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
       const token = (request.headers.get('authorization') ?? '').replace('Bearer ', '')
       seen.audience = token ? decodeJwt(token).aud : undefined
       const url = new URL(request.url)
+      seen.subject = token ? decodeJwt(token).sub : undefined
+      seen.requests.push(`${request.method} ${url.pathname}${url.search}`)
+      // DBDesign's own rule: the creator owns a project, synced members have the role the portal gave them, anyone else is not found.
+      const roleFor = (sub: unknown) => {
+        if (sub === seen.creator) return 'owner'
+        const synced = seen.syncs.flatMap((sync) => sync.members).filter((member) => member.sub === sub)
+        return synced.some((member) => member.role === 'editor') ? 'editor' : synced.length ? 'viewer' : null
+      }
+      if (kind === 'dbdesign' && url.pathname === '/api/projects' && request.method === 'POST') {
+        const body = (await request.json()) as { name: string; dialect: string }
+        seen.created.push(body)
+        seen.creator = seen.subject as string
+        return Response.json({ project: { id: 'd3', name: body.name, dialect: body.dialect } }, { status: 201 })
+      }
+      if (kind === 'dbdesign' && url.pathname === '/api/projects/trash') {
+        return Response.json({ projects: [...seen.trashed].map((id) => ({ id, name: 'Gudang' })) })
+      }
+      const d3 = url.pathname.match(/^\/api\/projects\/d3(\/restore|\/operations|\/sql)?$/)
+      if (kind === 'dbdesign' && d3) {
+        const part = d3[1] ?? ''
+        const role = roleFor(seen.subject)
+        if (request.method === 'DELETE' && !part) {
+          if (role !== 'owner') return Response.json({ error: 'Hanya pemilik.' }, { status: 403 })
+          seen.trashed.add('d3')
+          return Response.json({ ok: true })
+        }
+        if (part === '/restore') {
+          if (role !== 'owner') return Response.json({ error: 'Hanya pemilik.' }, { status: 403 })
+          seen.trashed.delete('d3')
+          return Response.json({ ok: true })
+        }
+        if (!role || seen.trashed.has('d3')) return Response.json({ error: 'Proyek tidak ditemukan.' }, { status: 404 })
+        if (part === '/operations') {
+          if (role === 'viewer') return Response.json({ error: 'Anda hanya dapat membaca proyek ini.' }, { status: 403 })
+          return Response.json({ diagram: { format: 2, databases: [] }, version: 2 })
+        }
+        if (part === '/sql') return Response.json({ sql: 'CREATE TABLE `events` ();' })
+        return Response.json({ project: { id: 'd3', name: 'Gudang', role, version: 1, diagram_json: { format: 2, databases: [
+          { id: 'db1', name: 'main', dialect: 'postgresql', deletedAt: null, tables: [{ id: 't1', name: 'orders' }] },
+          { id: 'db2', name: 'analytics', dialect: 'mysql', deletedAt: null, tables: [{ id: 't2', name: 'events' }] },
+          { id: 'db3', name: 'old', dialect: 'sqlite', deletedAt: '2026-12-01T00:00:00.000Z', tables: [{ id: 't3', name: 'gone' }] },
+        ] } } })
+      }
       if (url.pathname === '/api/projects') {
         return kind === 'dbdesign' ? Response.json({ projects: [{ id: 'd1', name: 'Toko' }, { id: 'd2', name: 'Gudang' }] }) : Response.json([{ id: 's1', name: 'Kopi' }])
       }
       if (url.pathname.startsWith('/api/sync/projects/') && request.method === 'PUT') {
         const projectId = url.pathname.split('/')[4]
-        if (projectId !== 'd1' && projectId !== 'd2') return Response.json({ error: 'nope' }, { status: 404 })
+        if (projectId !== 'd1' && projectId !== 'd2' && projectId !== 'd3') return Response.json({ error: 'nope' }, { status: 404 })
         seen.syncs.push({ projectId, members: ((await request.json()) as { members: Seen['syncs'][number]['members'] }).members })
         return Response.json({ ok: true })
       }
@@ -142,6 +190,90 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect(sync?.projectId).toBe('d1')
     expect(sync?.members.find((item) => item.sub === member.user.id)?.role).toBe('editor')
     expect(sync?.members.find((item) => item.sub === owner.user.id)?.role).toBe('viewer')
+  })
+
+  const dbdesignPath = (workspaceId: string, rest = '') => `/api/workspaces/${workspaceId}/apps/dbdesign${rest}`
+
+  test('a workspace has one DBDesign: the owner creates it, and a second one or another link is refused', async () => {
+    const { owner, member, workspaceId } = await team('apps-create', ['backend'])
+    const body = { name: 'Gudang', dialect: 'postgresql' }
+    expect((await http.call('GET', dbdesignPath(workspaceId), { token: member.token })).json.data).toEqual({ dbdesign: null, canManage: false })
+    expect((await http.call('POST', dbdesignPath(workspaceId), { token: member.token, body })).status).toBe(403)
+    expect((await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body: { ...body, name: '  ' } })).json.code).toBe('PROJECT_INPUT_INVALID')
+
+    const made = await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body })
+    expect(made.status).toBe(201)
+    expect((made.json.data as { link: { projectId: string; name: string } }).link).toMatchObject({ projectId: 'd3', name: 'Gudang' })
+    expect(dbdesign.seen.created.at(-1)).toEqual({ name: 'Gudang', dialect: 'postgresql' })
+
+    expect((await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body })).json.code).toBe('PLANNING_CONFLICT')
+
+    const read = await http.call('GET', dbdesignPath(workspaceId), { token: member.token })
+    expect(read.json.data).toMatchObject({
+      canManage: false,
+      dbdesign: {
+        projectId: 'd3', name: 'Gudang', trashed: false,
+        databases: [
+          { id: 'db1', name: 'main', dialect: 'postgresql', tableCount: 1, deletedAt: null },
+          { id: 'db2', name: 'analytics', dialect: 'mysql', tableCount: 1, deletedAt: null },
+          { id: 'db3', name: 'old', dialect: 'sqlite', tableCount: 1, deletedAt: '2026-12-01T00:00:00.000Z' },
+        ],
+      },
+    })
+  })
+
+  test('members open and edit the workspace DBDesign with their own account, once the portal has synced them', async () => {
+    const { owner, member, workspaceId } = await team('apps-edit', ['backend'])
+    await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body: { name: 'Gudang' } })
+
+    const detail = await http.call('GET', dbdesignPath(workspaceId, '/project'), { token: member.token })
+    expect(detail.status).toBe(200)
+    expect((detail.json as unknown as { project: { id: string } }).project.id).toBe('d3')
+    expect(dbdesign.seen.subject).toBe(member.user.id)
+
+    const operation = { expectedVersion: 1, operation: { type: 'database.upsert', database: { id: randomUUID(), name: 'cache', dialect: 'sqlite', position: 1 } } }
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: member.token, body: operation })).status).toBe(200)
+    expect(dbdesign.seen.requests.at(-1)).toBe('POST /api/projects/d3/operations')
+
+    const databaseId = randomUUID()
+    expect((await http.call('GET', dbdesignPath(workspaceId, `/sql?databaseId=${databaseId}`), { token: member.token })).status).toBe(200)
+    expect(dbdesign.seen.requests.at(-1)).toBe(`GET /api/projects/d3/sql?databaseId=${databaseId}`)
+    await http.call('GET', dbdesignPath(workspaceId, '/sql?databaseId=../../x'), { token: member.token })
+    expect(dbdesign.seen.requests.at(-1)).toBe('GET /api/projects/d3/sql')
+  })
+
+  test('every member reads the workspace DBDesign, and only backend and tech lead change it', async () => {
+    const { owner, member, workspaceId } = await team('apps-edit-closed', ['frontend'])
+    await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body: { name: 'Gudang' } })
+    const read = await http.call('GET', dbdesignPath(workspaceId, '/project'), { token: member.token })
+    expect(read.status).toBe(200)
+    expect((read.json as unknown as { project: { role: string } }).project.role).toBe('viewer')
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: member.token, body: {} })).json.code).toBe('APP_ACCESS_DENIED')
+  })
+
+  test('the owner moves the DBDesign to the trash and restores it, and the link stays', async () => {
+    const { owner, member, workspaceId } = await team('apps-trash', ['backend'])
+    expect((await http.call('DELETE', dbdesignPath(workspaceId), { token: owner.token })).json.code).toBe('APP_LINK_NOT_FOUND')
+    await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body: { name: 'Gudang' } })
+    expect((await http.call('DELETE', dbdesignPath(workspaceId), { token: member.token })).status).toBe(403)
+
+    expect((await http.call('DELETE', dbdesignPath(workspaceId), { token: owner.token })).status).toBe(204)
+    // Members see that the project is gone; the owner sees it in the trash and can restore it.
+    expect((await http.call('GET', dbdesignPath(workspaceId), { token: member.token })).json.code).toBe('APP_PROJECT_NOT_FOUND')
+    const trashed = await http.call('GET', dbdesignPath(workspaceId), { token: owner.token })
+    expect(trashed.json.data).toMatchObject({ dbdesign: { projectId: 'd3', trashed: true, databases: [] } })
+
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/restore'), { token: member.token })).status).toBe(403)
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/restore'), { token: owner.token })).status).toBe(204)
+    expect((await http.call('GET', dbdesignPath(workspaceId), { token: member.token })).json.data).toMatchObject({ dbdesign: { trashed: false } })
+  })
+
+  test('the table picker names the database once a DBDesign has several, and skips trashed databases', async () => {
+    const { owner, member, workspaceId } = await team('apps-picker-db', ['backend'])
+    await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body: { name: 'Gudang' } })
+    const tables = await http.call('GET', `/api/workspaces/${workspaceId}/apps/dbdesign/tables`, { token: member.token })
+    expect(tables.json.data).toEqual({ projects: [{ projectId: 'd3', projectName: 'Gudang', items: [{ id: 't1', name: 'main.orders' }, { id: 't2', name: 'analytics.events' }], error: null }] })
+    expect(dbdesign.seen.subject).toBe(member.user.id)
   })
 
   test('the pickers list screens and tables of the linked projects only', async () => {

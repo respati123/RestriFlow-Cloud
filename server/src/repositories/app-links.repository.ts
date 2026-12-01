@@ -8,6 +8,7 @@ export interface AppLinkRow {
   app: AppName
   appProjectId: string
   appProjectName: string
+  createdBy: string | null
   createdAt: Date
 }
 
@@ -32,9 +33,9 @@ export async function insertAppLink(db: SQL, link: { id: string; workspaceId: st
 
 export async function listAppLinks(db: SQL, workspaceId: string, app?: AppName): Promise<AppLinkRow[]> {
   const rows = app
-    ? await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_at AS "createdAt"
+    ? await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_by AS "createdBy", created_at AS "createdAt"
         FROM workspace_app_links WHERE workspace_id = ${workspaceId} AND app = ${app} ORDER BY created_at`
-    : await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_at AS "createdAt"
+    : await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_by AS "createdBy", created_at AS "createdAt"
         FROM workspace_app_links WHERE workspace_id = ${workspaceId} ORDER BY app, created_at`
   return rows as AppLinkRow[]
 }
@@ -57,7 +58,7 @@ export async function listLinkedProjectIds(db: SQL, app: AppName): Promise<strin
 }
 
 export async function findAppLink(db: SQL, workspaceId: string, app: AppName, appProjectId: string): Promise<AppLinkRow | null> {
-  const [row] = await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_at AS "createdAt"
+  const [row] = await db`SELECT id, workspace_id AS "workspaceId", app, app_project_id AS "appProjectId", app_project_name AS "appProjectName", created_by AS "createdBy", created_at AS "createdAt"
     FROM workspace_app_links WHERE workspace_id = ${workspaceId} AND app = ${app} AND app_project_id = ${appProjectId}`
   return row ? (row as AppLinkRow) : null
 }
