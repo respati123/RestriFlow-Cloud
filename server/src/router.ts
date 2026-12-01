@@ -27,9 +27,11 @@ import { handleReleaseRoutes } from '@/routes/releases'
 import { handleSprintRoutes } from '@/routes/sprints'
 import { handleOidcRoutes } from '@/routes/oidc'
 import { handleAppRoutes } from '@/routes/app-integrations'
+import { handleDbdesignProxy } from '@/routes/dbdesign'
 import { broadcastPlanningChange, planningScopeOf } from '@/services/events'
 import { audienceFromAction, planningAudience } from '@/services/planning-audience'
 import { handleAdminWorkspaceRoutes } from '@/routes/admin-workspaces'
+import { handleMcpCatalogRoutes } from '@/routes/mcp-catalog'
 import { handleAdminUserRoutes } from '@/routes/admin-users'
 import { handleMcpKeyRoutes } from '@/routes/mcp-keys'
 import { handleNotificationRoutes } from '@/routes/notifications'
@@ -73,6 +75,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (mcpKeyResponse) return mcpKeyResponse
   const adminWorkspaceResponse = await handleAdminWorkspaceRoutes(ctx, url, method, path, user)
   if (adminWorkspaceResponse) return adminWorkspaceResponse
+  const mcpCatalogResponse = await handleMcpCatalogRoutes(ctx, method, path, user)
+  if (mcpCatalogResponse) return mcpCatalogResponse
   const adminUserResponse = await handleAdminUserRoutes(ctx, request, url, method, path, user)
   if (adminUserResponse) return adminUserResponse
   const notificationResponse = await handleNotificationRoutes(ctx, url, method, path, user)
@@ -85,6 +89,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (collectionResponse) return collectionResponse
   const inviteResponse = await handleInviteAccept(ctx, request, method, path, user)
   if (inviteResponse) return inviteResponse
+  const dbdesignResponse = await handleDbdesignProxy(ctx, request, method, path, user)
+  if (dbdesignResponse) return dbdesignResponse
 
   const workspaceMatch = path.match(/^\/api\/workspaces\/([\w-]+)(?:\/(.*))?$/)
   if (!workspaceMatch) throw new AppError('ROUTE_NOT_FOUND')

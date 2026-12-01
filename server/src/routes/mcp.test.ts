@@ -82,7 +82,8 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
 
       expect((await init('2025-03-26')).protocolVersion).toBe('2025-03-26')
       expect((await init('2025-06-18')).protocolVersion).toBe('2025-06-18')
-      expect((await init('2024-01-01')).protocolVersion).toBe('2025-06-18')
+      expect((await init('2024-01-01')).protocolVersion).toBe('2025-11-25')
+      expect((await init('2025-11-25')).protocolVersion).toBe('2025-11-25')
       expect((await init('2025-06-18')).capabilities).toMatchObject({ tools: {}, prompts: {}, resources: {} })
     })
 
@@ -91,10 +92,30 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
 
       const refused = await http.mcpRaw(secret, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { 'MCP-Protocol-Version': '1999-01-01' })
       const accepted = await http.mcpRaw(secret, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { 'MCP-Protocol-Version': '2025-06-18' })
+      // The 2026-07-28 revision carries its envelope in every request's _meta, repeats the method in Mcp-Method, and has no initialize step.
+      const envelope = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} }
+      const modern = await http.mcpRaw(secret, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: envelope } }, { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/list' })
 
       expect(refused.status).toBe(400)
-      expect(refused.json).toMatchObject({ id: 1, error: { code: -32600, data: { supported: ['2025-06-18', '2025-03-26'] } } })
+      expect(refused.json).toMatchObject({ id: 1, error: { code: -32600, data: { supported: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'] } } })
       expect(accepted.status).toBe(200)
+      expect(modern.status).toBe(200)
+      expect((modern.json.result as { tools: unknown[] }).tools.length).toBeGreaterThan(0)
+    })
+
+    test('a 2026-07-28 call names the tool in Mcp-Name and answers the same as a 2025 call', async () => {
+      const { secret } = await team('modern-call', [])
+      const envelope = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} }
+      const modern = await http.mcpRaw(
+        secret,
+        { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'workspaces_list', arguments: {}, _meta: envelope } },
+        { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'workspaces_list' },
+      )
+      const legacy = await tool(secret, 'workspaces_list')
+
+      expect(modern.status).toBe(200)
+      expect((modern.json.result as ToolResult).isError).toBe(false)
+      expect(JSON.parse((modern.json.result as ToolResult).content[0].text)).toEqual(JSON.parse((legacy.json.result as ToolResult).content[0].text))
     })
 
     test('a key making too many calls in a minute is slowed down', async () => {
