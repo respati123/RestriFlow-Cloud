@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import { AlertTriangle, Check, Copy, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +11,7 @@ import { BurndownChart, CumulativeFlowChart, ThroughputChart, VelocityChart } fr
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { statusTone, toneChip } from '@/components/ui/tone'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import type { ProjectReportTab, ReportItem, ReportPointChange } from '../models/portal.model'
 import {
@@ -19,7 +21,6 @@ import {
   completionRate,
 } from '../utils/project-reports.utils'
 import { ChartSkeleton, EmptyView, ErrorView } from './state.view'
-import { SummaryCard } from './summary-card.view'
 
 type BreakdownFilter = 'completed' | 'notCompleted' | 'added' | 'removed' | 'changed'
 
@@ -60,16 +61,24 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
 
   return (
     <ProjectStack className="gap-4" data-testid="project-reports-view">
-      <ProjectRow className="flex-wrap items-start justify-between gap-3">
-        <ProjectStack className="gap-1">
-          <ProjectRow className="gap-2">
-            <ProjectText className="text-lg font-semibold">{t('projects.reports.title')}</ProjectText>
-            <Badge variant="outline" className="font-normal">
-              {t(`projects.mode.${projectMode}`)}
-            </Badge>
-          </ProjectRow>
-          <ProjectText className="text-sm text-muted-foreground">{t('projects.reports.subtitle')}</ProjectText>
-        </ProjectStack>
+      <ProjectRow className="flex-wrap items-center justify-between gap-3">
+        {isScrum ? (
+          <Tabs value={vm.reportTab} onValueChange={(v) => vm.setReportTab(v as ProjectReportTab)}>
+            <TabsList>
+              <TabsTrigger value="burndown" className="cursor-pointer" data-testid="reports-tab-burndown">
+                {t('projects.reports.tabs.burndown')}
+              </TabsTrigger>
+              <TabsTrigger value="velocity" className="cursor-pointer" data-testid="reports-tab-velocity">
+                {t('projects.reports.tabs.velocity')}
+              </TabsTrigger>
+              <TabsTrigger value="flow" className="cursor-pointer" data-testid="reports-tab-flow">
+                {t('projects.reports.tabs.flow')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : (
+          <ProjectText aria-hidden="true" />
+        )}
 
         <ProjectRow className="flex-wrap items-center gap-2">
           {vm.reportTab === 'burndown' && vm.reportSprints.length > 0 && (
@@ -142,22 +151,6 @@ export function ProjectReportsView({ vm }: { vm: ProjectsViewModel }) {
           </Button>
         </ProjectRow>
       </ProjectRow>
-
-      {isScrum && (
-        <Tabs value={vm.reportTab} onValueChange={(v) => vm.setReportTab(v as ProjectReportTab)}>
-          <TabsList>
-            <TabsTrigger value="burndown" className="cursor-pointer" data-testid="reports-tab-burndown">
-              {t('projects.reports.tabs.burndown')}
-            </TabsTrigger>
-            <TabsTrigger value="velocity" className="cursor-pointer" data-testid="reports-tab-velocity">
-              {t('projects.reports.tabs.velocity')}
-            </TabsTrigger>
-            <TabsTrigger value="flow" className="cursor-pointer" data-testid="reports-tab-flow">
-              {t('projects.reports.tabs.flow')}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
 
       {vm.reportTab === 'burndown' && <SprintBurndownSection vm={vm} section={breakdownSection} onChangeSection={setBreakdownSection} />}
 
@@ -235,38 +228,35 @@ function SprintBurndownSection({
         </Alert>
       )}
 
-      <ProjectPane className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
+      <StatStrip>
+        <Stat
           label={t('projects.reports.committed')}
           value={t('projects.pointsShort', { count: report.committedPoints })}
           detail={`${report.sprint.startsOn} → ${report.sprint.endsOn}`}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.completed')}
           value={`${t('projects.pointsShort', { count: report.completedPoints })} (${rate}%)`}
+          progress={rate}
           detail={t('projects.reports.completedSummary', { count: report.completed.length })}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.remaining')}
           value={t('projects.pointsShort', { count: latestRemaining })}
           detail={t('projects.reports.remainingLatestDetail')}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.scopeChangesTitle')}
-          value={t('projects.reports.addedRemovedMeta', {
-            added: report.addedAfterStart.length,
-            removed: report.removedAfterStart.length,
-          })}
+          value={`+${report.addedAfterStart.length} / −${report.removedAfterStart.length}`}
           detail={t('projects.reports.scopeChangesDetail', { changed: report.pointsChanged.length })}
         />
-      </ProjectPane>
+      </StatStrip>
 
-      <Card className="rounded-lg shadow-none">
-        <CardHeader className="pb-2">
+      <Card className="gap-3 rounded-lg py-4 shadow-none">
+        <CardHeader className="px-4">
           <CardTitle className="text-base">{t('projects.reports.burndownTitle')}</CardTitle>
-          <CardDescription>{t('projects.reports.burndownDescription')}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-4">
           <BurndownChart
             days={burndown.days}
             idealLabel={t('projects.reports.ideal')}
@@ -277,33 +267,27 @@ function SprintBurndownSection({
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg shadow-none">
-        <CardHeader className="gap-3 pb-3">
-          <ProjectRow className="flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base">{t('projects.reports.breakdownTitle')}</CardTitle>
-            <ProjectRow className="flex-wrap gap-1">
-              {sectionButtons.map((btn) => {
-                const active = section === btn.id
-                return (
-                  <Button
-                    key={btn.id}
-                    type="button"
-                    size="xs"
-                    variant={active ? 'secondary' : 'ghost'}
-                    className={`cursor-pointer ${active ? 'bg-selected text-selected-foreground font-medium' : ''}`}
-                    onClick={() => onChangeSection(btn.id)}
-                    data-testid={`reports-breakdown-filter-${btn.id}`}
-                  >
-                    {btn.label}
-                  </Button>
-                )
-              })}
-            </ProjectRow>
-          </ProjectRow>
+      <Card className="gap-0 rounded-lg py-0 shadow-none">
+        <CardHeader className="min-w-0 gap-3 px-4 py-4">
+          <CardTitle className="text-base">{t('projects.reports.breakdownTitle')}</CardTitle>
+          <Tabs className="min-w-0" value={section} onValueChange={(value) => onChangeSection(value as BreakdownFilter)}>
+            <TabsList>
+              {sectionButtons.map((btn) => (
+                <TabsTrigger
+                  key={btn.id}
+                  value={btn.id}
+                  className="cursor-pointer text-xs"
+                  data-testid={`reports-breakdown-filter-${btn.id}`}
+                >
+                  {btn.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {rows.length === 0 ? (
-            <ProjectPane className="px-6 pb-6">
+            <ProjectPane className="px-4 pb-4">
               <ProjectText className="text-sm text-muted-foreground">
                 {section === 'notCompleted' && report.completed.length > 0
                   ? t('projects.reports.allCompletedInSprint')
@@ -314,11 +298,11 @@ function SprintBurndownSection({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('projects.tableKey')}</TableHead>
+                  <TableHead className="pl-4">{t('projects.tableKey')}</TableHead>
                   <TableHead>{t('projects.tableTitle')}</TableHead>
                   <TableHead>{t('projects.tableType')}</TableHead>
                   <TableHead>{t('projects.tableStatus')}</TableHead>
-                  <TableHead className="text-right">
+                  <TableHead className="pr-4 text-right">
                     {section === 'changed' ? t('projects.reports.colChange') : t('projects.reports.colPoints')}
                   </TableHead>
                 </TableRow>
@@ -332,21 +316,21 @@ function SprintBurndownSection({
                     onClick={() => vm.setSelectedIssueId(item.id)}
                     data-testid={`reports-breakdown-row-${item.id}`}
                   >
-                    <TableCell className="font-mono text-xs text-muted-foreground">{item.key}</TableCell>
+                    <TableCell className="pl-4 font-mono text-xs text-muted-foreground">{item.key}</TableCell>
                     <TableCell className="font-medium">{item.title}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {t(`projects.type.${item.type}`, { defaultValue: item.type })}
                     </TableCell>
                     <TableCell>
                       {item.status ? (
-                        <Badge variant="outline" className="font-normal">
+                        <Badge variant="secondary" className={cn('font-normal', toneChip[statusTone(item.status)])}>
                           {t(`projects.status.${item.status}`, { defaultValue: item.status })}
                         </Badge>
                       ) : (
                         '—'
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs">
+                    <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">
                       {section === 'changed' && 'before' in item ? `${item.before ?? 0} → ${item.after ?? 0}` : (item.points ?? '—')}
                     </TableCell>
                   </TableRow>
@@ -385,31 +369,31 @@ function VelocitySection({ vm }: { vm: ProjectsViewModel }) {
 
   return (
     <ProjectStack className="gap-4">
-      <ProjectPane className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
+      <StatStrip>
+        <Stat
           label={t('projects.reports.avgCompletedTitle')}
           value={t('projects.pointsShort', { count: data.averageCompleted })}
           detail={t('projects.reports.avgCompletedDetail', { count: data.sprints.length })}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.closedSprintsTitle')}
           value={data.sprints.length}
           detail={t('projects.reports.velocitySprintsDetail', { limit: vm.velocityLimit })}
         />
-        <SummaryCard label={t('projects.reports.latestRateTitle')} value={`${latestRate}%`} detail={latest.name} />
-        <SummaryCard
+        <Stat label={t('projects.reports.latestRateTitle')} value={`${latestRate}%`} detail={latest.name} />
+        <Stat
           label={t('projects.reports.totalAddedTitle')}
           value={t('projects.pointsShort', { count: totalAdded })}
           detail={t('projects.reports.totalAddedDetail')}
         />
-      </ProjectPane>
+      </StatStrip>
 
-      <Card className="rounded-lg shadow-none">
-        <CardHeader className="pb-2">
+      <Card className="gap-3 rounded-lg py-4 shadow-none">
+        <CardHeader className="px-4">
           <CardTitle className="text-base">{t('projects.reports.velocityTitle')}</CardTitle>
           <CardDescription>{t('projects.reports.velocityDescription')}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-4">
           <VelocityChart
             sprints={data.sprints}
             averageCompleted={data.averageCompleted}
@@ -423,8 +407,8 @@ function VelocitySection({ vm }: { vm: ProjectsViewModel }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg shadow-none">
-        <CardHeader className="pb-2">
+      <Card className="gap-3 rounded-lg py-4 shadow-none">
+        <CardHeader className="px-4">
           <CardTitle className="text-base">{t('projects.reports.closedSprintsTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="px-0 pb-0">
@@ -484,13 +468,13 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
 
   return (
     <ProjectStack className="gap-4">
-      <ProjectPane className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
+      <StatStrip>
+        <Stat
           label="WIP"
           value={metrics.wip.total}
           detail={overCount > 0 ? t('projects.reports.overWipWarning', { count: overCount }) : t('projects.reports.allWithinWipLimit')}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.cycleTimeTitle')}
           value={t('projects.reports.daysUnit', { days: metrics.cycleTime.median })}
           detail={t('projects.reports.cycleTimeDetail', {
@@ -499,21 +483,21 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
             count: metrics.cycleTime.count,
           })}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.throughputTitle')}
           value={metrics.throughput.total}
           detail={t('projects.reports.throughputDetail', { days: metrics.days })}
         />
-        <SummaryCard
+        <Stat
           label={t('projects.reports.avgAgeTitle')}
           value={t('projects.reports.daysUnit', { days: metrics.workItemAge.average })}
           detail={t('projects.reports.avgAgeDetail')}
         />
-      </ProjectPane>
+      </StatStrip>
 
       {metrics.wip.byStatus.length > 0 && (
-        <Card className="rounded-lg shadow-none">
-          <CardHeader className="pb-3">
+        <Card className="gap-3 rounded-lg py-4 shadow-none">
+          <CardHeader className="px-4">
             <ProjectRow className="flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">{t('projects.reports.wipTitle')}</CardTitle>
               {vm.isApprover && (
@@ -569,12 +553,12 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
       )}
 
       <ProjectPane className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card className="rounded-lg shadow-none">
-          <CardHeader className="pb-2">
+        <Card className="gap-3 rounded-lg py-4 shadow-none">
+          <CardHeader className="px-4">
             <CardTitle className="text-base">{t('projects.reports.cfdTitle')}</CardTitle>
             <CardDescription>{t('projects.reports.cfdDescription')}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4">
             <CumulativeFlowChart
               points={metrics.cumulativeFlow}
               todoLabel={t('projects.reports.todo')}
@@ -586,12 +570,12 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg shadow-none">
-          <CardHeader className="pb-2">
+        <Card className="gap-3 rounded-lg py-4 shadow-none">
+          <CardHeader className="px-4">
             <CardTitle className="text-base">{t('projects.reports.throughputTitle')}</CardTitle>
             <CardDescription>{t('projects.reports.throughputDescription')}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4">
             <ThroughputChart
               perDay={metrics.throughput.perDay}
               doneLabel={t('projects.reports.done')}
@@ -602,8 +586,8 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
         </Card>
       </ProjectPane>
 
-      <Card className="rounded-lg shadow-none">
-        <CardHeader className="pb-2">
+      <Card className="gap-3 rounded-lg py-4 shadow-none">
+        <CardHeader className="px-4">
           <CardTitle className="text-base">{t('projects.reports.oldestTitle')}</CardTitle>
           <CardDescription>{t('projects.reports.oldestDescription')}</CardDescription>
         </CardHeader>
@@ -639,6 +623,29 @@ function FlowMetricsSection({ vm }: { vm: ProjectsViewModel }) {
           )}
         </CardContent>
       </Card>
+    </ProjectStack>
+  )
+}
+
+function StatStrip({ children }: { children: React.ReactNode }) {
+  return (
+    <ProjectStack className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+      {children}
+    </ProjectStack>
+  )
+}
+
+function Stat({ label, value, detail, progress }: { label: string; value: string | number; detail: string; progress?: number }) {
+  return (
+    <ProjectStack className="min-w-0 gap-1 bg-card p-4">
+      <ProjectText className="block text-sm/5 text-muted-foreground">{label}</ProjectText>
+      <ProjectText className="block text-2xl/8 font-medium tracking-tight text-foreground tabular-nums">{value}</ProjectText>
+      {progress !== undefined && (
+        <ProjectStack className="h-1 overflow-hidden rounded-full bg-muted" role="presentation">
+          <ProjectStack className="h-full rounded-full bg-success" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
+        </ProjectStack>
+      )}
+      <ProjectText className="block text-xs/4 text-muted-foreground">{detail}</ProjectText>
     </ProjectStack>
   )
 }

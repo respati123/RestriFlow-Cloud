@@ -249,7 +249,7 @@ export function BurndownChart({
       )}
 
       {days.map((d, i) => {
-        const showLabel = i === 0 || i === days.length - 1 || i % labelStep === 0
+        const showLabel = i === 0 || i === days.length - 1 || (i % labelStep === 0 && days.length - 1 - i >= labelStep)
         const { x, width } = bandX(i, days.length)
         return (
           <g key={d.date}>

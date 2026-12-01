@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -6,11 +7,14 @@ import { DataCellText, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { ProjectRow, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { Member, MemberRole } from '../models/portal.model'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
+
+const formatDate = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
   const { t } = useTranslation()
@@ -24,10 +28,10 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
     <FieldGroup className="gap-4" data-testid="workspace-team-view-container">
       <Card className="gap-4 rounded-lg py-0 shadow-none">
         <CardHeader className="flex min-w-0 flex-row flex-wrap items-center justify-between gap-3 px-4 pt-4">
-          <FieldGroup className="min-w-0 flex-1 gap-1">
-            <CardTitle className="text-base">{t('team.people')}</CardTitle>
-            <CardDescription>{t('team.manageDescription')}</CardDescription>
-          </FieldGroup>
+          <CardTitle className="flex min-w-0 flex-1 items-center gap-2 text-base">
+            {t('team.people')}
+            {!!members.length && <Badge variant="outline">{members.length}</Badge>}
+          </CardTitle>
           {team.canManage && (
             <Button
               type="button"
@@ -40,7 +44,7 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
             </Button>
           )}
         </CardHeader>
-        <CardContent className="space-y-4 px-0">
+        <CardContent className="space-y-4 px-0 pb-1">
           {team.changeRole.error && <ErrorView error={team.changeRole.error} testId="workspace-member-role-error" />}
           {team.members.isPending ? (
             <LoadingView />
@@ -60,25 +64,30 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
                   {
                     key: 'member',
                     header: t('team.colMember'),
+                    className: 'pl-4',
                     cell: (member) => (
-                      <DataCellText
-                        title={
-                          <>
-                            {member.email}
-                            {member.id === currentUserId && (
-                              <Badge className="ml-2" variant="outline">
-                                {t('team.you')}
-                              </Badge>
-                            )}
-                          </>
-                        }
-                        detail={t('team.joined', { date: new Date(member.joinedAt).toLocaleDateString() })}
-                      />
+                      <ProjectRow className="min-w-0 flex-1 items-center gap-3">
+                        <Avatar name={member.email} />
+                        <DataCellText
+                          title={
+                            <>
+                              {member.email}
+                              {member.id === currentUserId && (
+                                <Badge className="ml-2" variant="outline">
+                                  {t('team.you')}
+                                </Badge>
+                              )}
+                            </>
+                          }
+                          detail={t('team.joined', { date: formatDate(member.joinedAt) })}
+                        />
+                      </ProjectRow>
                     ),
                   },
                   {
                     key: 'role',
                     header: t('team.colRole'),
+                    className: 'w-40',
                     cell: (member) =>
                       team.canManage && member.role !== 'owner' ? (
                         <MemberRoleSelect
@@ -89,13 +98,14 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
                           onChange={(role) => team.changeRole.mutate({ memberId: member.id, role })}
                         />
                       ) : (
-                        <Badge variant="secondary">{t(`role.${member.role}`)}</Badge>
+                        <Badge variant="secondary">{t(`roleTitle.${member.role}`)}</Badge>
                       ),
                   },
                   {
                     key: 'actions',
                     header: t('team.colActions'),
                     align: 'end',
+                    className: 'w-28 pr-4',
                     cell: (member) => {
                       const isOwner = member.role === 'owner'
                       const isSelf = member.id === currentUserId
@@ -127,10 +137,11 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
                   return (
                     <FieldGroup
                       key={member.id}
-                      className="gap-2 border-b py-4 last:border-0"
+                      className="gap-3 border-b px-4 py-4 last:border-0"
                       data-testid={`workspace-member-card-${member.id}`}
                     >
-                      <FieldGroup className="flex-row items-start justify-between gap-3">
+                      <ProjectRow className="min-w-0 flex-1 items-center gap-3">
+                        <Avatar name={member.email} />
                         <FieldGroup className="min-w-0 gap-1">
                           <CardDescription className="font-medium break-all text-foreground">
                             {member.email}
@@ -140,10 +151,10 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
                               </Badge>
                             )}
                           </CardDescription>
-                          <CardDescription className="text-xs">
-                            {t('team.joined', { date: new Date(member.joinedAt).toLocaleDateString() })}
-                          </CardDescription>
+                          <CardDescription className="text-xs">{t('team.joined', { date: formatDate(member.joinedAt) })}</CardDescription>
                         </FieldGroup>
+                      </ProjectRow>
+                      <ProjectRow className="items-center justify-between gap-3">
                         {canChangeRole ? (
                           <MemberRoleSelect
                             memberId={member.id}
@@ -153,21 +164,21 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
                             onChange={(role) => team.changeRole.mutate({ memberId: member.id, role })}
                           />
                         ) : (
-                          <Badge variant="secondary">{t(`role.${member.role}`)}</Badge>
+                          <Badge variant="secondary">{t(`roleTitle.${member.role}`)}</Badge>
                         )}
-                      </FieldGroup>
-                      {canRemove && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="w-fit cursor-pointer px-0 text-destructive hover:text-destructive"
-                          disabled={team.removeMember.isPending}
-                          onClick={() => team.setRemoveTarget(member)}
-                          data-testid={`workspace-member-card-${member.id}-remove-button`}
-                        >
-                          {isSelf ? t('team.leave') : t('team.remove')}
-                        </Button>
-                      )}
+                        {canRemove && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="ml-auto cursor-pointer px-0 text-destructive hover:text-destructive"
+                            disabled={team.removeMember.isPending}
+                            onClick={() => team.setRemoveTarget(member)}
+                            data-testid={`workspace-member-card-${member.id}-remove-button`}
+                          >
+                            {isSelf ? t('team.leave') : t('team.remove')}
+                          </Button>
+                        )}
+                      </ProjectRow>
                     </FieldGroup>
                   )
                 })}
@@ -191,14 +202,13 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
 
       {team.canManage && (
         <Card className="gap-4 rounded-lg py-0 shadow-none">
-          <CardHeader className="flex min-w-0 flex-row items-center justify-between gap-3 px-4 pt-4">
-            <FieldGroup className="min-w-0 flex-1 gap-1">
-              <CardTitle className="text-base">{t('team.pendingInvites')}</CardTitle>
-              <CardDescription>{t('team.pendingInvitesDescription')}</CardDescription>
-            </FieldGroup>
-            <Badge variant="outline">{invites.length}</Badge>
+          <CardHeader className="px-4 pt-4">
+            <CardTitle className="flex items-center gap-2 text-base">
+              {t('team.pendingInvites')}
+              {!!invites.length && <Badge variant="outline">{invites.length}</Badge>}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 px-0">
+          <CardContent className="space-y-4 px-0 pb-1">
             {team.cancelInvite.error && <ErrorView error={team.cancelInvite.error} testId="workspace-invite-cancel-error" />}
             {team.invites.isPending ? (
               <Skeleton className="mx-4 h-16 w-[calc(100%-2rem)]" data-testid="workspace-invites-loading-state" />
@@ -215,19 +225,23 @@ export function WorkspaceTeamView({ vm }: { vm: PortalViewModel }) {
                 {invites.map((invite) => (
                   <FieldGroup
                     key={invite.id}
-                    className="flex-row flex-wrap items-center justify-between gap-3 border-b border-border/70 py-3 last:border-0"
+                    className="flex-row items-center justify-between gap-3 border-b border-border py-3 last:border-0"
                     data-testid={`workspace-invite-${invite.id}`}
                   >
-                    <FieldGroup className="min-w-0 flex-1 gap-1">
-                      <CardDescription className="font-medium text-foreground">{invite.email}</CardDescription>
-                      <CardDescription className="text-xs">
-                        {t('team.inviteExpires', { role: t(`role.${invite.role}`), date: new Date(invite.expiresAt).toLocaleDateString() })}
-                      </CardDescription>
-                    </FieldGroup>
+                    <ProjectRow className="min-w-0 flex-1 items-center gap-3">
+                      <Avatar name={invite.email} />
+                      <FieldGroup className="min-w-0 gap-1">
+                        <ProjectText className="block text-sm/5 font-medium break-all text-foreground">{invite.email}</ProjectText>
+                        <ProjectText className="block text-xs/4 text-muted-foreground">
+                          {t('team.inviteExpires', { role: t(`roleTitle.${invite.role}`), date: formatDate(invite.expiresAt) })}
+                        </ProjectText>
+                      </FieldGroup>
+                    </ProjectRow>
                     <Button
                       type="button"
-                      variant="ghost"
-                      className="cursor-pointer"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 cursor-pointer"
                       disabled={team.cancelInvite.isPending}
                       onClick={() => team.cancelInvite.mutate(invite.id)}
                       data-testid={`workspace-invite-${invite.id}-cancel-button`}

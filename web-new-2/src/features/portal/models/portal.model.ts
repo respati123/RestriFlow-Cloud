@@ -12,6 +12,7 @@ export type WorkspaceSection =
   | 'team'
   | 'settings'
   | 'mcp-key'
+  | 'mcp-catalog'
   | 'admin-mcp-keys'
   | 'admin-users'
   | 'admin-workspaces'

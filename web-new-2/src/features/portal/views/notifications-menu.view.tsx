@@ -76,7 +76,7 @@ export function NotificationsMenu({
       {unreadCount > 0 && (
         <SidebarMenuBadge
           aria-hidden="true"
-          className="right-2 rounded-full bg-destructive text-destructive-foreground group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:text-xs/4"
+          className="right-2 rounded-full bg-primary text-primary-foreground group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:text-xs/4"
         >
           {unreadLabel}
         </SidebarMenuBadge>

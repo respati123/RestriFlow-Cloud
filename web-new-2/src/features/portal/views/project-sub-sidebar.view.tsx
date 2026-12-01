@@ -6,6 +6,7 @@ import { Kbd, ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/compo
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { toneChip } from '@/components/ui/tone'
 import type { ProjectSubTab, ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import type { Project } from '../models/portal.model'
 
@@ -98,7 +99,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
   const allItems = [...workItems, ...planningItems, ...configureItems]
 
   const renderGroup = (title: string, items: NavItem[]) => (
-    <ProjectStack className="gap-1">
+    <ProjectStack className="min-w-0 gap-0.5">
       <ProjectText className="px-2 py-1 text-xs font-medium text-muted-foreground">{title}</ProjectText>
       {items.map((item) => {
         const Icon = item.icon
@@ -108,24 +109,26 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
             key={item.tab}
             variant="ghost"
             size="sm"
-            className={`w-full cursor-pointer justify-between gap-2 px-2 font-normal ${
-              active ? 'bg-selected text-selected-foreground font-medium hover:bg-selected' : 'text-foreground'
+            className={`h-8 w-full min-w-0 cursor-pointer justify-between gap-2 px-2 font-normal ${
+              active
+                ? 'bg-selected font-medium text-selected-foreground hover:bg-selected hover:text-selected-foreground'
+                : 'text-foreground hover:bg-accent/70'
             }`}
             onClick={() => vm.setSubTab(item.tab)}
             data-testid={item.testId}
           >
-            <ProjectRow className="min-w-0 gap-2">
+            <ProjectRow className="min-w-0 flex-1 gap-2">
               <Icon className={`size-4 shrink-0 ${active ? 'text-selected-foreground' : 'text-muted-foreground'}`} />
               <ProjectText className="truncate text-sm">{item.label}</ProjectText>
             </ProjectRow>
             <ProjectRow className="shrink-0 gap-1.5">
               {item.activeDot && (
-                <Badge variant="default" className="px-1.5 py-0 text-xs font-normal">
+                <Badge variant="secondary" className={`px-1.5 py-0 text-xs font-normal ${toneChip.blue}`}>
                   {t('projects.sprintStatus.active')}
                 </Badge>
               )}
               {typeof item.count === 'number' && (
-                <ProjectText className={`font-mono text-xs ${active ? 'text-selected-foreground' : 'text-muted-foreground'}`}>
+                <ProjectText className={`font-mono text-xs tabular-nums ${active ? 'text-selected-foreground' : 'text-muted-foreground'}`}>
                   {item.count}
                 </ProjectText>
               )}
@@ -138,15 +141,12 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
 
   return (
     <>
-      <ProjectPane
-        className="hidden w-[232px] shrink-0 border-r border-border bg-card lg:flex lg:flex-col"
-        data-testid="project-sub-sidebar"
-      >
+      <ProjectPane className="hidden w-64 shrink-0 border-r border-border bg-card lg:flex lg:flex-col" data-testid="project-sub-sidebar">
         <ProjectStack className="gap-3 p-3">
-          <ProjectRow className="justify-between gap-2">
+          <ProjectRow className="min-w-0 justify-between gap-2">
             {vm.projectList.length > 1 ? (
               <Select value={project.id} onValueChange={vm.setSelectedProjectId}>
-                <SelectTrigger className="h-8 flex-1" data-testid="project-selector">
+                <SelectTrigger className="h-8 min-w-0 flex-1" data-testid="project-selector">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -158,7 +158,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
                 </SelectContent>
               </Select>
             ) : (
-              <ProjectText className="min-w-0 truncate text-sm font-medium text-foreground">{project.name}</ProjectText>
+              <ProjectText className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{project.name}</ProjectText>
             )}
             <Badge variant="outline" className="shrink-0 font-mono text-xs" data-testid="project-key-badge">
               {project.key}
@@ -166,19 +166,19 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
           </ProjectRow>
 
           <ProjectRow className="justify-between gap-2">
-            <Badge variant="secondary" className="text-xs font-normal" data-testid="project-mode-badge">
+            <Badge variant="secondary" className="shrink-0 text-xs font-normal" data-testid="project-mode-badge">
               {t(`projects.mode.${project.mode}`)}
             </Badge>
             <Button
               variant="outline"
               size="sm"
-              className="h-7 flex-1 cursor-pointer justify-between gap-1.5 px-2 text-xs text-muted-foreground"
+              className="h-7 min-w-0 flex-1 cursor-pointer justify-between gap-1.5 px-2 text-xs text-muted-foreground"
               onClick={() => vm.setCommandBarOpen(true)}
               data-testid="project-command-trigger"
             >
-              <ProjectRow className="gap-1.5">
-                <Search className="size-3.5" />
-                <ProjectText className="text-xs">{t('projects.command.trigger')}</ProjectText>
+              <ProjectRow className="min-w-0 gap-1.5">
+                <Search className="size-3.5 shrink-0" />
+                <ProjectText className="truncate text-xs">{t('projects.command.trigger')}</ProjectText>
               </ProjectRow>
               <Kbd>⌘K</Kbd>
             </Button>
@@ -187,7 +187,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
           {vm.canEdit && (
             <Button
               size="sm"
-              className="w-full cursor-pointer justify-between gap-2"
+              className="h-8 w-full cursor-pointer justify-between gap-2"
               onClick={() => vm.openCreateIssue({ type: 'task' })}
               data-testid="project-sidebar-new-issue"
             >
@@ -202,8 +202,8 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
 
         <Separator />
 
-        <ScrollArea className="flex-1" viewportClassName="p-2">
-          <ProjectStack className="gap-4">
+        <ScrollArea className="flex-1" viewportClassName="p-2 [&>div]:!block [&>div]:!min-w-0">
+          <ProjectStack className="min-w-0 gap-4">
             {renderGroup(t('projects.nav.work'), workItems)}
             {renderGroup(t('projects.nav.planning'), planningItems)}
             {renderGroup(t('projects.nav.configure'), configureItems)}
@@ -250,26 +250,33 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
             </ProjectRow>
           </ProjectRow>
 
-          <ScrollArea viewportClassName="w-full pb-1">
-            <ProjectRow className="w-max gap-1">
-              {allItems.map((item) => {
-                const active = vm.subTab === item.tab
-                return (
-                  <Button
-                    key={item.tab}
-                    variant={active ? 'secondary' : 'ghost'}
-                    size="sm"
-                    className={`cursor-pointer gap-1.5 whitespace-nowrap ${
-                      active ? 'bg-selected text-selected-foreground font-medium' : ''
-                    }`}
-                    onClick={() => vm.setSubTab(item.tab)}
-                  >
-                    <ProjectText className="text-xs">{item.label}</ProjectText>
-                  </Button>
-                )
-              })}
-            </ProjectRow>
-          </ScrollArea>
+          <ProjectStack>
+            <ScrollArea viewportClassName="w-full pb-1">
+              <ProjectRow className="w-max gap-1">
+                {allItems.map((item) => {
+                  const active = vm.subTab === item.tab
+                  return (
+                    <Button
+                      key={item.tab}
+                      data-active={active}
+                      variant={active ? 'secondary' : 'ghost'}
+                      size="sm"
+                      className={`cursor-pointer gap-1.5 whitespace-nowrap ${
+                        active ? 'bg-selected text-selected-foreground font-medium' : ''
+                      }`}
+                      onClick={(event) => {
+                        vm.setSubTab(item.tab)
+                        // The phone tab strip scrolls sideways, so the tab that was tapped moves to the middle.
+                        event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' })
+                      }}
+                    >
+                      <ProjectText className="text-xs">{item.label}</ProjectText>
+                    </Button>
+                  )
+                })}
+              </ProjectRow>
+            </ScrollArea>
+          </ProjectStack>
         </ProjectStack>
       </ProjectPane>
     </>

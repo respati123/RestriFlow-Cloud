@@ -58,6 +58,7 @@ export function usePortalViewModel() {
   const selectedCommitId = commitPick?.at === currentLocation ? commitPick.id : null
   const setSelectedCommitId = (id: string | null) => setCommitPick(id ? { at: currentLocation, id } : null)
   const workspaceId = route.page === 'workspace' ? route.workspaceId : ''
+  const designProjectId = route.page === 'workspace' ? route.designProjectId : undefined
   const tab: WorkspaceSection = route.page === 'workspace' ? route.tab : route.page === 'account' ? route.section : 'overview'
 
   const me = useQuery({ queryKey: portalKeys.me, queryFn: service.me, staleTime: 300000, retry: false })
@@ -137,7 +138,13 @@ export function usePortalViewModel() {
   }
   const setTab = (section: WorkspaceSection) => {
     setSelectedCommitId(null)
-    if (section === 'mcp-key' || section === 'admin-mcp-keys' || section === 'admin-users' || section === 'admin-workspaces') {
+    if (
+      section === 'mcp-key' ||
+      section === 'mcp-catalog' ||
+      section === 'admin-mcp-keys' ||
+      section === 'admin-users' ||
+      section === 'admin-workspaces'
+    ) {
       navigate({ page: 'account', section })
       return
     }
@@ -277,6 +284,7 @@ export function usePortalViewModel() {
     anonymous,
     authenticated,
     mode,
+    designProjectId,
     changeMode,
     email: formEmail,
     emailLocked: !!invite.data,

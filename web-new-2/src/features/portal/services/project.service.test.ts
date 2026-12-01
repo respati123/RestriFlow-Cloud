@@ -157,7 +157,7 @@ it('calls sprint burndown, sprint report, velocity, and flow metrics endpoints',
   expect(fetcher.mock.calls[0][0]).toBe('/api/workspaces/w1/projects/p1/sprints/s1/burndown')
   expect(fetcher.mock.calls[1][0]).toBe('/api/workspaces/w1/projects/p1/sprints/s1/report')
   expect(fetcher.mock.calls[2][0]).toBe('/api/workspaces/w1/projects/p1/reports/velocity?limit=12')
-  expect(fetcher.mock.calls[3][0]).toBe('/api/workspaces/w1/projects/p1/flow-metrics?days=60')
+  expect(fetcher.mock.calls[3][0]).toBe('/api/workspaces/w1/projects/p1/flow?days=60')
 })
 
 it('calls release list, read, create, update, assign, publish, reopen, archive, notes, and delete endpoints', async () => {

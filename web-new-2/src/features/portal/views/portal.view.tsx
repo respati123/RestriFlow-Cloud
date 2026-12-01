@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { Search } from 'lucide-react'
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
@@ -29,6 +30,7 @@ function sectionCopy(t: TFunction): Record<WorkspaceSection, { title: string; de
     team: { title: t('nav.team'), description: t('desc.team') },
     settings: { title: t('nav.settings'), description: t('desc.settings') },
     'mcp-key': { title: t('nav.myMcpKeys'), description: t('desc.myMcpKeys') },
+    'mcp-catalog': { title: t('nav.mcpCatalog'), description: t('desc.mcpCatalog') },
     'admin-mcp-keys': { title: t('nav.mcpKeyAdmin'), description: t('desc.mcpKeyAdmin') },
     'admin-users': { title: t('nav.adminUsers'), description: t('desc.adminUsers') },
     'admin-workspaces': { title: t('nav.adminWorkspaces'), description: t('desc.adminWorkspaces') },
@@ -71,8 +73,12 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
   const { isMobile } = useSidebar()
   const current = vm.snapshot.data ?? vm.items.find((workspace) => workspace.id === vm.workspaceId)
   const section = sectionCopy(t)[vm.tab]
-  const globalSection = vm.tab === 'mcp-key' || vm.tab === 'admin-mcp-keys' || vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'
-  const showWorkspaceSearch = isMobile && vm.workspaceId && vm.tab === 'collections'
+  const globalSection =
+    vm.tab === 'mcp-key' ||
+    vm.tab === 'mcp-catalog' ||
+    vm.tab === 'admin-mcp-keys' ||
+    vm.tab === 'admin-users' ||
+    vm.tab === 'admin-workspaces'
   const sectionGroup =
     vm.tab === 'collections' || vm.tab === 'history'
       ? t('group.api')
@@ -86,6 +92,9 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
   const selectedRequest = vm.tab === 'collections' ? vm.selected : null
   const selectedCommit = vm.tab === 'history' && vm.selectedCommitId ? vm.selectedCommitId : null
   const isProjectsTab = Boolean(vm.workspaceId) && vm.tab === 'projects'
+  // An open diagram takes the whole page: its own floating panels replace the section title.
+  const isDbdesignEditor = vm.tab === 'design-database' && Boolean(vm.designProjectId)
+  const fullBleed = isProjectsTab || isDbdesignEditor
   const pvm = vm.projects
   const activeEpic = isProjectsTab ? (pvm.epicList.find((epic) => epic.id === pvm.selectedEpicId) ?? null) : null
   const activeFlow = isProjectsTab
@@ -122,195 +131,224 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
     else if (action.type === 'reportTab') pvm.setReportTab(action.tab)
   }
 
+  const showSearch = (!vm.workspaceId && !globalSection) || (Boolean(vm.workspaceId) && vm.tab === 'collections')
+  const searchLabel = vm.workspaceId ? t('shell.findRequest') : t('shell.findWorkspace')
+  const searchPlaceholder = vm.workspaceId ? t('shell.searchRequestPlaceholder') : t('shell.searchWorkspacesPlaceholder')
+
   return (
     <>
       <PortalSidebar vm={vm} />
       <SidebarInset className="workspace-content min-w-0">
-        <FieldGroup role="banner" className="flex-row items-center gap-3 border-b bg-card px-4 py-3">
-          <PortalSidebarTrigger
-            placement={isMobile ? 'mobile-toolbar' : 'desktop-header'}
-            className={isMobile ? 'size-11 shrink-0' : 'size-8 shrink-0 rounded-md'}
-          />
-          <Separator orientation="vertical" className="h-5" />
-          <Breadcrumb className="min-w-0 flex-1 overflow-hidden" data-testid="portal-breadcrumb">
-            <BreadcrumbList>
-              <BreadcrumbItem className="hidden sm:inline-flex">
-                <BreadcrumbLink asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 max-w-40 justify-start truncate px-2 font-normal"
-                    onClick={() => vm.openWorkspace('')}
-                    data-testid="breadcrumb-workspaces-link"
-                  >
-                    {t('auth.brandName')}
-                  </Button>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden sm:flex" />
-              {!vm.workspaceId && !globalSection ? (
-                <BreadcrumbItem>
-                  <BreadcrumbPage>{t('shell.workspaces')}</BreadcrumbPage>
+        <FieldGroup role="banner" className="h-14 flex-row items-center justify-between gap-3 border-b border-border bg-card px-4 md:px-6">
+          <FieldGroup className="min-w-0 flex-1 flex-row items-center gap-3">
+            <PortalSidebarTrigger
+              placement={isMobile ? 'mobile-toolbar' : 'desktop-header'}
+              className={isMobile ? 'size-11 shrink-0' : 'size-8 shrink-0 rounded-md'}
+            />
+            <Separator orientation="vertical" className="h-5" />
+            <Breadcrumb className="min-w-0 flex-1 overflow-hidden" data-testid="portal-breadcrumb">
+              <BreadcrumbList>
+                <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbLink asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 max-w-40 justify-start truncate px-2 font-normal"
+                      onClick={() => vm.openWorkspace('')}
+                      data-testid="breadcrumb-workspaces-link"
+                    >
+                      {t('auth.brandName')}
+                    </Button>
+                  </BreadcrumbLink>
                 </BreadcrumbItem>
-              ) : !vm.workspaceId ? (
-                <>
+                <BreadcrumbSeparator className="hidden sm:flex" />
+                {!vm.workspaceId && !globalSection ? (
                   <BreadcrumbItem>
-                    <FieldDescription>{t('group.account')}</FieldDescription>
+                    <BreadcrumbPage>{t('shell.workspaces')}</BreadcrumbPage>
                   </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>{section.title}</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </>
-              ) : (
-                <>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 max-w-40 justify-start truncate px-2 font-normal"
-                        onClick={() => vm.setTab('overview')}
-                        data-testid="breadcrumb-workspace-link"
-                      >
-                        {current?.name ?? t('shell.workspaceFallback')}
-                      </Button>
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  {sectionGroup && (
-                    <>
-                      <BreadcrumbItem className="hidden sm:inline-flex">
-                        <FieldDescription>{sectionGroup}</FieldDescription>
-                      </BreadcrumbItem>
-                      <BreadcrumbSeparator className="hidden sm:flex" />
-                    </>
-                  )}
-                  <BreadcrumbItem>
-                    {hasDetailCrumb ? (
+                ) : !vm.workspaceId ? (
+                  <>
+                    <BreadcrumbItem>
+                      <FieldDescription>{t('group.account')}</FieldDescription>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem>
+                      <BreadcrumbPage>{section.title}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </>
+                ) : (
+                  <>
+                    <BreadcrumbItem>
                       <BreadcrumbLink asChild>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-8 justify-start px-2 font-normal"
-                          onClick={() => {
-                            if (selectedRequest) vm.setSelected(null)
-                            if (selectedCommit) vm.setSelectedCommitId(null)
-                            if (isProjectsTab) {
-                              pvm.setEpicViewMode('list')
-                              pvm.setSelectedReleaseId(null)
-                              pvm.setSubTab('issues')
-                            }
-                          }}
-                          data-testid={
-                            selectedCommit
-                              ? 'breadcrumb-history-link'
-                              : isProjectsTab
-                                ? 'breadcrumb-projects-link'
-                                : 'breadcrumb-collections-link'
-                          }
+                          className="h-8 max-w-40 justify-start truncate px-2 font-normal"
+                          onClick={() => vm.setTab('overview')}
+                          data-testid="breadcrumb-workspace-link"
                         >
-                          {section.title}
+                          {current?.name ?? t('shell.workspaceFallback')}
                         </Button>
                       </BreadcrumbLink>
-                    ) : (
-                      <BreadcrumbPage>{section.title}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                    {sectionGroup && (
+                      <>
+                        <BreadcrumbItem className="hidden sm:inline-flex">
+                          <FieldDescription>{sectionGroup}</FieldDescription>
+                        </BreadcrumbItem>
+                        <BreadcrumbSeparator className="hidden sm:flex" />
+                      </>
                     )}
-                  </BreadcrumbItem>
-                  {projectBreadcrumbs.map((crumb, index) => {
-                    const isLast = index === projectBreadcrumbs.length - 1
-                    const action = crumb.action
-                    return (
-                      <Fragment key={crumb.id}>
+                    <BreadcrumbItem>
+                      {hasDetailCrumb ? (
+                        <BreadcrumbLink asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 justify-start px-2 font-normal"
+                            onClick={() => {
+                              if (selectedRequest) vm.setSelected(null)
+                              if (selectedCommit) vm.setSelectedCommitId(null)
+                              if (isProjectsTab) {
+                                pvm.setEpicViewMode('list')
+                                pvm.setSelectedReleaseId(null)
+                                pvm.setSubTab('issues')
+                              }
+                            }}
+                            data-testid={
+                              selectedCommit
+                                ? 'breadcrumb-history-link'
+                                : isProjectsTab
+                                  ? 'breadcrumb-projects-link'
+                                  : 'breadcrumb-collections-link'
+                            }
+                          >
+                            {section.title}
+                          </Button>
+                        </BreadcrumbLink>
+                      ) : (
+                        <BreadcrumbPage>{section.title}</BreadcrumbPage>
+                      )}
+                    </BreadcrumbItem>
+                    {projectBreadcrumbs.map((crumb, index) => {
+                      const isLast = index === projectBreadcrumbs.length - 1
+                      const action = crumb.action
+                      return (
+                        <Fragment key={crumb.id}>
+                          <BreadcrumbSeparator />
+                          <BreadcrumbItem>
+                            {isLast ? (
+                              <BreadcrumbPage className="max-w-56 truncate">{crumb.label}</BreadcrumbPage>
+                            ) : action ? (
+                              <BreadcrumbLink asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 max-w-52 justify-start truncate px-2 font-normal"
+                                  onClick={() => handleProjectBreadcrumbAction(action)}
+                                  data-testid={crumb.testId}
+                                >
+                                  {crumb.label}
+                                </Button>
+                              </BreadcrumbLink>
+                            ) : (
+                              <FieldDescription className="max-w-52 truncate">{crumb.label}</FieldDescription>
+                            )}
+                          </BreadcrumbItem>
+                        </Fragment>
+                      )
+                    })}
+                    {selectedRequest && (
+                      <>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem>
-                          {isLast ? (
-                            <BreadcrumbPage className="max-w-56 truncate">{crumb.label}</BreadcrumbPage>
-                          ) : action ? (
-                            <BreadcrumbLink asChild>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 max-w-52 justify-start truncate px-2 font-normal"
-                                onClick={() => handleProjectBreadcrumbAction(action)}
-                                data-testid={crumb.testId}
-                              >
-                                {crumb.label}
-                              </Button>
-                            </BreadcrumbLink>
-                          ) : (
-                            <FieldDescription className="max-w-52 truncate">{crumb.label}</FieldDescription>
-                          )}
+                          <BreadcrumbPage>{selectedRequest.name}</BreadcrumbPage>
                         </BreadcrumbItem>
-                      </Fragment>
-                    )
-                  })}
-                  {selectedRequest && (
-                    <>
-                      <BreadcrumbSeparator />
-                      <BreadcrumbItem>
-                        <BreadcrumbPage>{selectedRequest.name}</BreadcrumbPage>
-                      </BreadcrumbItem>
-                    </>
-                  )}
-                  {selectedCommit && (
-                    <>
-                      <BreadcrumbSeparator />
-                      <BreadcrumbItem>
-                        <BreadcrumbPage className="max-w-56 truncate">
-                          {vm.selectedCommitDetail.data?.message ?? selectedCommit.slice(0, 7)}
-                        </BreadcrumbPage>
-                      </BreadcrumbItem>
-                    </>
-                  )}
-                </>
-              )}
-            </BreadcrumbList>
-          </Breadcrumb>
-        </FieldGroup>
-
-        <FieldGroup
-          role="main"
-          className={isProjectsTab ? 'min-w-0 flex-1 bg-background' : 'min-w-0 gap-6 bg-background p-4 md:p-7 xl:p-8'}
-        >
-          {!isProjectsTab && (
-            <FieldGroup className="gap-3">
-              <FieldTitle role="heading" aria-level={1} className="text-2xl/8 tracking-tight">
-                {vm.workspaceId || globalSection ? section.title : t('shell.workspaces')}
-              </FieldTitle>
-              <FieldDescription className="max-w-2xl text-sm/5 text-muted-foreground">
-                {vm.workspaceId || globalSection ? section.description : t('shell.openWorkspaceDescription')}
-              </FieldDescription>
+                      </>
+                    )}
+                    {selectedCommit && (
+                      <>
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem>
+                          <BreadcrumbPage className="max-w-56 truncate">
+                            {vm.selectedCommitDetail.data?.message ?? selectedCommit.slice(0, 7)}
+                          </BreadcrumbPage>
+                        </BreadcrumbItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </BreadcrumbList>
+            </Breadcrumb>
+          </FieldGroup>
+          {!isMobile && showSearch && (
+            <FieldGroup className="relative w-64 shrink-0 gap-0">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id="portal-search-input-desktop"
+                aria-label={searchLabel}
+                placeholder={searchPlaceholder}
+                className="h-9 bg-background pl-9 text-sm/5"
+                value={vm.search}
+                onChange={(event) => vm.setSearch(event.target.value)}
+                data-testid="portal-search-input"
+              />
             </FieldGroup>
           )}
+        </FieldGroup>
 
-          <FieldGroup className={isProjectsTab ? 'min-w-0 flex-1' : 'gap-6'}>
-            {(showWorkspaceSearch || (!vm.workspaceId && !globalSection)) && (
-              <FieldGroup className="flex-row flex-wrap items-end justify-between gap-3">
-                {(showWorkspaceSearch || (isMobile && !vm.workspaceId)) && (
-                  <Field className="max-w-sm">
-                    <FieldLabel htmlFor="portal-search-input-mobile">
-                      {vm.workspaceId ? t('shell.findRequest') : t('shell.findWorkspace')}
-                    </FieldLabel>
-                    <Input
-                      id="portal-search-input-mobile"
-                      placeholder={vm.workspaceId ? t('shell.searchRequestPlaceholder') : t('shell.searchWorkspacesPlaceholder')}
-                      value={vm.search}
-                      onChange={(event) => vm.setSearch(event.target.value)}
-                      data-testid="portal-search-input"
-                    />
-                  </Field>
-                )}
+        <FieldGroup role="main" className={fullBleed ? 'min-w-0 flex-1 bg-background' : 'min-w-0 flex-1 bg-background p-4 md:p-6 lg:p-8'}>
+          <FieldGroup className={fullBleed ? 'min-w-0 flex-1' : 'w-full min-w-0 gap-6'}>
+            {!fullBleed && (
+              <FieldGroup className="flex-row flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+                <FieldGroup className="min-w-0 flex-1 gap-1.5">
+                  <FieldTitle role="heading" aria-level={1} className="text-2xl/8 font-medium tracking-tight">
+                    {vm.workspaceId || globalSection ? section.title : t('shell.workspaces')}
+                  </FieldTitle>
+                  <FieldDescription className="max-w-2xl text-sm/5 text-muted-foreground">
+                    {vm.workspaceId || globalSection ? section.description : t('shell.openWorkspaceDescription')}
+                  </FieldDescription>
+                </FieldGroup>
                 {!vm.workspaceId && !globalSection && (
-                  <Button className="cursor-pointer" onClick={() => vm.setCreateOpen(true)} data-testid="workspace-create-button">
+                  <Button
+                    className="h-11 shrink-0 cursor-pointer md:h-10"
+                    onClick={() => vm.setCreateOpen(true)}
+                    data-testid="workspace-create-button"
+                  >
                     {t('shell.newWorkspace')}
                   </Button>
                 )}
               </FieldGroup>
+            )}
+
+            {isMobile && showSearch && (
+              <Field className="gap-2">
+                <FieldLabel htmlFor="portal-search-input-mobile" className="text-sm/5 font-medium">
+                  {searchLabel}
+                </FieldLabel>
+                <FieldGroup className="relative gap-0">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    id="portal-search-input-mobile"
+                    placeholder={searchPlaceholder}
+                    className="h-11 bg-card pl-9"
+                    value={vm.search}
+                    onChange={(event) => vm.setSearch(event.target.value)}
+                    data-testid="portal-search-input"
+                  />
+                </FieldGroup>
+              </Field>
             )}
 
             {vm.workspaceId || globalSection ? (

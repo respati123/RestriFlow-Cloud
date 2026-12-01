@@ -343,7 +343,7 @@ export const projectService = {
     ),
 
   flowMetrics: async (workspaceId: string, projectId: string, days = 30) =>
-    data<KanbanFlowMetrics>(await request(`${projectBase(workspaceId, projectId)}/flow-metrics?days=${encodeURIComponent(String(days))}`)),
+    data<KanbanFlowMetrics>(await request(`${projectBase(workspaceId, projectId)}/flow?days=${encodeURIComponent(String(days))}`)),
 
   releases: async (workspaceId: string, projectId: string) =>
     data<{ releases: ProjectReleaseSummary[] }>(await request(`${projectBase(workspaceId, projectId)}/releases`)).releases,

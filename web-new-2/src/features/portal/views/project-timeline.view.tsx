@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -387,30 +387,31 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
           </ProjectRow>
 
           {layout.unscheduled.length > 0 && (
-            <Card className="rounded-lg shadow-none" data-testid="project-timeline-unscheduled">
-              <CardHeader>
-                <CardTitle className="text-base/6">
+            <Card className="gap-0 rounded-lg py-0 shadow-none" data-testid="project-timeline-unscheduled">
+              <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
+                <CardTitle className="text-sm/5 font-medium">
                   {t('projects.timeline.unscheduledTitle', { count: layout.unscheduled.length })}
                 </CardTitle>
-                <CardDescription>{t('projects.timeline.unscheduledDescription')}</CardDescription>
               </CardHeader>
-              <CardContent>
-                <ProjectRow className="flex-wrap gap-2">
-                  {layout.unscheduled.map((issue) => (
-                    <Button
-                      key={issue.id}
-                      variant="outline"
-                      size="sm"
-                      className="max-w-full cursor-pointer justify-start"
-                      onClick={() => vm.setSelectedIssueId(issue.id)}
-                    >
-                      <Badge variant="secondary" className="font-mono">
-                        {issue.ticketCode ?? issue.key}
-                      </Badge>
-                      <ProjectText className="truncate">{issue.title}</ProjectText>
-                    </Button>
-                  ))}
-                </ProjectRow>
+              <CardContent className="p-0">
+                {layout.unscheduled.map((issue) => (
+                  <Button
+                    key={issue.id}
+                    type="button"
+                    variant="ghost"
+                    className="h-auto w-full cursor-pointer justify-start gap-3 rounded-none border-b border-border/60 px-4 py-2.5 text-left font-normal whitespace-normal last:border-b-0 hover:bg-accent"
+                    onClick={() => vm.setSelectedIssueId(issue.id)}
+                  >
+                    <ProjectText className="shrink-0 truncate font-mono sm:w-28 text-xs/4 text-muted-foreground">
+                      {issue.ticketCode ?? issue.key}
+                    </ProjectText>
+                    <ProjectText className="min-w-0 flex-1 truncate text-sm/5 text-foreground">{issue.title}</ProjectText>
+                    <Badge variant="secondary" className={cn('shrink-0 font-normal', toneChip[statusTone(issue.status)])}>
+                      {t(`projects.status.${issue.status ?? 'todo'}`)}
+                    </Badge>
+                    {issue.assigneeEmail && <Avatar name={issue.assigneeEmail} size="sm" className="size-6 shrink-0" />}
+                  </Button>
+                ))}
               </CardContent>
             </Card>
           )}

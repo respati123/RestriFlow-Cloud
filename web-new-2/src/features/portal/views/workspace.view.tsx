@@ -1,18 +1,23 @@
+import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
+import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { toneChip } from '@/components/ui/tone'
+import { DbdesignSection } from '@/features/dbdesign/views/dbdesign-section.view'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { ApiNode, Commit } from '../models/portal.model'
 import { AdminUsersView } from './admin-users.view'
 import { AdminWorkspacesView } from './admin-workspaces.view'
 import { CollectionsView } from './collections.view'
 import { CommitDiffDetailView } from './commit-diff.view'
+import { McpCatalogView } from './mcp-catalog.view'
 import { AdminMcpKeysView, MyMcpKeysView } from './mcp-keys.view'
 import { ProjectsView } from './projects.view'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
@@ -61,6 +66,8 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
   const dateDetail = workspace?.updatedAt ? t('workspace.latestChange') : t('workspace.noSavedChanges')
   const roleValue = workspace?.role ? t(`roleTitle.${workspace.role}`) : t('common.unknown')
 
+  if (vm.tab === 'design-database') return <DbdesignSection workspaceId={vm.workspaceId} projectId={vm.designProjectId} />
+
   if (vm.tab === 'projects') {
     return (
       <>
@@ -101,7 +108,7 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
             </FieldGroup>
           ) : null}
 
-          <FieldGroup className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+          <FieldGroup className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
             <RecentChangesCard vm={vm} commits={commits} />
             <MembersCard vm={vm} members={members} />
           </FieldGroup>
@@ -112,6 +119,7 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
 
       {vm.tab === 'team' && <WorkspaceTeamView vm={vm} />}
       {vm.tab === 'mcp-key' && <MyMcpKeysView vm={vm.mcpKeys} />}
+      {vm.tab === 'mcp-catalog' && <McpCatalogView isAdmin={vm.me.data?.isAdmin === true} />}
       {vm.tab === 'admin-workspaces' &&
         (vm.me.data?.isAdmin ? (
           <AdminWorkspacesView vm={vm.adminWorkspaces} />
@@ -264,51 +272,81 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
           </Card>
         ))}
 
-      {(vm.tab === 'design-ui' || vm.tab === 'design-database') && (
+      {vm.tab === 'design-ui' && (
         <FieldDescription data-testid={`workspace-${vm.tab}-coming-soon`}>{t('workspace.notAvailable')}</FieldDescription>
       )}
     </FieldGroup>
   )
 }
 
+const MEMBER_ROLE_TONE: Record<string, string> = {
+  owner: toneChip.blue,
+  editor: toneChip.teal,
+  viewer: toneChip.slate,
+}
+
 function RecentChangesCard({ vm, commits }: { vm: PortalViewModel; commits: Commit[] }) {
   const { t } = useTranslation()
   return (
-    <Card className="min-w-0 gap-4 rounded-lg p-4 shadow-none">
-      <CardHeader className="flex min-h-11 min-w-0 flex-row items-start justify-between gap-3 px-0 py-0">
-        <FieldGroup className="min-w-0 flex-1 gap-1">
-          <CardTitle className="text-base">{t('workspace.recentChanges')}</CardTitle>
-        </FieldGroup>
-        <Button
-          type="button"
-          variant="link"
-          className="min-h-11 shrink-0 cursor-pointer px-2 py-1"
-          onClick={() => vm.setTab('history')}
-          data-testid="workspace-see-history-button"
-        >
-          {t('workspace.seeAll')}
-        </Button>
+    <Card className="min-w-0 gap-0 overflow-hidden rounded-lg border-border bg-card py-0 shadow-none">
+      <CardHeader className="border-b border-border px-4 py-3">
+        <ProjectRow className="min-w-0 justify-between gap-3">
+          <CardTitle className="text-base/6 font-medium">{t('workspace.recentChanges')}</CardTitle>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto min-h-9 shrink-0 cursor-pointer px-1 py-1 text-sm/5 font-normal text-selected-foreground hover:text-foreground"
+            onClick={() => vm.setTab('history')}
+            data-testid="workspace-see-history-button"
+          >
+            {t('workspace.seeAll')}
+          </Button>
+        </ProjectRow>
       </CardHeader>
-      <CardContent className="min-w-0 space-y-3 px-0">
+      <CardContent className="min-w-0 p-0">
         {vm.snapshot.data?.usesBranches ? (
-          <CardDescription>{t('workspace.branchesHint')}</CardDescription>
+          <FieldGroup className="p-4">
+            <CardDescription>{t('workspace.branchesHint')}</CardDescription>
+          </FieldGroup>
         ) : vm.snapshot.error ? (
-          <CardDescription role="alert">{t('workspace.loadSnapshotToView')}</CardDescription>
+          <FieldGroup className="p-4">
+            <CardDescription role="alert">{t('workspace.loadSnapshotToView')}</CardDescription>
+          </FieldGroup>
         ) : vm.history.isPending ? (
-          <Skeleton className="h-20 w-full" aria-label={t('workspace.loadRecentAria')} />
+          <FieldGroup className="p-4">
+            <Skeleton className="h-24 w-full" aria-label={t('workspace.loadRecentAria')} />
+          </FieldGroup>
         ) : vm.history.error ? (
-          <CardDescription role="alert">{t('workspace.recentChangesError')}</CardDescription>
+          <FieldGroup className="p-4">
+            <CardDescription role="alert">{t('workspace.recentChangesError')}</CardDescription>
+          </FieldGroup>
         ) : !commits.length ? (
-          <CardDescription>{t('workspace.noSavedChangesDot')}</CardDescription>
+          <FieldGroup className="p-4">
+            <CardDescription>{t('workspace.noSavedChangesDot')}</CardDescription>
+          </FieldGroup>
         ) : (
-          commits.slice(0, 3).map((commit) => (
-            <FieldGroup key={commit.id} className="gap-1 border-b border-border/70 pb-3 last:border-0 last:pb-0">
-              <CardTitle className="line-clamp-2 text-sm font-medium">{commit.message}</CardTitle>
-              <CardDescription className="text-xs">
-                {commit.authorEmail} · {formatDate(commit.createdAt)}
-              </CardDescription>
-            </FieldGroup>
-          ))
+          <ProjectStack className="divide-y divide-border">
+            {commits.slice(0, 4).map((commit) => (
+              <Button
+                key={commit.id}
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-11 w-full cursor-pointer justify-between gap-3 rounded-none px-4 py-3 text-left"
+                onClick={() => {
+                  vm.setTab('history')
+                  vm.setSelectedCommitId(commit.id)
+                }}
+              >
+                <ProjectStack className="min-w-0 flex-1 items-start gap-0.5">
+                  <ProjectText className="line-clamp-1 w-full text-sm/5 font-medium text-foreground">{commit.message}</ProjectText>
+                  <ProjectText className="text-xs/4 font-normal text-muted-foreground tabular-nums">
+                    {commit.authorEmail} · {formatDate(commit.createdAt)}
+                  </ProjectText>
+                </ProjectStack>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Button>
+            ))}
+          </ProjectStack>
         )}
       </CardContent>
     </Card>
@@ -318,43 +356,46 @@ function RecentChangesCard({ vm, commits }: { vm: PortalViewModel; commits: Comm
 function MembersCard({ vm, members }: { vm: PortalViewModel; members: Array<{ id: string; email: string; role: string }> }) {
   const { t } = useTranslation()
   return (
-    <Card className="min-w-0 gap-4 rounded-lg p-4 shadow-none">
-      <CardHeader className="flex min-h-11 min-w-0 flex-row items-start justify-between gap-3 px-0 py-0">
-        <FieldGroup className="min-w-0 flex-1 gap-1">
-          <CardTitle className="text-base">{t('workspace.members')}</CardTitle>
-          <CardDescription className="text-xs">{t('workspace.peopleWithAccess')}</CardDescription>
-        </FieldGroup>
-        <Button
-          type="button"
-          variant="link"
-          className="min-h-11 shrink-0 cursor-pointer px-2 py-1"
-          onClick={() => vm.setTab('team')}
-          data-testid="workspace-see-members-button"
-        >
-          {t('workspace.seeAll')}
-        </Button>
+    <Card className="min-w-0 gap-0 overflow-hidden rounded-lg border-border bg-card py-0 shadow-none">
+      <CardHeader className="border-b border-border px-4 py-3">
+        <ProjectRow className="min-w-0 items-start justify-between gap-3">
+          <ProjectStack className="min-w-0 flex-1 gap-0.5">
+            <CardTitle className="text-base/6 font-medium">{t('workspace.members')}</CardTitle>
+            <CardDescription className="text-xs/4">{t('workspace.peopleWithAccess')}</CardDescription>
+          </ProjectStack>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto min-h-9 shrink-0 cursor-pointer px-1 py-1 text-sm/5 font-normal text-selected-foreground hover:text-foreground"
+            onClick={() => vm.setTab('team')}
+            data-testid="workspace-see-members-button"
+          >
+            {t('workspace.seeAll')}
+          </Button>
+        </ProjectRow>
       </CardHeader>
-      <CardContent className="min-w-0 space-y-2 px-0">
+      <CardContent className="min-w-0 p-0">
         {vm.team.members.isPending ? (
-          <Skeleton className="h-20 w-full" aria-label={t('workspace.loadingMembersAria')} />
+          <FieldGroup className="p-4">
+            <Skeleton className="h-24 w-full" aria-label={t('workspace.loadingMembersAria')} />
+          </FieldGroup>
         ) : vm.team.members.error ? (
-          <CardDescription role="alert">{t('workspace.membersError')}</CardDescription>
+          <FieldGroup className="p-4">
+            <CardDescription role="alert">{t('workspace.membersError')}</CardDescription>
+          </FieldGroup>
         ) : !members.length ? (
-          <CardDescription>{t('workspace.noMembers')}</CardDescription>
+          <FieldGroup className="p-4">
+            <CardDescription>{t('workspace.noMembers')}</CardDescription>
+          </FieldGroup>
         ) : (
-          members.slice(0, 4).map((member) => (
-            <FieldGroup
-              key={member.id}
-              className="flex-row items-center justify-between gap-3 border-b border-border/70 py-2 last:border-0"
-            >
-              <FieldGroup className="w-auto min-w-0 flex-1 flex-row items-center gap-2">
-                <CardDescription className="truncate text-xs text-foreground">{member.email}</CardDescription>
-              </FieldGroup>
-              <Badge variant="outline" className="shrink-0">
-                {t(`role.${member.role}`)}
-              </Badge>
-            </FieldGroup>
-          ))
+          <ProjectStack className="divide-y divide-border">
+            {members.slice(0, 5).map((member) => (
+              <ProjectRow key={member.id} className="justify-between gap-3 px-4 py-3">
+                <ProjectText className="min-w-0 flex-1 truncate text-sm/5 text-foreground">{member.email}</ProjectText>
+                <Badge className={MEMBER_ROLE_TONE[member.role] ?? toneChip.slate}>{t(`role.${member.role}`)}</Badge>
+              </ProjectRow>
+            ))}
+          </ProjectStack>
         )}
       </CardContent>
     </Card>
