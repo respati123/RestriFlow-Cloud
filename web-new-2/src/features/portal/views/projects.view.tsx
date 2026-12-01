@@ -49,7 +49,7 @@ export function ProjectsView({ vm }: { vm: PortalViewModel }) {
   if (pvm.projects.isPending) {
     return (
       <ProjectShell>
-        <ProjectPane className="hidden w-[232px] shrink-0 border-r border-border bg-card p-3 lg:block">
+        <ProjectPane className="hidden w-64 shrink-0 border-r border-border bg-card p-3 lg:block">
           <RowsSkeleton rows={7} testId="project-sidebar-loading" />
         </ProjectPane>
         <ProjectPane className="min-w-0 flex-1 p-4 md:p-6">

@@ -76,3 +76,29 @@ describe('portal routes', () => {
     expect(findRequestById(tree, undefined)).toBeNull()
   })
 })
+
+describe('DBDesign routes', () => {
+  it('an open diagram has its own address inside the workspace section', () => {
+    const route = readRoute('/w/ws-1/design/database/3264c90d-114b-4a2c-aa15-27b5b3a9bc33')
+    expect(route).toEqual({
+      page: 'workspace',
+      workspaceId: 'ws-1',
+      tab: 'design-database',
+      designProjectId: '3264c90d-114b-4a2c-aa15-27b5b3a9bc33',
+    })
+    expect(routeUrl(route)).toBe('/w/ws-1/design/database/3264c90d-114b-4a2c-aa15-27b5b3a9bc33')
+  })
+
+  it('the section without a diagram keeps the list address', () => {
+    const route = readRoute('/w/ws-1/design/database')
+    expect(route).toEqual({ page: 'workspace', workspaceId: 'ws-1', tab: 'design-database' })
+    expect(routeUrl(route)).toBe('/w/ws-1/design/database')
+  })
+})
+
+describe('MCP catalog route', () => {
+  it('opens the catalog at /docs/mcp, outside any workspace', () => {
+    expect(readRoute('/docs/mcp')).toEqual({ page: 'account', section: 'mcp-catalog' })
+    expect(routeUrl({ page: 'account', section: 'mcp-catalog' })).toBe('/docs/mcp')
+  })
+})

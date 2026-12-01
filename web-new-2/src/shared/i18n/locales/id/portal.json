@@ -69,23 +69,38 @@
     "wsColOwner": "Pemilik"
   },
   "auth": {
+    "accountSyncNote": "Sinkronisasi desktop dan api-documentation-mcp memakai akun yang sama.",
     "apiKey": "Kunci API · {{location}}",
     "backToSignIn": "Kembali ke halaman masuk",
     "basic": "Basic auth",
     "bearer": "Token bearer",
     "brandName": "RestriFlow",
     "descForgot": "Masukkan alamat email Anda untuk meminta tautan atur ulang kata sandi.",
-    "descLogin": "Masukkan email dan kata sandi untuk masuk ke akun Anda.",
-    "descRegister": "Gunakan alamat email dari undangan Anda untuk bergabung ke tim.",
+    "descInviteInvalid": "Minta orang yang mengundang Anda untuk mengirim undangan baru.",
+    "descLogin": "Masuk untuk membuka koleksi API tersinkron dan kontrak workspace Anda.",
+    "descRegister": "Atur kata sandi untuk menyelesaikan bergabung ke tim.",
     "descReset": "Pilih kata sandi baru untuk menyelesaikan pengaturan ulang akun Anda.",
+    "emailFromInvite": "Diatur oleh undangan Anda.",
     "emailLabel": "Alamat email",
+    "emailPlaceholder": "nama@perusahaan.com",
     "forgotPassword": "Lupa kata sandi?",
     "hidePassword": "Sembunyikan kata sandi",
     "none": "Tidak ada",
+    "passwordHint": "Minimal 10 karakter.",
     "passwordLabel": "Kata sandi",
     "passwordUpdated": "Kata sandi diperbarui. Anda sekarang bisa masuk.",
     "resetSent": "Jika akunnya ada, tautan atur ulang sudah dikirim.",
     "showPassword": "Tampilkan kata sandi",
+    "showcaseFeatureCommitDesc": "Perubahan dari desktop masuk sebagai commit workspace yang bisa diperiksa dan ditarik tim.",
+    "showcaseFeatureCommitTitle": "Sinkronisasi berbasis commit",
+    "showcaseFeatureMcpDesc": "Baca dan perbarui koleksi lokal dari klien AI lewat api-documentation-mcp.",
+    "showcaseFeatureMcpTitle": "Server MCP lokal",
+    "showcaseFeatureOpenApiDesc": "Jaga dokumentasi endpoint, parameter, dan respons status tetap selaras dengan spesifikasi.",
+    "showcaseFeatureOpenApiTitle": "Impor & ekspor OpenAPI",
+    "showcaseSubtitle": "Kirim commit koleksi dari aplikasi desktop agar seluruh tim menarik endpoint, skema, dan riwayat commit yang sama.",
+    "showcaseTabContract": "Kontrak",
+    "showcaseTabDiff": "Diff commit",
+    "showcaseTitle": "Kontrak API bersama di desktop dan portal",
     "signOut": "Keluar",
     "signingOut": "Sedang keluar…",
     "submitForgot": "Kirim tautan atur ulang",
@@ -93,6 +108,7 @@
     "submitRegister": "Buat akun",
     "submitReset": "Perbarui kata sandi",
     "titleForgot": "Atur ulang kata sandi Anda",
+    "titleInviteInvalid": "Undangan ini tidak bisa digunakan",
     "titleLogin": "Selamat datang kembali",
     "titleRegister": "Bergabung ke tim Anda",
     "titleReset": "Pilih kata sandi baru"
@@ -139,7 +155,7 @@
     "adminUsers": "Kelola akun, undangan, dan role untuk seluruh aplikasi.",
     "adminWorkspaces": "Semua workspace di aplikasi. Membuka workspace sebagai admin aplikasi hanya bisa dibaca, kecuali Anda anggotanya.",
     "collections": "Telusuri koleksi API yang disinkronkan ke workspace ini.",
-    "databaseDbdesign": "Koneksi desain database akan segera hadir di aplikasi ini.",
+    "databaseDbdesign": "Edit skema database: tabel, kolom, relasi, dan ekspor SQL.",
     "history": "Telusuri perubahan dokumentasi API yang tersimpan, lengkap dengan penulis dan tanggal setiap pembaruan.",
     "mcpKeyAdmin": "Tinjau dan cabut kunci MCP di semua akun.",
     "myMcpKeys": "Buat dan cabut kunci untuk klien MCP yang terhubung ke API documentation cloud.",
@@ -147,7 +163,8 @@
     "project": "Rencanakan epic, spec, product flow, tiket, papan kerja, dan lini masa proyek.",
     "settings": "Kelola detail workspace.",
     "team": "Kelola anggota dan undangan workspace.",
-    "uiStitchkit": "Koneksi desain workspace akan segera hadir di aplikasi ini."
+    "uiStitchkit": "Koneksi desain workspace akan segera hadir di aplikasi ini.",
+    "mcpCatalog": "Tool yang bisa dipanggil agen AI lewat MCP, untuk RestriFlow dan DBDesign."
   },
   "desktop": {
     "approve": "Setujui",
@@ -329,7 +346,8 @@
     "settings": "Pengaturan",
     "soon": "Segera",
     "team": "Tim",
-    "uiStitchkit": "UI · Stitchkit"
+    "uiStitchkit": "UI · Stitchkit",
+    "mcpCatalog": "Tool MCP"
   },
   "notif": {
     "actorFallback": "Seseorang",
@@ -402,7 +420,8 @@
     "searchCollectionsOrRequests": "Cari koleksi atau permintaan",
     "searchCollectionsPlaceholder": "Cari koleksi…",
     "searchWorkspaces": "Cari workspace",
-    "toggleNavigation": "Buka atau tutup navigasi"
+    "toggleNavigation": "Buka atau tutup navigasi",
+    "workspace": "Workspace"
   },
   "table": {
     "actions": "Aksi",
@@ -1346,5 +1365,150 @@
     "workspaceCreated": "Workspace dibuat.",
     "workspaceDeleted": "Workspace dihapus.",
     "workspaceRenamed": "Nama workspace diubah."
+  },
+  "dbdesign": {
+    "title": "DB Design",
+    "projects": {
+      "title": "Diagram database",
+      "description": "Setiap diagram adalah skema database. Buka untuk mengedit tabel, kolom, dan relasi.",
+      "new": "Diagram baru",
+      "empty": "Belum ada diagram. Buat satu untuk mulai membuat skema.",
+      "loadFailed": "Diagram tidak dapat dimuat.",
+      "columns": {
+        "name": "Nama",
+        "dialect": "Dialek",
+        "updated": "Diperbarui"
+      }
+    },
+    "create": {
+      "title": "Diagram baru",
+      "description": "Dialek dikunci setelah tabel pertama dibuat.",
+      "name": "Nama",
+      "dialect": "Dialek",
+      "submit": "Buat",
+      "cancel": "Batal"
+    },
+    "editor": {
+      "back": "Semua diagram",
+      "loading": "Memuat diagram",
+      "addTable": "Tambah tabel",
+      "sql": "SQL",
+      "sqlTitle": "Ekspor SQL",
+      "sqlDescription": "Skema untuk {{dialect}}, dibuat dari diagram ini.",
+      "copy": "Salin",
+      "copied": "Tersalin",
+      "canvas": "Kanvas diagram",
+      "tables": "Tabel",
+      "noTables": "Belum ada tabel.",
+      "noColumns": "Belum ada kolom",
+      "autoLayout": "Susun otomatis",
+      "junction": "tabel penghubung",
+      "undo": "Batalkan (Ctrl+Z)",
+      "redo": "Ulangi (Ctrl+Shift+Z)",
+      "editTable": "Edit {{name}}",
+      "deleteTable": "Hapus {{name}}",
+      "deleteTitle": "Hapus tabel “{{name}}”?",
+      "deleteDescription": "Tabel, kolomnya, dan setiap relasi yang memakainya dihapus dari diagram. Perubahan langsung disimpan.",
+      "deleteConfirm": "Hapus tabel",
+      "closeInspector": "Tutup editor tabel",
+      "saving": "Menyimpan…",
+      "saved": "Tersimpan",
+      "saveFailed": "Gagal menyimpan",
+      "loadFailed": "Diagram tidak dapat dimuat.",
+      "conflict": "Editor lain mengubah diagram ini. Versi terbaru sudah dimuat."
+    },
+    "inspector": {
+      "name": "Nama tabel",
+      "softDelete": "Soft delete (deleted_at)",
+      "columns": "Kolom",
+      "addColumn": "Tambah kolom",
+      "columnName": "Nama kolom",
+      "type": "Tipe",
+      "primaryKey": "Primary key",
+      "required": "Wajib",
+      "unique": "Unik",
+      "default": "Nilai default",
+      "removeColumn": "Hapus kolom {{name}}",
+      "autoSave": "Perubahan disimpan otomatis. Ctrl+Z membatalkan perubahan terakhir.",
+      "foreignKey": "Foreign key",
+      "foreignKeyTo": "Mengarah ke {{target}}",
+      "foreignKeyNone": "Bukan foreign key",
+      "delete": "Hapus tabel",
+      "confirmDelete": "Konfirmasi hapus",
+      "nameProblem": {
+        "empty": "Isi nama tabel.",
+        "long": "Gunakan maksimal 63 karakter.",
+        "duplicate": "Tabel lain sudah memakai nama ini."
+      }
+    },
+    "relations": {
+      "title": "Relasi",
+      "empty": "Tabel ini belum punya relasi.",
+      "sourceColumn": "Kolom",
+      "targetTable": "Merujuk ke tabel",
+      "targetColumn": "Kolom tujuan",
+      "onDelete": "Saat dihapus",
+      "submit": "Tambah relasi",
+      "remove": "Hapus relasi"
+    }
+  },
+  "mcpCatalog": {
+    "intro": "Setiap tool yang bisa dipanggil agen AI. Buka tool untuk melihat parameternya dan siapa yang mendapatkannya secara default.",
+    "search": "Cari tool",
+    "filter": {
+      "all": "Semua",
+      "read": "Baca",
+      "write": "Ubah",
+      "destructive": "Destruktif",
+      "allGroups": "Semua grup"
+    },
+    "access": {
+      "read": "Baca",
+      "write": "Ubah",
+      "destructive": "Destruktif"
+    },
+    "noResults": "Tidak ada tool yang cocok",
+    "noResultsHint": "Coba kata lain, atau tampilkan semua tool.",
+    "roles": "Diberikan kepada",
+    "roleNames": {
+      "member": "Semua anggota",
+      "pm": "PM",
+      "tech_lead": "Tech lead",
+      "ui_ux": "UI/UX",
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "mobile": "Mobile",
+      "qa": "QA"
+    },
+    "parameters": "Parameter",
+    "noParameters": "Tidak ada parameter",
+    "required": "Wajib",
+    "adminOnly": "Hanya administrator yang bisa membaca katalog tool MCP.",
+    "loadFailed": "Katalog tool MCP tidak dapat dimuat.",
+    "categories": {
+      "workspaces": "Workspace dan tim",
+      "backlog": "Backlog dan sprint",
+      "issues": "Issue dan checklist",
+      "planning": "Perencanaan dan dokumen",
+      "stories": "Story dan tautan",
+      "acceptance": "Kriteria penerimaan",
+      "tickets": "Tiket",
+      "flows": "Alur produk",
+      "releases": "Rilis",
+      "project": "Proyek",
+      "notifications": "Notifikasi",
+      "dbdesign-projects": "Proyek DBDesign",
+      "dbdesign-diagrams": "Diagram DBDesign",
+      "other": "Lainnya"
+    },
+    "countsLine_one": "{{count}} tool · {{read}} baca · {{write}} ubah · {{destructive}} destruktif",
+    "countsLine_other": "{{count}} tool · {{read}} baca · {{write}} ubah · {{destructive}} destruktif",
+    "showOptional_one": "Tampilkan {{count}} parameter opsional",
+    "showOptional_other": "Tampilkan {{count}} parameter opsional",
+    "hideOptional": "Sembunyikan parameter opsional",
+    "notSynced": "Belum ada tool yang tersinkron",
+    "notSyncedHint": "Jalankan bun run mcp:catalog di folder cloud untuk memuat tool aplikasi ini ke database.",
+    "countsLine": "{{count}} tool · {{read}} baca · {{write}} ubah · {{destructive}} destruktif",
+    "showOptional": "Tampilkan {{count}} parameter opsional"
   }
 }

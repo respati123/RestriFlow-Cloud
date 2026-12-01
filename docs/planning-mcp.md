@@ -101,7 +101,7 @@ Setelah meninjau perubahan PRD pada draf yang belum diterbitkan, PM dapat meneka
 
 ## Protokol dan kenyamanan agent
 
-- Endpoint `/api/mcp` memakai Streamable HTTP tanpa sesi: setiap pesan adalah satu `POST` dan dijawab dengan satu JSON. Versi protokol yang didukung adalah `2025-06-18` dan `2025-03-26`. `initialize` menjawab dengan versi yang diminta klien kalau didukung, dan `2025-06-18` kalau tidak. Header `MCP-Protocol-Version` yang tidak didukung ditolak dengan `400`.
+- Endpoint `/api/mcp` memakai Streamable HTTP tanpa sesi dan dibangun dengan `createMcpHandler` dari SDK MCP v2. Setiap pesan adalah satu `POST` dan dijawab dengan satu JSON. Revisi `2026-07-28` dilayani dari `_meta` di setiap permintaan, dengan header `Mcp-Method` dan `Mcp-Name` yang harus cocok dengan body; klien 2025 memakai `initialize`. Versi yang didukung: `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, dan `2024-10-07`. `initialize` menjawab dengan versi yang diminta klien kalau didukung, dan `2025-11-25` kalau tidak. Header `MCP-Protocol-Version` yang tidak didukung ditolak dengan `400`.
 - Key yang salah, kedaluwarsa, atau dicabut dijawab `401` dengan body JSON-RPC (`error.code` `-32001`, `error.data.code` `MCP_KEY_INVALID`) dan header `WWW-Authenticate: Bearer`, supaya agent bisa membaca alasannya.
 - Setiap notifikasi JSON-RPC (pesan tanpa `id`) dijawab `202` tanpa body.
 - Satu key boleh memanggil paling banyak 240 kali per menit. Lewat dari itu dijawab `429` dengan `MCP_RATE_LIMITED` dan `Retry-After: 60`. `last_used_at` key diperbarui paling sering sekali per menit.

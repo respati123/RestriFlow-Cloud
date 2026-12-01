@@ -77,9 +77,11 @@ test('connection errors offer retry', async ({ page }) => {
 })
 test('invite registration, password reset, empty workspace and keyboard dialog', async ({ page }) => {
  await page.route('**/api/**', route => route.fulfill({ status: route.request().url().endsWith('/me') ? 401 : 200, json: route.request().url().endsWith('/me') ? { error: 'Unauthenticated' } : { data: {} } }))
+ await page.route('**/api/auth/invite**', route => route.fulfill({ json: { data: { email: 'fixture@example.test' } } }))
  await page.goto('/join?token=synthetic-invite')
  await expect(page.getByRole('heading', { name: 'Join your team' })).toBeVisible()
- await page.getByTestId('auth-email-input').fill('fixture@example.test')
+ await expect(page.getByTestId('auth-email-input')).toHaveValue('fixture@example.test')
+ await expect(page.getByTestId('auth-email-input')).toHaveAttribute('readonly', '')
  await page.getByTestId('auth-password-input').fill('synthetic-test-password')
  await page.getByTestId('auth-submit-button').click()
  await page.goto('/reset-password?token=synthetic-reset')

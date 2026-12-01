@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   ChevronDown,
   Database,
   FolderClosed,
@@ -10,7 +11,7 @@ import {
   LayoutGrid,
   type LucideIcon,
   Palette,
-  Search,
+  Plus,
   Settings,
   UserCog,
   UserRound,
@@ -22,8 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { ProductMark } from '@/components/product-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { FieldDescription, FieldGroup } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ProjectStack } from '@/components/ui/project-layout'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -42,6 +42,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
@@ -75,7 +76,12 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
   const [accountOpen, setAccountOpen] = useState(false)
   const workspace = vm.snapshot.data ?? vm.items.find((item) => item.id === vm.workspaceId)
   const canManageSettings = workspace?.role === 'owner'
-  const globalSection = vm.tab === 'mcp-key' || vm.tab === 'admin-mcp-keys' || vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'
+  const globalSection =
+    vm.tab === 'mcp-key' ||
+    vm.tab === 'mcp-catalog' ||
+    vm.tab === 'admin-mcp-keys' ||
+    vm.tab === 'admin-users' ||
+    vm.tab === 'admin-workspaces'
   const selectWorkspace = (id: string) => {
     vm.openWorkspace(id)
     if (isMobile) toggleSidebar()
@@ -94,53 +100,34 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
 
   return (
     <Sidebar collapsible="icon" data-testid="portal-sidebar">
-      <SidebarHeader className="gap-2 p-2">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip={t('auth.brandName')}
-              aria-label={t('auth.brandName')}
-              onClick={returnToWorkspaces}
-              data-testid="portal-home-button"
-            >
-              <ProductMark />
-              <SidebarMenuLabel className="font-medium">{t('auth.brandName')}</SidebarMenuLabel>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarHeader className="gap-0 p-0">
+        <FieldGroup className="h-14 justify-center border-b border-sidebar-border px-2">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip={t('auth.brandName')}
+                aria-label={t('auth.brandName')}
+                onClick={returnToWorkspaces}
+                className="h-10 gap-2.5 px-2 group-data-[collapsible=icon]:justify-center"
+                data-testid="portal-home-button"
+              >
+                <ProductMark className="size-7 rounded-md" />
+                <SidebarMenuLabel className="text-sm/5 font-medium tracking-tight text-foreground">{t('auth.brandName')}</SidebarMenuLabel>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </FieldGroup>
         {workspace && (
-          <FieldDescription className="truncate px-2 text-xs group-data-[collapsible=icon]:hidden">{workspace.name}</FieldDescription>
-        )}
-        {!isMobile && ((!workspace && !globalSection) || vm.tab === 'collections') && (
-          <>
-            <FieldGroup className="px-2 pt-2 group-data-[collapsible=icon]:hidden">
-              <Field>
-                <FieldLabel htmlFor="portal-sidebar-search">{t('sidebar.search')}</FieldLabel>
-                <Input
-                  id="portal-sidebar-search"
-                  aria-label={workspace ? t('sidebar.searchCollectionsOrRequests') : t('sidebar.searchWorkspaces')}
-                  data-testid="portal-search-input"
-                  placeholder={workspace ? t('sidebar.searchCollectionsPlaceholder') : t('shell.searchWorkspacesPlaceholder')}
-                  value={vm.search}
-                  onChange={(event) => vm.setSearch(event.target.value)}
-                />
-              </Field>
-            </FieldGroup>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t('sidebar.search')}
-                  aria-label={t('sidebar.search')}
-                  className="hidden group-data-[collapsible=icon]:flex"
-                  onClick={toggleSidebar}
-                  data-testid="portal-search-expand-button"
-                >
-                  <Search aria-hidden="true" />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </>
+          <FieldGroup className="border-b border-sidebar-border px-2 py-2 group-data-[collapsible=icon]:hidden">
+            <WorkspaceSwitcher
+              name={workspace.name}
+              email={vm.me.data?.email}
+              items={vm.items}
+              currentId={workspace.id}
+              onSelect={selectWorkspace}
+              onCreate={() => vm.setCreateOpen(true)}
+            />
+          </FieldGroup>
         )}
       </SidebarHeader>
 
@@ -169,7 +156,12 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
               <SidebarGroupLabel>{t('shell.workspaces')}</SidebarGroupLabel>
               <SidebarMenu>
                 {state === 'collapsed' && !isMobile ? (
-                  <CollapsedWorkspaces items={vm.items} onSelect={selectWorkspace} />
+                  <CollapsedWorkspaces
+                    items={vm.items}
+                    currentId={workspace?.id ?? ''}
+                    onSelect={selectWorkspace}
+                    onCreate={() => vm.setCreateOpen(true)}
+                  />
                 ) : (
                   vm.items.map((item) => (
                     <SidebarMenuItem key={item.id}>
@@ -189,92 +181,102 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
             </SidebarGroup>
           </>
         ) : (
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t('sidebar.allWorkspaces')}
-                  aria-label={t('sidebar.allWorkspaces')}
-                  onClick={returnToWorkspaces}
-                  data-testid="portal-return-workspaces-button"
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  <SidebarMenuLabel>{t('sidebar.allWorkspaces')}</SidebarMenuLabel>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <WorkspaceSectionItem
-                section="overview"
-                label={t('nav.overview')}
-                icon={LayoutGrid}
-                active={vm.tab === 'overview'}
-                onSelect={selectSection}
-                testId="workspace-overview-nav"
-              />
+          <>
+            <SidebarGroup className="py-1.5">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip={t('sidebar.allWorkspaces')}
+                    aria-label={t('sidebar.allWorkspaces')}
+                    onClick={returnToWorkspaces}
+                    className="text-muted-foreground hover:text-foreground"
+                    data-testid="portal-return-workspaces-button"
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                    <SidebarMenuLabel>{t('sidebar.allWorkspaces')}</SidebarMenuLabel>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
 
-              <WorkspaceSectionGroup
-                label={t('group.api')}
-                icon={Waypoints}
-                activeSection={vm.tab}
-                sections={[
-                  { section: 'collections', label: t('nav.collections'), icon: BookOpen, testId: 'workspace-collections-nav' },
-                  { section: 'history', label: t('nav.history'), icon: GitCommitHorizontal, testId: 'workspace-history-nav' },
-                ]}
-                onSelect={selectSection}
-                testId="workspace-api-nav"
-              />
+            <SidebarSeparator className="mx-0" />
 
-              <WorkspaceSectionGroup
-                label={t('group.design')}
-                icon={Palette}
-                activeSection={vm.tab}
-                sections={[
-                  {
-                    section: 'design-ui',
-                    label: t('nav.uiStitchkit'),
-                    icon: LayoutGrid,
-                    testId: 'workspace-design-ui-nav',
-                    comingSoon: true,
-                  },
-                  {
-                    section: 'design-database',
-                    label: t('nav.databaseDbdesign'),
-                    icon: Database,
-                    testId: 'workspace-design-database-nav',
-                    comingSoon: true,
-                  },
-                ]}
-                onSelect={selectSection}
-                testId="workspace-design-nav"
-              />
-
-              <WorkspaceSectionItem
-                section="projects"
-                label={t('nav.project')}
-                icon={FolderKanban}
-                active={vm.tab === 'projects'}
-                onSelect={selectSection}
-                testId="workspace-projects-nav"
-              />
-              <WorkspaceSectionItem
-                section="team"
-                label={t('nav.team')}
-                icon={Users}
-                active={vm.tab === 'team'}
-                onSelect={selectSection}
-                testId="workspace-team-nav"
-              />
-              {canManageSettings && (
+            <SidebarGroup className="py-2">
+              <SidebarGroupLabel>{t('sidebar.workspace')}</SidebarGroupLabel>
+              <SidebarMenu>
                 <WorkspaceSectionItem
-                  section="settings"
-                  label={t('nav.settings')}
-                  icon={Settings}
-                  active={vm.tab === 'settings'}
+                  section="overview"
+                  label={t('nav.overview')}
+                  icon={LayoutGrid}
+                  active={vm.tab === 'overview'}
                   onSelect={selectSection}
-                  testId="workspace-settings-nav"
+                  testId="workspace-overview-nav"
                 />
-              )}
-            </SidebarMenu>
-          </SidebarGroup>
+
+                <WorkspaceSectionGroup
+                  label={t('group.api')}
+                  icon={Waypoints}
+                  activeSection={vm.tab}
+                  sections={[
+                    { section: 'collections', label: t('nav.collections'), icon: BookOpen, testId: 'workspace-collections-nav' },
+                    { section: 'history', label: t('nav.history'), icon: GitCommitHorizontal, testId: 'workspace-history-nav' },
+                  ]}
+                  onSelect={selectSection}
+                  testId="workspace-api-nav"
+                />
+
+                <WorkspaceSectionGroup
+                  label={t('group.design')}
+                  icon={Palette}
+                  activeSection={vm.tab}
+                  sections={[
+                    {
+                      section: 'design-ui',
+                      label: t('nav.uiStitchkit'),
+                      icon: LayoutGrid,
+                      testId: 'workspace-design-ui-nav',
+                      comingSoon: true,
+                    },
+                    {
+                      section: 'design-database',
+                      label: t('nav.databaseDbdesign'),
+                      icon: Database,
+                      testId: 'workspace-design-database-nav',
+                    },
+                  ]}
+                  onSelect={selectSection}
+                  testId="workspace-design-nav"
+                />
+
+                <WorkspaceSectionItem
+                  section="projects"
+                  label={t('nav.project')}
+                  icon={FolderKanban}
+                  active={vm.tab === 'projects'}
+                  onSelect={selectSection}
+                  testId="workspace-projects-nav"
+                />
+                <WorkspaceSectionItem
+                  section="team"
+                  label={t('nav.team')}
+                  icon={Users}
+                  active={vm.tab === 'team'}
+                  onSelect={selectSection}
+                  testId="workspace-team-nav"
+                />
+                {canManageSettings && (
+                  <WorkspaceSectionItem
+                    section="settings"
+                    label={t('nav.settings')}
+                    icon={Settings}
+                    active={vm.tab === 'settings'}
+                    onSelect={selectSection}
+                    testId="workspace-settings-nav"
+                  />
+                )}
+              </SidebarMenu>
+            </SidebarGroup>
+          </>
         )}
         {vm.me.data?.isAdmin && (
           <SidebarGroup>
@@ -301,7 +303,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
         )}
       </SidebarContent>
 
-      <SidebarFooter className="gap-3 p-2">
+      <SidebarFooter className="gap-1 border-t border-sidebar-border p-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <NotificationsMenu vm={vm} onOpenNotification={openNotification} />
@@ -317,7 +319,7 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                   className="group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
                   data-testid="portal-account-menu-trigger"
                 >
-                  <UserRound className="size-4 shrink-0" aria-hidden="true" />
+                  <UserRound className="size-5 shrink-0" aria-hidden="true" />
                   <SidebarMenuLabel className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">
                     {vm.me.data?.email}
                   </SidebarMenuLabel>
@@ -339,6 +341,20 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                   >
                     {t('nav.myMcpKeys')}
                   </Button>
+                  {vm.me.data?.isAdmin && (
+                    <Button
+                      type="button"
+                      variant={vm.tab === 'mcp-catalog' ? 'secondary' : 'ghost'}
+                      className="min-h-10 justify-start px-2"
+                      onClick={() => {
+                        selectSection('mcp-catalog')
+                        setAccountOpen(false)
+                      }}
+                      data-testid="mcp-catalog-nav"
+                    >
+                      {t('nav.mcpCatalog')}
+                    </Button>
+                  )}
                   {vm.me.data?.isAdmin && (
                     <Button
                       type="button"
@@ -377,8 +393,96 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
   )
 }
 
+// Shows the open workspace in the header; the menu lists the others and the create action, like the account menu.
+function WorkspaceSwitcher({
+  name,
+  email,
+  items,
+  currentId,
+  onSelect,
+  onCreate,
+}: {
+  name: string
+  email?: string
+  items: Array<{ id: string; name: string }>
+  currentId: string
+  onSelect: (id: string) => void
+  onCreate: () => void
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <FieldGroup className="group-data-[collapsible=icon]:hidden">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            className="h-9 w-full justify-start gap-2.5 px-2 font-medium"
+            data-testid="portal-workspace-switcher-trigger"
+          >
+            <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <SidebarMenuLabel className="flex-1 text-left">{name}</SidebarMenuLabel>
+            <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent side="right" align="start" className="w-72 p-2" data-testid="portal-workspace-switcher-menu">
+          {email && <FieldDescription className="px-2 py-1 text-xs">{email}</FieldDescription>}
+          <ScrollArea viewportClassName="max-h-80">
+            <ProjectStack className="gap-0.5">
+              {items.map((item) => (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant="ghost"
+                  className="h-9 w-full justify-start gap-2.5 px-2 font-normal"
+                  aria-current={item.id === currentId ? 'true' : undefined}
+                  onClick={() => {
+                    setOpen(false)
+                    onSelect(item.id)
+                  }}
+                  data-testid={`portal-switcher-workspace-${item.id}`}
+                >
+                  <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <SidebarMenuLabel className="flex-1 text-left">{item.name}</SidebarMenuLabel>
+                  {item.id === currentId && <Check className="ml-auto size-4 shrink-0 text-primary" aria-hidden="true" />}
+                </Button>
+              ))}
+            </ProjectStack>
+          </ScrollArea>
+          <Separator className="my-1" />
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-auto w-full justify-start gap-3 px-2 py-2 font-normal"
+            onClick={() => {
+              setOpen(false)
+              onCreate()
+            }}
+            data-testid="portal-switcher-create-button"
+          >
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            {t('shell.newWorkspace')}
+          </Button>
+        </PopoverContent>
+      </Popover>
+    </FieldGroup>
+  )
+}
+
 // The icon rail has no room for a list of names, so the workspaces open in a popover from one button.
-function CollapsedWorkspaces({ items, onSelect }: { items: Array<{ id: string; name: string }>; onSelect: (id: string) => void }) {
+// The icon rail has no room for a list of names, so the workspaces open in a popover from one button.
+// The popover repeats the expanded switcher: a title, the current workspace marked, and the create action.
+function CollapsedWorkspaces({
+  items,
+  currentId,
+  onSelect,
+  onCreate,
+}: {
+  items: Array<{ id: string; name: string }>
+  currentId: string
+  onSelect: (id: string) => void
+  onCreate: () => void
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
@@ -394,7 +498,10 @@ function CollapsedWorkspaces({ items, onSelect }: { items: Array<{ id: string; n
             <SidebarMenuLabel>{t('shell.workspaces')}</SidebarMenuLabel>
           </SidebarMenuButton>
         </PopoverTrigger>
-        <PopoverContent side="right" align="start" className="w-64 p-1" data-testid="portal-workspaces-popover">
+        <PopoverContent side="right" align="start" className="w-64 p-2" data-testid="portal-workspaces-popover">
+          <FieldDescription className="px-2 pt-1 pb-2 text-xs/4 font-medium text-muted-foreground">
+            {t('shell.workspaces')}
+          </FieldDescription>
           <ScrollArea viewportClassName="max-h-80">
             <ProjectStack className="gap-0.5">
               {items.map((item) => (
@@ -402,18 +509,35 @@ function CollapsedWorkspaces({ items, onSelect }: { items: Array<{ id: string; n
                   key={item.id}
                   type="button"
                   variant="ghost"
-                  className="w-full justify-start truncate font-normal"
+                  className="h-9 w-full justify-start gap-2.5 px-2 font-normal"
+                  aria-current={item.id === currentId ? 'true' : undefined}
                   onClick={() => {
                     setOpen(false)
                     onSelect(item.id)
                   }}
                   data-testid={`sidebar-workspace-${item.id}`}
                 >
-                  {item.name}
+                  <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <SidebarMenuLabel className="flex-1 text-left">{item.name}</SidebarMenuLabel>
+                  {item.id === currentId && <Check className="ml-auto size-4 shrink-0 text-primary" aria-hidden="true" />}
                 </Button>
               ))}
             </ProjectStack>
           </ScrollArea>
+          <Separator className="my-1" />
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-9 w-full justify-start gap-2.5 px-2 font-normal"
+            onClick={() => {
+              setOpen(false)
+              onCreate()
+            }}
+            data-testid="portal-switcher-create-button"
+          >
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            {t('shell.newWorkspace')}
+          </Button>
         </PopoverContent>
       </Popover>
     </SidebarMenuItem>
@@ -533,7 +657,8 @@ function WorkspaceSectionGroup({
         aria-label={label}
         aria-expanded={expanded}
         aria-controls={submenuId}
-        isActive={active}
+        isActive={false}
+        className={active ? 'font-medium text-foreground' : undefined}
         onClick={() => setExpanded((value) => !value)}
         data-testid={`${testId}-toggle`}
       >
@@ -586,15 +711,18 @@ function WorkspaceSectionSubItem({
         <Button
           variant="ghost"
           size="sm"
-          className="min-h-11 w-full cursor-pointer justify-start font-normal md:min-h-7"
+          className="min-h-11 w-full cursor-pointer justify-start gap-2 px-2 font-normal md:min-h-8"
           aria-label={comingSoon ? t('nav.comingSoon', { label }) : label}
           onClick={() => onSelect(section)}
           data-testid={testId}
         >
           <Icon aria-hidden="true" />
-          <SidebarMenuLabel>{label}</SidebarMenuLabel>
+          <SidebarMenuLabel className="flex-1 text-left">{label}</SidebarMenuLabel>
           {comingSoon && (
-            <Badge variant="secondary" className="ml-auto group-data-[collapsible=icon]:hidden">
+            <Badge
+              variant="secondary"
+              className="ml-auto shrink-0 px-1.5 py-0 text-xs/4 font-normal text-muted-foreground group-data-[collapsible=icon]:hidden"
+            >
               {t('nav.soon')}
             </Badge>
           )}

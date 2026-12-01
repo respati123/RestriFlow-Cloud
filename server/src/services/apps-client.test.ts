@@ -8,7 +8,7 @@ const actor = { id: 'user-1', email: 'ana@example.test', isAdmin: false }
 
 // A fake app: project lists in both app shapes, one project detail each, and an MCP endpoint that answers over SSE.
 function startFakeApp() {
-  const seen: { authorization?: string } = {}
+  const seen: { authorization?: string; mcp?: { headers: Headers; body: { method: string; params: Record<string, unknown> } } } = {}
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -20,7 +20,8 @@ function startFakeApp() {
       if (url.pathname === '/api/projects/d1') return Response.json({ project: { id: 'd1', diagram_json: { tables: [{ id: 't1', name: 'orders' }] } } })
       if (url.pathname === '/api/projects/missing') return Response.json({ error: 'nope' }, { status: 404 })
       if (url.pathname === '/mcp') {
-        const body = (await request.json()) as { id: number; method: string }
+        const body = (await request.json()) as { id: number; method: string; params: Record<string, unknown> }
+        seen.mcp = { headers: request.headers, body }
         const payload = JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { method: body.method } })
         return new Response(`event: message\ndata: ${payload}\n\n`, { headers: { 'content-type': 'text/event-stream' } })
       }
@@ -75,5 +76,36 @@ describe('apps client', () => {
   test('an MCP call reads a JSON-RPC answer sent as server-sent events', async () => {
     const client = createAppsClient({ apps: { dbdesign: null, stitchkit: fake.base }, keys })
     expect(await client.mcp('stitchkit', actor, 'tools/list', {})).toEqual({ result: { method: 'tools/list' } })
+  })
+
+  test('a DBDesign tool call uses the 2026-07-28 envelope and routing headers', async () => {
+    const client = createAppsClient({ apps: { dbdesign: fake.base, stitchkit: null }, keys })
+    await client.mcp('dbdesign', actor, 'tools/call', { name: 'dbdesign_projects_list', arguments: {} })
+    const sent = fake.seen.mcp!
+    expect(sent.headers.get('MCP-Protocol-Version')).toBe('2026-07-28')
+    expect(sent.headers.get('Mcp-Method')).toBe('tools/call')
+    expect(sent.headers.get('Mcp-Name')).toBe('dbdesign_projects_list')
+    expect(sent.body.params._meta).toMatchObject({
+      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+      'io.modelcontextprotocol/clientCapabilities': {},
+    })
+    expect(sent.body.params.arguments).toEqual({})
+  })
+
+  test('a DBDesign tool listing names its method and needs no Mcp-Name', async () => {
+    const client = createAppsClient({ apps: { dbdesign: fake.base, stitchkit: null }, keys })
+    await client.mcp('dbdesign', actor, 'tools/list', {})
+    const sent = fake.seen.mcp!
+    expect(sent.headers.get('Mcp-Method')).toBe('tools/list')
+    expect(sent.headers.get('Mcp-Name')).toBeNull()
+  })
+
+  test('Stitchkit keeps the 2025-era call until its server is checked against the new revision', async () => {
+    const client = createAppsClient({ apps: { dbdesign: null, stitchkit: fake.base }, keys })
+    await client.mcp('stitchkit', actor, 'tools/call', { name: 'screens_list', arguments: {} })
+    const sent = fake.seen.mcp!
+    expect(sent.headers.get('MCP-Protocol-Version')).toBeNull()
+    expect(sent.headers.get('Mcp-Method')).toBeNull()
+    expect(sent.body.params._meta).toBeUndefined()
   })
 })

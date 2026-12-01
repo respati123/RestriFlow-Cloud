@@ -27,15 +27,15 @@ export function WorkspaceSettingsView({ vm, workspaceName }: { vm: PortalViewMod
   }
 
   return (
-    <FieldGroup className="gap-8" data-testid="workspace-settings-view-container">
+    <FieldGroup className="gap-6" data-testid="workspace-settings-view-container">
       <FieldGroup className="gap-6 lg:flex-row lg:items-start lg:gap-12">
         <FieldGroup className="gap-1 lg:w-72 lg:shrink-0">
           <FieldTitle className="text-base">{t('settings.general')}</FieldTitle>
           <FieldDescription>{t('settings.generalDescription')}</FieldDescription>
         </FieldGroup>
-        <Card className="min-w-0 flex-1 gap-4 rounded-lg shadow-none">
-          <CardContent className="space-y-3">
-            <Field className="gap-2">
+        <Card className="min-w-0 flex-1 gap-0 rounded-lg py-0 shadow-none">
+          <CardContent className="space-y-3 p-4">
+            <Field className="max-w-md gap-2">
               <FieldLabel htmlFor="workspace-rename-input">{t('dialog.nameLabel')}</FieldLabel>
               <Input
                 id="workspace-rename-input"
@@ -63,7 +63,7 @@ export function WorkspaceSettingsView({ vm, workspaceName }: { vm: PortalViewMod
               </CardDescription>
             )}
           </CardContent>
-          <CardFooter>
+          <CardFooter className="justify-end border-t px-4 py-3 [.border-t]:pt-3">
             <Button
               type="button"
               className="cursor-pointer"
@@ -81,12 +81,12 @@ export function WorkspaceSettingsView({ vm, workspaceName }: { vm: PortalViewMod
 
       <FieldGroup className="gap-6 lg:flex-row lg:items-start lg:gap-12">
         <FieldGroup className="gap-1 lg:w-72 lg:shrink-0">
-          <FieldTitle className="text-base">{t('settings.deleteTitle')}</FieldTitle>
+          <FieldTitle className="text-base text-destructive">{t('settings.deleteTitle')}</FieldTitle>
           <FieldDescription>{t('settings.deleteDescription')}</FieldDescription>
         </FieldGroup>
-        <Card className="min-w-0 flex-1 gap-4 rounded-lg shadow-none">
-          <CardContent className="space-y-3">
-            <Field className="gap-2">
+        <Card className="min-w-0 flex-1 gap-0 rounded-lg py-0 shadow-none">
+          <CardContent className="space-y-3 p-4">
+            <Field className="max-w-md gap-2">
               <FieldLabel htmlFor="workspace-delete-input">{t('settings.deleteConfirm', { name: workspaceName })}</FieldLabel>
               <Input
                 id="workspace-delete-input"
@@ -108,7 +108,7 @@ export function WorkspaceSettingsView({ vm, workspaceName }: { vm: PortalViewMod
             </Field>
             {vm.settings.deleteWorkspace.error && <ErrorView error={vm.settings.deleteWorkspace.error} testId="workspace-delete-error" />}
           </CardContent>
-          <CardFooter>
+          <CardFooter className="justify-end border-t px-4 py-3 [.border-t]:pt-3">
             <Button
               type="button"
               variant="destructive"

@@ -7,20 +7,21 @@ import type { ApiNode, WorkspaceSection } from '../models/portal.model'
 // /w/:id/api/collections[/:request] collections, with an optional selected request
 // /w/:id/api/history[?branch=:id]   history, with an optional collection branch
 // /w/:id/design/ui                  UI · Stitchkit
-// /w/:id/design/database            Database · DBDesign
+// /w/:id/design/database[/:project] Database · DBDesign, with an optional open diagram
 // /w/:id/projects, /team, /settings
 // /settings/mcp                     My MCP keys
 // /admin/mcp                        MCP key administration
+// /docs/mcp                         MCP tool catalog for RestriFlow and DBDesign
 // /admin/users                      user accounts, invitations, and roles
 // /admin/workspaces                 every workspace in the app, opened read-only unless a member
 
-export type AccountSection = Extract<WorkspaceSection, 'mcp-key' | 'admin-mcp-keys' | 'admin-users' | 'admin-workspaces'>
+export type AccountSection = Extract<WorkspaceSection, 'mcp-key' | 'mcp-catalog' | 'admin-mcp-keys' | 'admin-users' | 'admin-workspaces'>
 export type WorkspacePage = Exclude<WorkspaceSection, AccountSection>
 
 export type PortalRoute =
   | { page: 'directory' }
   | { page: 'account'; section: AccountSection }
-  | { page: 'workspace'; workspaceId: string; tab: WorkspacePage; requestId?: string; branchId?: string }
+  | { page: 'workspace'; workspaceId: string; tab: WorkspacePage; requestId?: string; branchId?: string; designProjectId?: string }
 
 // Links saved before the API section existed still open the matching section.
 const LEGACY_TABS: Record<string, WorkspacePage> = { docs: 'collections', activity: 'history' }
@@ -31,6 +32,7 @@ export function readRoute(pathname: string, search = ''): PortalRoute {
   const parts = pathname.split('/').filter(Boolean).map(safeDecode)
   if (parts.length === 0 || (parts.length === 1 && parts[0] === 'workspaces')) return { page: 'directory' }
   if (parts[0] === 'settings' && parts[1] === 'mcp') return { page: 'account', section: 'mcp-key' }
+  if (parts[0] === 'docs' && parts[1] === 'mcp') return { page: 'account', section: 'mcp-catalog' }
   if (parts[0] === 'admin' && parts[1] === 'mcp') return { page: 'account', section: 'admin-mcp-keys' }
   if (parts[0] === 'admin' && parts[1] === 'users') return { page: 'account', section: 'admin-users' }
   if (parts[0] === 'admin' && parts[1] === 'workspaces') return { page: 'account', section: 'admin-workspaces' }
@@ -42,6 +44,7 @@ export function routeUrl(route: PortalRoute): string {
   if (route.page === 'directory') return '/'
   if (route.page === 'account') {
     if (route.section === 'mcp-key') return '/settings/mcp'
+    if (route.section === 'mcp-catalog') return '/docs/mcp'
     if (route.section === 'admin-users') return '/admin/users'
     if (route.section === 'admin-workspaces') return '/admin/workspaces'
     return '/admin/mcp'
@@ -56,7 +59,9 @@ export function routeUrl(route: PortalRoute): string {
     return `${base}/api/history${query}`
   }
   if (route.tab === 'design-ui') return `${base}/design/ui`
-  if (route.tab === 'design-database') return `${base}/design/database`
+  if (route.tab === 'design-database') {
+    return route.designProjectId ? `${base}/design/database/${encodeURIComponent(route.designProjectId)}` : `${base}/design/database`
+  }
   return `${base}/${route.tab}`
 }
 
@@ -73,7 +78,12 @@ function readWorkspaceRoute(id: string, rest: string[], search: string): PortalR
       return { page: 'workspace', workspaceId, tab, requestId: rest[2] || undefined }
     }
   }
-  if (rest[0] === 'design') return { page: 'workspace', workspaceId, tab: DESIGN_TABS[rest[1] ?? ''] ?? 'design-ui' }
+  if (rest[0] === 'design') {
+    const tab = DESIGN_TABS[rest[1] ?? ''] ?? 'design-ui'
+    return tab === 'design-database' && rest[2]
+      ? { page: 'workspace', workspaceId, tab, designProjectId: rest[2] }
+      : { page: 'workspace', workspaceId, tab }
+  }
   if (rest[0] && LEGACY_TABS[rest[0]]) return { page: 'workspace', workspaceId, tab: LEGACY_TABS[rest[0]] }
   if (rest[0] && PAGE_TABS[rest[0]]) return { page: 'workspace', workspaceId, tab: PAGE_TABS[rest[0]] }
   return { page: 'workspace', workspaceId, tab: 'overview' }

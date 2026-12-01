@@ -8,6 +8,31 @@ export type AppProject = { id: string; name: string }
 export type AppItem = { id: string; name: string }
 export type RpcAnswer = { result?: unknown; error?: { code: number; message: string; data?: unknown } }
 
+// DBDesign speaks the 2026-07-28 revision: each request carries its envelope in _meta and names its method (and, for a tool
+// call, the tool) in headers. Stitchkit is still called the 2025 way until its server is checked against the new revision.
+const MODERN_MCP_APPS: ReadonlySet<AppName> = new Set<AppName>(['dbdesign'])
+const MODERN_REVISION = '2026-07-28'
+const CLIENT_INFO = { name: 'api-documentation-portal', version: '1.0.0' }
+const NAMED_METHODS: ReadonlySet<string> = new Set(['tools/call', 'resources/read', 'prompts/get'])
+
+function mcpRequest(app: AppName, method: string, params: unknown): { headers: Record<string, string>; params: unknown } {
+  if (!MODERN_MCP_APPS.has(app)) return { headers: {}, params }
+  const fields = (params ?? {}) as Record<string, unknown>
+  const headers: Record<string, string> = { 'MCP-Protocol-Version': MODERN_REVISION, 'Mcp-Method': method }
+  if (NAMED_METHODS.has(method)) headers['Mcp-Name'] = String(method === 'resources/read' ? fields.uri : fields.name)
+  return {
+    headers,
+    params: {
+      ...fields,
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': MODERN_REVISION,
+        'io.modelcontextprotocol/clientInfo': CLIENT_INFO,
+        'io.modelcontextprotocol/clientCapabilities': {},
+      },
+    },
+  }
+}
+
 // Calls DBDesign and Stitchkit for a member. Each request carries a 60-second service token for that member and that app,
 // so the app applies the member's own access. An app without an address, or a portal without OIDC keys, is not enabled.
 export function createAppsClient(options: { apps: Record<AppName, string | null>; keys: OidcKeys | null; fetchFn?: typeof fetch }) {
@@ -52,6 +77,22 @@ export function createAppsClient(options: { apps: Record<AppName, string | null>
       return Boolean(options.apps[app] && options.keys)
     },
 
+    // Passes one request to the app for a member and returns the app's own status and body. The portal adds the service token only.
+    async forward(app: AppName, actor: OidcUser, method: string, path: string, body?: string): Promise<Response> {
+      const base = baseOf(app)
+      const token = await (options.keys as OidcKeys).signServiceToken({ user: actor, audience: app })
+      try {
+        return await fetchFn(`${base}${path}`, {
+          method,
+          headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+          body,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        })
+      } catch {
+        throw new AppError('APP_UNAVAILABLE')
+      }
+    },
+
     // Where the browser opens a project, or a screen inside a Stitchkit project.
     openUrl(app: AppName, projectId: string, screenId?: string): string | null {
       const base = options.apps[app]
@@ -85,10 +126,11 @@ export function createAppsClient(options: { apps: Record<AppName, string | null>
 
     // One JSON-RPC call to the app's MCP endpoint. The app may answer with JSON or with server-sent events.
     async mcp(app: AppName, actor: OidcUser, method: string, params: unknown): Promise<RpcAnswer> {
+      const request = mcpRequest(app, method, params)
       const response = await send(app, actor, '/mcp', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...request.headers },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: request.params }),
       })
       const text = await response.text()
       const json = (response.headers.get('content-type') ?? '').includes('text/event-stream')

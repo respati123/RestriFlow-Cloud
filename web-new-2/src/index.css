@@ -131,21 +131,21 @@
 
 .dark {
   color-scheme: dark;
-  --background: #0f141f;
+  --background: #0b0f17;
   --foreground: #eef2f8;
-  --card: #171e2e;
+  --card: #111722;
   --card-foreground: #eef2f8;
-  --popover: #171e2e;
+  --popover: #111722;
   --popover-foreground: #eef2f8;
-  --primary: #3b82f6;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #222b3f;
+  --secondary: #161e2e;
   --secondary-foreground: #dce5f2;
-  --muted: #222b3f;
+  --muted: #161e2e;
   --muted-foreground: #94a3b8;
-  --accent: #253047;
-  --accent-foreground: #f1f5f9;
-  --selected: #1e3252;
+  --accent: #1b2436;
+  --accent-foreground: #eef2f8;
+  --selected: #1b2c4a;
   --selected-foreground: #93c5fd;
   --info: #38bdf8;
   --destructive: #f87171;
@@ -153,18 +153,18 @@
   --success: #4ade80;
   --warning: #fbbf24;
   --overlay: rgb(0 0 0 / 55%);
-  --border: #2a354b;
-  --input: #36445e;
-  --ring: #60a5fa;
+  --border: #232d3f;
+  --input: #4c5a73;
+  --ring: #3b82f6;
 
-  --sidebar: #131824;
+  --sidebar: #0e131d;
   --sidebar-foreground: #cbd5e1;
-  --sidebar-primary: #3b82f6;
+  --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1d283d;
+  --sidebar-accent: #1b2c4a;
   --sidebar-accent-foreground: #93c5fd;
-  --sidebar-border: #253047;
-  --sidebar-ring: #60a5fa;
+  --sidebar-border: #1e2738;
+  --sidebar-ring: #3b82f6;
 
   --tone-slate: #94a3b8;
   --tone-slate-soft: rgb(148 163 184 / 16%);
@@ -247,30 +247,30 @@
 }
 
 .dark .workspace-content {
-  --background: #0f141f;
+  --background: #0b0f17;
   --foreground: #eef2f8;
-  --card: #171e2e;
+  --card: #111722;
   --card-foreground: #eef2f8;
-  --popover: #171e2e;
+  --popover: #111722;
   --popover-foreground: #eef2f8;
-  --primary: #3b82f6;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #222b3f;
+  --secondary: #161e2e;
   --secondary-foreground: #dce5f2;
-  --muted: #222b3f;
+  --muted: #161e2e;
   --muted-foreground: #94a3b8;
-  --accent: #253047;
-  --accent-foreground: #f1f5f9;
-  --selected: #1e3252;
+  --accent: #1b2436;
+  --accent-foreground: #eef2f8;
+  --selected: #1b2c4a;
   --selected-foreground: #93c5fd;
   --info: #38bdf8;
   --destructive: #f87171;
   --destructive-foreground: #1f0d0f;
   --success: #4ade80;
   --warning: #fbbf24;
-  --border: #2a354b;
-  --input: #36445e;
-  --ring: #60a5fa;
+  --border: #232d3f;
+  --input: #4c5a73;
+  --ring: #3b82f6;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -291,4 +291,48 @@
 *:hover,
 [data-scrolling] {
   scrollbar-color: var(--border) transparent;
+}
+
+/* Sign-in world: a graphite console for the signed-out pages only. Other screens keep the workspace tokens. */
+/* Ground matches the dark body so the page has no seam; control borders reach 3:1 against the card (WCAG 1.4.11). */
+.auth-console {
+  color-scheme: dark;
+  --background: #0b0f17;
+  --foreground: #eef2f8;
+  --card: #111722;
+  --card-foreground: #eef2f8;
+  --popover: #111722;
+  --popover-foreground: #eef2f8;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #161e2e;
+  --secondary-foreground: #dce5f2;
+  --muted: #161e2e;
+  --muted-foreground: #94a3b8;
+  --accent: #1b2436;
+  --accent-foreground: #eef2f8;
+  --selected: #1b2c4a;
+  --selected-foreground: #93c5fd;
+  --info: #38bdf8;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --destructive-foreground: #1f0d0f;
+  --border: #232d3f;
+  --input: #5c6c87;
+  --ring: #3b82f6;
+}
+
+/* Sign-in form enters once on first paint. Reduced motion is handled by the global rule above. */
+.auth-form {
+  transition:
+    opacity 240ms ease-out,
+    translate 240ms ease-out;
+}
+
+@starting-style {
+  .auth-form {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }

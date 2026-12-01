@@ -1,9 +1,9 @@
 import type { SQL } from 'bun'
-import { type CallToolResult, McpServer, ProtocolError, ResourceTemplate, WebStandardStreamableHTTPServerTransport, type StandardSchemaWithJSON } from '@modelcontextprotocol/server'
+import { type CallToolResult, createMcpHandler, LATEST_PROTOCOL_VERSION, McpServer, ProtocolError, ResourceTemplate, SUPPORTED_PROTOCOL_VERSIONS, type StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { isRecord } from '@/lib/validation'
-import { isReadTool, type McpPrincipal, type McpTool } from '@/models/mcp'
+import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, type McpPrincipal, type McpTool, toolsForRoles } from '@/models/mcp'
 import { findMcpReplay, releaseMcpReplay, reserveMcpReplay, saveMcpReplay } from '@/repositories/mcp-replays.repository'
 import { bearerToken } from '@/services/auth'
 import { findAppLink, type AppName } from '@/repositories/app-links.repository'
@@ -55,8 +55,10 @@ import { listMcpDocuments, readMcpReadableDocument } from '@/services/mcp-access
 import { DOCUMENT_URI_TEMPLATE, listMcpDocumentResources, listMcpTeamMembers, readMcpDiscussion, listMcpNotifications, markMcpNotificationsRead, readMcpDocumentResource, searchMcpApiRequests } from '@/services/mcp-access'
 
 export const MCP_CALLS_PER_MINUTE = 240
-// Newest first. initialize answers with the client's version when it is here, and with the first one otherwise.
-const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26']
+// The 2026-07-28 revision is served per request from the _meta envelope, with no initialize step. The rest are the SDK's
+// stateless legacy versions. Newest first; initialize answers with the client's version when it is here, and with the latest otherwise.
+const MODERN_PROTOCOL_VERSION = '2026-07-28'
+const SUPPORTED_VERSIONS: readonly string[] = [MODERN_PROTOCOL_VERSION, ...SUPPORTED_PROTOCOL_VERSIONS]
 
 const RPC = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, invalidParams: -32602, unauthorized: -32001, resourceNotFound: -32002, rateLimited: -32003 }
 
@@ -620,7 +622,7 @@ function initializeParams(params: Args): Args {
   const requested = params.protocolVersion
   return {
     ...params,
-    protocolVersion: typeof requested === 'string' && SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[0],
+    protocolVersion: typeof requested === 'string' && SUPPORTED_VERSIONS.includes(requested) ? requested : LATEST_PROTOCOL_VERSION,
     clientInfo: isRecord(params.clientInfo) ? params.clientInfo : { name: 'client', version: '0' },
     capabilities: isRecord(params.capabilities) ? params.capabilities : {},
   }
@@ -650,17 +652,38 @@ export async function handleMcpRequest(ctx: AppContext, request: Request, method
   if (!('id' in body)) return new Response(null, { status: 202, headers: { 'Cache-Control': 'no-store' } })
   const server = await mcpServerFor(ctx, principal)
   if (rpc.method === 'initialize') body = { ...(body as Args), params: initializeParams(isRecord(rpc.params) ? rpc.params : {}) }
-  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
-  await server.connect(transport)
+  // createMcpHandler serves both eras statelessly: 2026-07-28 from the _meta envelope, and 2025-era clients through initialize.
+  const handler = createMcpHandler(() => server)
   try {
     // Older clients send only application/json, which the SDK refuses with 406. The body is already read, so the request is rebuilt from it.
     const headers = new Headers(request.headers)
     headers.set('Accept', 'application/json, text/event-stream')
     const forwarded = new Request(request.url, { method: 'POST', headers, body: JSON.stringify(body) })
-    return await transport.handleRequest(forwarded, { parsedBody: body })
+    return await asJsonResponse(await handler.fetch(forwarded, { parsedBody: body }), rpc.id ?? null)
   } finally {
     await server.close()
   }
+}
+
+// The SDK may answer a request as a server-sent event stream. The portal answers with one JSON object, as before, so every client
+// that reads JSON keeps working. The message with the request's id is the answer; anything else in the stream is dropped.
+async function asJsonResponse(response: Response, id: RpcRequest['id']): Promise<Response> {
+  if (!(response.headers.get('content-type') ?? '').includes('text/event-stream')) return response
+  const events = (await response.text()).split(/\r?\n\r?\n/)
+  for (const event of events) {
+    const data = event.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n')
+    if (!data) continue
+    let message: unknown
+    try {
+      message = JSON.parse(data)
+    } catch {
+      continue
+    }
+    if (isRecord(message) && message.id === id && ('result' in message || 'error' in message)) {
+      return new Response(JSON.stringify(message), { status: response.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+    }
+  }
+  return response
 }
 
 async function runTool(ctx: AppContext, principal: McpPrincipal, tool: McpTool, args: Args, replayId: string | null): Promise<unknown> {
@@ -680,7 +703,7 @@ async function runTool(ctx: AppContext, principal: McpPrincipal, tool: McpTool, 
 const APP_PREFIX: Record<AppName, string> = { dbdesign: '', stitchkit: 'stitchkit_' }
 const APP_LABEL: Record<AppName, string> = { dbdesign: 'DBDesign', stitchkit: 'Stitchkit' }
 // Projects are created, removed, and shared in the app itself, then linked to the workspace by its owner.
-const BLOCKED_APP_TOOLS = new Set([
+export const BLOCKED_APP_TOOLS = new Set([
   'dbdesign_project_create',
   'dbdesign_project_trash',
   'dbdesign_project_restore',
@@ -787,6 +810,17 @@ function toolList(principal: McpPrincipal) {
   return principal.tools
     .filter((name) => name in tools)
     .map((name) => ({ name, title: tools[name].title, description: tools[name].description, inputSchema: inputSchemaOf(name), annotations: annotationsFor(name) }))
+}
+
+// The portal's tools as the MCP catalog page lists them. roles names who gets the tool by default: every member, or a key role.
+export function portalToolCatalog() {
+  return (Object.keys(tools) as McpTool[]).map((name) => {
+    const roles = [
+      ...(toolsForRoles([]).includes(name) ? ['member'] : []),
+      ...MCP_KEY_ROLES.filter((role) => defaultToolsFor(role).includes(name) && !toolsForRoles([]).includes(name)),
+    ]
+    return { name, title: tools[name].title, description: tools[name].description, inputSchema: inputSchemaOf(name), annotations: annotationsFor(name), roles }
+  })
 }
 
 function inputSchemaOf(tool: McpTool): Record<string, unknown> {

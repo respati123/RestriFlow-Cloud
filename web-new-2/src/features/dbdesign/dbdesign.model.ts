@@ -1,0 +1,175 @@
+// The DBDesign diagram as the DBDesign server stores it. The server checks every change; these helpers only lay out and
+// build the data the editor sends.
+
+export const DIALECTS = ['postgresql', 'mysql', 'sqlite'] as const
+export type Dialect = (typeof DIALECTS)[number]
+
+export const DIALECT_LABELS: Record<Dialect, string> = {
+  postgresql: 'PostgreSQL',
+  mysql: 'MySQL 8.4',
+  sqlite: 'SQLite 3',
+}
+
+export const COLUMN_TYPES: Record<Dialect, string[]> = {
+  postgresql: [
+    'uuid',
+    'text',
+    'varchar(255)',
+    'integer',
+    'bigint',
+    'boolean',
+    'date',
+    'timestamp',
+    'timestamptz',
+    'numeric(12,2)',
+    'jsonb',
+  ],
+  mysql: ['char(36)', 'varchar(255)', 'text', 'integer', 'bigint', 'boolean', 'date', 'datetime', 'timestamp', 'decimal(12,2)', 'json'],
+  sqlite: ['integer', 'real', 'text', 'blob', 'numeric'],
+}
+
+export const ON_DELETE_OPTIONS = ['NO ACTION', 'CASCADE', 'SET NULL'] as const
+export type OnDelete = (typeof ON_DELETE_OPTIONS)[number]
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface Column {
+  id: string
+  name: string
+  type: string
+  primaryKey: boolean
+  nullable: boolean
+  unique: boolean
+  autoIncrement: boolean
+  defaultValue: string
+}
+
+export interface Table {
+  id: string
+  name: string
+  position: Point
+  softDelete: boolean
+  columns: Column[]
+}
+
+export interface Relation {
+  id: string
+  sourceTableId: string
+  sourceColumnId: string
+  targetTableId: string
+  targetColumnId: string
+  onDelete: OnDelete
+}
+
+export interface Diagram {
+  dialect: Dialect
+  tables: Table[]
+  relations: Relation[]
+}
+
+export interface ProjectSummary {
+  id: string
+  name: string
+  dialect: Dialect
+  updated_at: string
+}
+
+export interface ProjectDetail {
+  id: string
+  name: string
+  diagram_json: Diagram
+  version: number
+  updated_at: string
+  owner_id: string
+}
+
+export type Operation =
+  | { type: 'dialect.set'; dialect: Dialect }
+  | { type: 'table.upsert'; table: Table }
+  | { type: 'table.remove'; id: string }
+  | { type: 'table.move'; id: string; position: Point }
+  | { type: 'relation.upsert'; relation: Relation }
+  | { type: 'relation.remove'; id: string }
+
+// Layout of a table card on the canvas. The canvas positions cards by their top-left corner in these units.
+export const TABLE_WIDTH = 248
+// These match EntityCard: a 48px header, a 4px inset above and below the rows, 28px rows, and a 1px border on each side.
+const HEADER_HEIGHT = 48
+const BODY_PADDING = 4
+const ROW_HEIGHT = 28
+const BORDER = 2
+
+export function tableRowCount(table: Table): number {
+  return table.columns.length + (table.softDelete ? 1 : 0)
+}
+
+export function tableHeight(table: Table): number {
+  return HEADER_HEIGHT + Math.max(1, tableRowCount(table)) * ROW_HEIGHT + 2 * BODY_PADDING + BORDER
+}
+
+// The height of a column's row centre. A relation line leaves the card at this height.
+export function columnY(table: Table, columnIndex: number): number {
+  return table.position.y + HEADER_HEIGHT + BODY_PADDING + columnIndex * ROW_HEIGHT + ROW_HEIGHT / 2
+}
+
+export function newId(): string {
+  return crypto.randomUUID()
+}
+
+export function idColumn(dialect: Dialect): Column {
+  const type = dialect === 'postgresql' ? 'uuid' : dialect === 'mysql' ? 'char(36)' : 'integer'
+  return { id: newId(), name: 'id', type, primaryKey: true, nullable: false, unique: false, autoIncrement: false, defaultValue: '' }
+}
+
+export function newColumn(dialect: Dialect, name = 'column'): Column {
+  return {
+    id: newId(),
+    name,
+    type: COLUMN_TYPES[dialect][0],
+    primaryKey: false,
+    nullable: true,
+    unique: false,
+    autoIncrement: false,
+    defaultValue: '',
+  }
+}
+
+// A new table starts with an id column and goes to the first free grid position, so it never lands on another card.
+export function newTable(dialect: Dialect, name: string, existing: Table[]): Table {
+  return { id: newId(), name, position: freePosition(existing), softDelete: false, columns: [idColumn(dialect)] }
+}
+
+export function freePosition(existing: Table[]): Point {
+  const step = 40
+  for (let row = 0; row < 50; row++) {
+    for (let column = 0; column < 4; column++) {
+      const candidate = { x: 64 + column * (TABLE_WIDTH + step), y: 64 + row * 240 }
+      const taken = existing.some(
+        (table) => Math.abs(table.position.x - candidate.x) < TABLE_WIDTH && Math.abs(table.position.y - candidate.y) < tableHeight(table),
+      )
+      if (!taken) return candidate
+    }
+  }
+  return { x: 64, y: 64 }
+}
+
+// A table name the server accepts: one to 63 characters, no duplicate of another table's name (ignoring case).
+export function tableNameProblem(name: string, others: Table[], current?: string): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return 'empty'
+  if (trimmed.length > 63) return 'long'
+  const lower = trimmed.toLowerCase()
+  if (others.some((table) => table.name.toLowerCase() === lower && table.name !== current)) return 'duplicate'
+  return null
+}
+
+export function relationLabel(relation: Relation, diagram: Diagram): string {
+  const source = diagram.tables.find((table) => table.id === relation.sourceTableId)
+  const target = diagram.tables.find((table) => table.id === relation.targetTableId)
+  const sourceColumn = source?.columns.find((column) => column.id === relation.sourceColumnId)
+  const targetColumn = target?.columns.find((column) => column.id === relation.targetColumnId)
+  return `${source?.name ?? '?'}.${sourceColumn?.name ?? '?'} → ${target?.name ?? '?'}.${targetColumn?.name ?? '?'}`
+}

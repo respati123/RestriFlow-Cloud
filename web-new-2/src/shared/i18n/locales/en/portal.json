@@ -69,23 +69,38 @@
     "wsColOwner": "Owner"
   },
   "auth": {
+    "accountSyncNote": "Desktop sync and api-documentation-mcp use this same account.",
     "apiKey": "API key · {{location}}",
     "backToSignIn": "Back to sign in",
     "basic": "Basic auth",
     "bearer": "Bearer token",
     "brandName": "RestriFlow",
     "descForgot": "Enter your email address to request a password reset link.",
-    "descLogin": "Enter your email and password to sign in to your account.",
-    "descRegister": "Use the email address from your invitation to join the team.",
+    "descInviteInvalid": "Ask the person who invited you to send a new invitation.",
+    "descLogin": "Sign in to open your synced API collections and workspace contracts.",
+    "descRegister": "Set a password to finish joining the team.",
     "descReset": "Choose a new password to finish resetting your account.",
+    "emailFromInvite": "Set by your invitation.",
     "emailLabel": "Email address",
+    "emailPlaceholder": "name@company.com",
     "forgotPassword": "Forgot password?",
     "hidePassword": "Hide password",
     "none": "None",
+    "passwordHint": "At least 10 characters.",
     "passwordLabel": "Password",
     "passwordUpdated": "Password updated. You can sign in.",
     "resetSent": "If the account exists, a reset link has been sent.",
     "showPassword": "Show password",
+    "showcaseFeatureCommitDesc": "Desktop changes land as workspace commits your team can inspect and pull.",
+    "showcaseFeatureCommitTitle": "Commit-based sync",
+    "showcaseFeatureMcpDesc": "Query and update local collections from AI clients via api-documentation-mcp.",
+    "showcaseFeatureMcpTitle": "Local MCP server",
+    "showcaseFeatureOpenApiDesc": "Keep endpoint docs, parameters, and status responses aligned with your spec.",
+    "showcaseFeatureOpenApiTitle": "OpenAPI import & export",
+    "showcaseSubtitle": "Push collection commits from the desktop app so every teammate pulls the same endpoints, schemas, and commit history.",
+    "showcaseTabContract": "Contract",
+    "showcaseTabDiff": "Commit diff",
+    "showcaseTitle": "Shared API contracts across desktop and portal",
     "signOut": "Sign out",
     "signingOut": "Signing out…",
     "submitForgot": "Send reset link",
@@ -93,6 +108,7 @@
     "submitRegister": "Create account",
     "submitReset": "Update password",
     "titleForgot": "Reset your password",
+    "titleInviteInvalid": "This invitation can't be used",
     "titleLogin": "Welcome back",
     "titleRegister": "Join your team",
     "titleReset": "Choose a new password"
@@ -139,7 +155,7 @@
     "adminUsers": "Manage accounts, invitations, and roles for the whole app.",
     "adminWorkspaces": "Every workspace in the app. Opening one as an app admin is read-only unless you are a member.",
     "collections": "Browse the API collections synced to this workspace.",
-    "databaseDbdesign": "Database design connections are coming to this app.",
+    "databaseDbdesign": "Edit database schemas: tables, columns, relations, and SQL export.",
     "history": "Browse saved changes to the API documentation, with the author and date for each update.",
     "mcpKeyAdmin": "Review and revoke MCP keys across accounts.",
     "myMcpKeys": "Create and revoke keys for MCP clients connected to API documentation cloud.",
@@ -147,7 +163,8 @@
     "project": "Plan epics, specs, product flows, tickets, delivery boards, and timelines.",
     "settings": "Manage workspace details.",
     "team": "Manage workspace members and invitations.",
-    "uiStitchkit": "Design workspace connections are coming to this app."
+    "uiStitchkit": "Design workspace connections are coming to this app.",
+    "mcpCatalog": "The tools an AI agent can call through MCP, for RestriFlow and DBDesign."
   },
   "desktop": {
     "approve": "Approve",
@@ -329,7 +346,8 @@
     "settings": "Settings",
     "soon": "Soon",
     "team": "Team",
-    "uiStitchkit": "UI · Stitchkit"
+    "uiStitchkit": "UI · Stitchkit",
+    "mcpCatalog": "MCP tools"
   },
   "notif": {
     "actorFallback": "Someone",
@@ -402,7 +420,8 @@
     "searchCollectionsOrRequests": "Search collections or requests",
     "searchCollectionsPlaceholder": "Search collections…",
     "searchWorkspaces": "Search workspaces",
-    "toggleNavigation": "Toggle navigation"
+    "toggleNavigation": "Toggle navigation",
+    "workspace": "Workspace"
   },
   "table": {
     "actions": "Actions",
@@ -1346,5 +1365,150 @@
     "workspaceCreated": "Workspace created.",
     "workspaceDeleted": "Workspace deleted.",
     "workspaceRenamed": "Workspace renamed."
+  },
+  "dbdesign": {
+    "title": "DB Design",
+    "projects": {
+      "title": "Database diagrams",
+      "description": "Each diagram is a database schema. Open one to edit its tables, columns, and relations.",
+      "new": "New diagram",
+      "empty": "No diagrams yet. Create one to start a schema.",
+      "loadFailed": "Diagrams could not be loaded.",
+      "columns": {
+        "name": "Name",
+        "dialect": "Dialect",
+        "updated": "Updated"
+      }
+    },
+    "create": {
+      "title": "New diagram",
+      "description": "The dialect is fixed once the first table exists.",
+      "name": "Name",
+      "dialect": "Dialect",
+      "submit": "Create",
+      "cancel": "Cancel"
+    },
+    "editor": {
+      "back": "All diagrams",
+      "loading": "Loading diagram",
+      "addTable": "Add table",
+      "sql": "SQL",
+      "sqlTitle": "Export SQL",
+      "sqlDescription": "The schema for {{dialect}}, built from this diagram.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "canvas": "Diagram canvas",
+      "tables": "Tables",
+      "noTables": "No tables yet.",
+      "noColumns": "No columns",
+      "autoLayout": "Auto layout",
+      "junction": "junction table",
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Shift+Z)",
+      "editTable": "Edit {{name}}",
+      "deleteTable": "Delete {{name}}",
+      "deleteTitle": "Delete table “{{name}}”?",
+      "deleteDescription": "The table, its columns, and every relation that uses it are removed from the diagram. The change is saved right away.",
+      "deleteConfirm": "Delete table",
+      "closeInspector": "Close table editor",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "saveFailed": "Save failed",
+      "loadFailed": "The diagram could not be loaded.",
+      "conflict": "Another editor changed this diagram. The latest version is loaded."
+    },
+    "inspector": {
+      "name": "Table name",
+      "softDelete": "Soft delete (deleted_at)",
+      "columns": "Columns",
+      "addColumn": "Add column",
+      "columnName": "Column name",
+      "type": "Type",
+      "primaryKey": "Primary key",
+      "required": "Required",
+      "unique": "Unique",
+      "default": "Default value",
+      "removeColumn": "Remove column {{name}}",
+      "autoSave": "Changes are saved as you go. Ctrl+Z undoes the last change.",
+      "foreignKey": "Foreign key",
+      "foreignKeyTo": "Points to {{target}}",
+      "foreignKeyNone": "Not a foreign key",
+      "delete": "Delete table",
+      "confirmDelete": "Confirm delete",
+      "nameProblem": {
+        "empty": "Enter a table name.",
+        "long": "Use at most 63 characters.",
+        "duplicate": "Another table already uses this name."
+      }
+    },
+    "relations": {
+      "title": "Relations",
+      "empty": "This table has no relations.",
+      "sourceColumn": "Column",
+      "targetTable": "References table",
+      "targetColumn": "Referenced column",
+      "onDelete": "On delete",
+      "submit": "Add relation",
+      "remove": "Remove relation"
+    }
+  },
+  "mcpCatalog": {
+    "intro": "Each tool an AI agent can call. Open a tool to see its parameters and who gets it by default.",
+    "search": "Search tools",
+    "filter": {
+      "all": "All",
+      "read": "Read",
+      "write": "Change",
+      "destructive": "Destructive",
+      "allGroups": "All groups"
+    },
+    "access": {
+      "read": "Read",
+      "write": "Change",
+      "destructive": "Destructive"
+    },
+    "noResults": "No tools match",
+    "noResultsHint": "Try another word, or show all tools.",
+    "roles": "Given to",
+    "roleNames": {
+      "member": "Every member",
+      "pm": "PM",
+      "tech_lead": "Tech lead",
+      "ui_ux": "UI/UX",
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "mobile": "Mobile",
+      "qa": "QA"
+    },
+    "parameters": "Parameters",
+    "noParameters": "No parameters",
+    "required": "Required",
+    "adminOnly": "Only administrators can read the MCP tool catalog.",
+    "loadFailed": "The MCP tool catalog could not be loaded.",
+    "categories": {
+      "workspaces": "Workspaces and team",
+      "backlog": "Backlog and sprints",
+      "issues": "Issues and checklists",
+      "planning": "Planning and documents",
+      "stories": "Stories and links",
+      "acceptance": "Acceptance criteria",
+      "tickets": "Tickets",
+      "flows": "Product flows",
+      "releases": "Releases",
+      "project": "Project",
+      "notifications": "Notifications",
+      "dbdesign-projects": "DBDesign projects",
+      "dbdesign-diagrams": "DBDesign diagrams",
+      "other": "Other"
+    },
+    "countsLine_one": "{{count}} tool · {{read}} read · {{write}} change · {{destructive}} destructive",
+    "countsLine_other": "{{count}} tools · {{read}} read · {{write}} change · {{destructive}} destructive",
+    "showOptional_one": "Show {{count}} optional parameter",
+    "showOptional_other": "Show {{count}} optional parameters",
+    "hideOptional": "Hide optional parameters",
+    "notSynced": "No tools synced yet",
+    "notSyncedHint": "Run bun run mcp:catalog in the cloud folder to load this app's tools into the database.",
+    "countsLine": "{{count}} tools · {{read}} read · {{write}} change · {{destructive}} destructive",
+    "showOptional": "Show {{count}} optional parameters"
   }
 }

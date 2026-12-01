@@ -1,9 +1,9 @@
-import * as React from 'react'
-import { ScrollArea as ScrollAreaPrimitive } from 'radix-ui'
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from 'cn'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ScrollArea as ScrollAreaPrimitive } from 'radix-ui'
+import type * as React from 'react'
 import { ScrollBar } from '@/components/ui/scroll-area'
-import { type Tone } from '@/components/ui/tone'
+import type { Tone } from '@/components/ui/tone'
 
 export interface TimelineColumn {
   key: string
@@ -101,7 +101,7 @@ function laneOf(bands: TimelineBandItem[]): { lanes: number; laneById: Map<strin
   const ends: number[] = []
   const laneById = new Map<string, number>()
   for (const band of [...bands].sort((a, b) => a.offset - b.offset)) {
-    let lane = ends.findIndex(end => end <= band.offset)
+    let lane = ends.findIndex((end) => end <= band.offset)
     if (lane === -1) lane = ends.length
     ends[lane] = band.offset + band.span
     laneById.set(band.id, lane)
@@ -116,7 +116,7 @@ function Timeline({
   groups,
   todayOffset,
   minColumnWidth,
-  labelWidth = 280,
+  labelWidth = 300,
   bandsLabel,
   emptyLabel,
   overdueLabel,
@@ -146,7 +146,7 @@ function Timeline({
       <ScrollAreaPrimitive.Viewport className="size-full rounded-[inherit]">
         <div className="relative w-full" style={{ minWidth: labelWidth + columns.length * minColumnWidth }}>
           <div className="pointer-events-none absolute inset-y-0 right-0 flex" style={{ left: labelWidth }} aria-hidden>
-            {columns.map(column => (
+            {columns.map((column) => (
               <div
                 key={column.key}
                 className={cn(
@@ -156,7 +156,9 @@ function Timeline({
                 )}
               />
             ))}
-            {todayOffset !== null && <div className="absolute inset-y-0 z-20 w-0.5 bg-primary/70" style={{ left: percent(todayOffset + 0.5) }} />}
+            {todayOffset !== null && (
+              <div className="absolute inset-y-0 z-20 w-0.5 bg-primary/70" style={{ left: percent(todayOffset + 0.5) }} />
+            )}
           </div>
 
           <div className="sticky top-0 z-30 flex border-b border-border bg-card" style={{ height: headerHeight }}>
@@ -164,7 +166,7 @@ function Timeline({
             <div className="flex min-w-0 flex-1 flex-col">
               {columnGroups && (
                 <div className="flex h-7 border-b border-border/60">
-                  {columnGroups.map(group => (
+                  {columnGroups.map((group) => (
                     <div
                       key={group.key}
                       className="flex min-w-0 items-center truncate border-l border-border px-2 text-xs/4 text-muted-foreground tabular-nums first:border-l-0"
@@ -176,7 +178,7 @@ function Timeline({
                 </div>
               )}
               <div className="flex min-h-0 flex-1">
-                {columns.map(column => (
+                {columns.map((column) => (
                   <div key={column.key} className="flex min-w-0 flex-1 basis-0 items-center justify-center">
                     <div
                       className={cn(
@@ -186,7 +188,9 @@ function Timeline({
                     >
                       <span className={cn('font-medium tabular-nums', column.weekday ? 'text-sm/4' : 'text-xs/4')}>{column.day}</span>
                       {column.weekday && (
-                        <span className={cn('text-xs/4', column.today ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{column.weekday}</span>
+                        <span className={cn('text-xs/4', column.today ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+                          {column.weekday}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -204,7 +208,7 @@ function Timeline({
                 {bandsLabel}
               </div>
               <div className="relative min-w-0 flex-1" style={{ height: lanes * LANE_H + 12 }}>
-                {bands.map(band => (
+                {bands.map((band) => (
                   <div
                     key={band.id}
                     title={band.label}
@@ -223,7 +227,7 @@ function Timeline({
 
           {groups.length === 0 && <div className="sticky left-0 px-3 py-10 text-sm text-muted-foreground">{emptyLabel}</div>}
 
-          {groups.map(group => {
+          {groups.map((group) => {
             const isCollapsed = collapsed.has(group.id)
             return (
               <div key={group.id || '__none'} role="rowgroup">
@@ -235,15 +239,19 @@ function Timeline({
                     className="sticky left-0 z-10 flex shrink-0 cursor-pointer items-center gap-2 border-r border-border bg-muted px-3 text-left text-sm/5 font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     style={{ width: labelWidth, height: ROW_H }}
                   >
-                    {isCollapsed ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
+                    {isCollapsed ? (
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                    )}
                     <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{group.label}</span>
                     {group.meta && <span className="shrink-0 text-xs/4 font-normal text-muted-foreground tabular-nums">{group.meta}</span>}
                   </button>
                   <div className="flex-1" />
                 </div>
                 {!isCollapsed &&
-                  group.bars.map(bar => (
-                    <div key={bar.id} className="group/row flex" role="row">
+                  group.bars.map((bar) => (
+                    <div key={bar.id} className="group/row flex border-b border-border/40 last:border-b-0" role="row">
                       <div
                         className="sticky left-0 z-10 flex shrink-0 items-center gap-1 border-r border-border bg-card pl-9 pr-1 group-hover/row:bg-muted"
                         style={{ width: labelWidth, height: ROW_H }}
@@ -253,8 +261,8 @@ function Timeline({
                           onClick={() => onSelectBar?.(bar.id)}
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         >
+                          <span className="min-w-0 flex-1 truncate text-sm/5 text-foreground">{bar.label}</span>
                           {bar.code && <span className="shrink-0 font-mono text-xs/4 text-muted-foreground">{bar.code}</span>}
-                          <span className="truncate text-sm/5 text-muted-foreground group-hover/row:text-foreground">{bar.label}</span>
                         </button>
                         {rowMenu?.(bar.id)}
                       </div>

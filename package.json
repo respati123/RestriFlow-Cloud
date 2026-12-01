@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "cloud:dev": "cd web-new-2 && bun run dev",
+    "mcp:catalog": "bun --cwd server --env-file=../.env src/scripts/mcp-catalog.ts",
     "cloud:build": "cd web-new-2 && bun run build",
     "cloud:typecheck": "cd web-new-2 && bun run typecheck",
     "api:dev": "bun --cwd server --env-file=../.env --watch src/index.ts",
