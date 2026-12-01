@@ -66,7 +66,7 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
   const dateDetail = workspace?.updatedAt ? t('workspace.latestChange') : t('workspace.noSavedChanges')
   const roleValue = workspace?.role ? t(`roleTitle.${workspace.role}`) : t('common.unknown')
 
-  if (vm.tab === 'design-database') return <DbdesignSection workspaceId={vm.workspaceId} projectId={vm.designProjectId} />
+  if (vm.tab === 'design-database') return <DbdesignSection workspaceId={vm.workspaceId} />
 
   if (vm.tab === 'projects') {
     return (

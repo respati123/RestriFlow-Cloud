@@ -37,7 +37,8 @@ function sameShape(a: Table, b: Table): boolean {
 
 // The operations that take `current` to `target`. Relations go first, so no relation points at a column that is removed;
 // tables go last, so no relation is left pointing at a removed table. The dialect is not part of history: it is fixed once tables exist.
-export function diffOperations(current: Diagram, target: Diagram): Operation[] {
+// `databaseId` goes on table.upsert, so a table that comes back lands in the database it was in.
+export function diffOperations(current: Diagram, target: Diagram, databaseId?: string): Operation[] {
   const operations: Operation[] = []
   const relationAt = (list: Relation[], id: string) => list.find((relation) => relation.id === id)
 
@@ -47,7 +48,8 @@ export function diffOperations(current: Diagram, target: Diagram): Operation[] {
   }
   for (const table of target.tables) {
     const now = current.tables.find((item) => item.id === table.id)
-    if (!now || !sameShape(now, table)) operations.push({ type: 'table.upsert', table })
+    if (!now || !sameShape(now, table))
+      operations.push(databaseId ? { type: 'table.upsert', databaseId, table } : { type: 'table.upsert', table })
     else if (!sameJson(now.position, table.position)) operations.push({ type: 'table.move', id: table.id, position: table.position })
   }
   for (const relation of target.relations) {

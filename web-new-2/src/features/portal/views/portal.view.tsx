@@ -92,8 +92,8 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
   const selectedRequest = vm.tab === 'collections' ? vm.selected : null
   const selectedCommit = vm.tab === 'history' && vm.selectedCommitId ? vm.selectedCommitId : null
   const isProjectsTab = Boolean(vm.workspaceId) && vm.tab === 'projects'
-  // An open diagram takes the whole page: its own floating panels replace the section title.
-  const isDbdesignEditor = vm.tab === 'design-database' && Boolean(vm.designProjectId)
+  // The workspace DBDesign takes the whole page: its own floating panels replace the section title.
+  const isDbdesignEditor = vm.tab === 'design-database'
   const fullBleed = isProjectsTab || isDbdesignEditor
   const pvm = vm.projects
   const activeEpic = isProjectsTab ? (pvm.epicList.find((epic) => epic.id === pvm.selectedEpicId) ?? null) : null

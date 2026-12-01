@@ -1368,37 +1368,23 @@
   },
   "dbdesign": {
     "title": "DB Design",
-    "projects": {
-      "title": "Database diagrams",
-      "description": "Each diagram is a database schema. Open one to edit its tables, columns, and relations.",
-      "new": "New diagram",
-      "empty": "No diagrams yet. Create one to start a schema.",
-      "loadFailed": "Diagrams could not be loaded.",
-      "columns": {
-        "name": "Name",
-        "dialect": "Dialect",
-        "updated": "Updated"
-      }
-    },
     "create": {
-      "title": "New diagram",
-      "description": "The dialect is fixed once the first table exists.",
-      "name": "Name",
+      "title": "Create DBDesign",
+      "description": "One DBDesign holds every database of this workspace. This dialect is for the first database; other databases can use a different one.",
+      "name": "DBDesign name",
       "dialect": "Dialect",
       "submit": "Create",
       "cancel": "Cancel"
     },
     "editor": {
-      "back": "All diagrams",
       "loading": "Loading diagram",
       "addTable": "Add table",
       "sql": "SQL",
       "sqlTitle": "Export SQL",
-      "sqlDescription": "The schema for {{dialect}}, built from this diagram.",
+      "sqlDescription": "Schema of the {{name}} database for {{dialect}}.",
       "copy": "Copy",
       "copied": "Copied",
       "canvas": "Diagram canvas",
-      "tables": "Tables",
       "noTables": "No tables yet.",
       "noColumns": "No columns",
       "autoLayout": "Auto layout",
@@ -1416,7 +1402,13 @@
       "readOnly": "Read only",
       "saveFailed": "Save failed",
       "loadFailed": "The diagram could not be loaded.",
-      "conflict": "Another editor changed this diagram. The latest version is loaded."
+      "conflict": "Another editor changed this diagram. The latest version is loaded.",
+      "tablesIn": "Tables in {{name}}",
+      "tableCount": "{{count}} tables",
+      "searchTables": "Search tables",
+      "noMatch": "No table matches.",
+      "searchHintBefore": "Press",
+      "searchHintAfter": "to search tables"
     },
     "inspector": {
       "name": "Table name",
@@ -1451,6 +1443,46 @@
       "onDelete": "On delete",
       "submit": "Add relation",
       "remove": "Remove relation"
+    },
+    "databases": {
+      "title": "Databases",
+      "addTitle": "Add database",
+      "editTitle": "Edit database",
+      "description": "Each database has its own dialect. Relations can only connect tables in the same database.",
+      "name": "Database name",
+      "add": "Add",
+      "save": "Save",
+      "edit": "Edit {{name}}",
+      "delete": "Move {{name}} to the trash",
+      "restore": "Restore {{name}}",
+      "lastOne": "A DBDesign needs at least one database.",
+      "trash": "Trash",
+      "dialectLocked": "The dialect is locked because this database has tables.",
+      "deleteTitle": "Move the “{{name}}” database to the trash?",
+      "deleteDescription": "Its tables and relations are kept in the trash. You can restore the database at any time from the database list.",
+      "deleteConfirm": "Move to trash",
+      "problem": {
+        "empty": "Enter a database name.",
+        "long": "A database name can be at most 63 characters.",
+        "duplicate": "Another database already uses this name."
+      },
+      "pick": "Choose database",
+      "restoreShort": "Restore"
+    },
+    "workspace": {
+      "loadFailed": "The workspace DBDesign could not be loaded.",
+      "emptyTitle": "This workspace has no DBDesign yet",
+      "emptyOwner": "Create a DBDesign to lay out every database of this workspace in one place.",
+      "emptyMember": "The workspace owner has not created a DBDesign yet.",
+      "create": "Create DBDesign",
+      "trashedTitle": "The “{{name}}” DBDesign is in the trash",
+      "trashedOwner": "Every database and table is still kept. Restore it to edit again.",
+      "trashedMember": "The workspace owner moved it to the trash. Ask the owner to restore it.",
+      "restore": "Restore DBDesign",
+      "trash": "Move DBDesign to the trash",
+      "trashTitle": "Move the “{{name}}” DBDesign to the trash?",
+      "trashDescription": "Every database inside goes to the trash and cannot be edited until it is restored. No data is deleted.",
+      "trashConfirm": "Move to trash"
     }
   },
   "mcpCatalog": {

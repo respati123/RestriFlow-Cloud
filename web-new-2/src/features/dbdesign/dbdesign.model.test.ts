@@ -1,5 +1,16 @@
 import { describe, expect, test } from 'vitest'
-import { columnY, freePosition, newTable, TABLE_WIDTH, type Table, tableHeight, tableNameProblem } from './dbdesign.model'
+import {
+  activeDatabases,
+  columnY,
+  type Database,
+  databaseNameProblem,
+  freePosition,
+  newTable,
+  TABLE_WIDTH,
+  type Table,
+  tableHeight,
+  tableNameProblem,
+} from './dbdesign.model'
 
 const table = (id: string, name: string, x: number, y: number, columns: Table['columns'] = []): Table => ({
   id,
@@ -55,5 +66,31 @@ describe('new tables', () => {
     expect(tableNameProblem('Orders', others, 'Orders')).toBeNull()
     expect(tableNameProblem('   ', others)).toBe('empty')
     expect(tableNameProblem('x'.repeat(64), others)).toBe('long')
+  })
+})
+
+describe('databases', () => {
+  const database = (id: string, name: string, deletedAt: string | null = null): Database => ({
+    id,
+    name,
+    dialect: 'postgresql',
+    position: 0,
+    deletedAt,
+    tables: [],
+    relations: [],
+  })
+  const databases = [database('a', 'main'), database('b', 'old', '2026-12-01T00:00:00.000Z')]
+
+  test('trashed databases are not active', () => {
+    expect(activeDatabases({ format: 2, databases }).map((item) => item.id)).toEqual(['a'])
+  })
+
+  test('a database name is unique ignoring case, trashed ones included, except the database itself', () => {
+    expect(databaseNameProblem('  ', databases)).toBe('empty')
+    expect(databaseNameProblem('x'.repeat(64), databases)).toBe('long')
+    expect(databaseNameProblem('MAIN', databases)).toBe('duplicate')
+    expect(databaseNameProblem('Old', databases)).toBe('duplicate')
+    expect(databaseNameProblem('main', databases, 'a')).toBeNull()
+    expect(databaseNameProblem('analytics', databases)).toBeNull()
   })
 })
