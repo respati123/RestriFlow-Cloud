@@ -5,6 +5,7 @@ import { createAppContext } from '@/context'
 import { createLogger } from '@/lib/logger'
 import { runMigrations } from '@/migrate'
 import { startDbdesignReconcile } from '@/services/dbdesign-members'
+import { createShutdownHandler } from '@/shutdown'
 
 // Bootstrap only: read the config, apply migrations, then start the server.
 const config = loadConfig()
@@ -16,7 +17,11 @@ if (applied > 0) logger.info('migrations applied', { count: applied })
 
 const ctx = createAppContext({ db, config, logger })
 const app = createApp(ctx)
-Bun.serve({ port: config.port, websocket: app.websocket, fetch: app.fetch })
+const server = Bun.serve({ port: config.port, websocket: app.websocket, fetch: app.fetch })
 logger.info('API server listening', { port: config.port, corsOrigins: config.corsOrigins.length })
+
+const shutdown = createShutdownHandler({ logger, syncSockets: ctx.syncSockets, server, db })
+process.on('SIGTERM', () => { void shutdown('SIGTERM') })
+process.on('SIGINT', () => { void shutdown('SIGINT') })
 
 startDbdesignReconcile(ctx)
