@@ -16,7 +16,7 @@ type TeamMember = { id: string; email: string; role: string; disciplines: string
 export function dbdesignMembersFrom(teams: TeamMember[][]): DbdesignMember[] {
   const byUser = new Map<string, DbdesignMember>()
   for (const member of teams.flat()) {
-    const role = dbdesignRoleFor(member.role, member.disciplines)
+    const role = dbdesignRoleFor(member.role)
     if (!role) continue
     if (byUser.get(member.id)?.role === 'editor') continue
     byUser.set(member.id, { sub: member.id, email: member.email, role })
