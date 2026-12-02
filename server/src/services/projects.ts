@@ -113,7 +113,8 @@ export async function getWorkspaceProjectMembers(db: SQL, workspaceId: string) {
 
 export async function getProjectMembers(db: SQL, workspaceId: string, projectId: string) {
   if (!(await isProjectInWorkspace(db, projectId, workspaceId))) throw new AppError('PROJECT_NOT_FOUND')
-  return listProjectMembers(db, projectId)
+  // The portal reads each member as ProjectMember.userId.
+  return (await listProjectMembers(db, projectId)).map(({ id, ...member }) => ({ userId: id, ...member }))
 }
 
 // The owner, or a PM of the project, sets a member's roles. Several roles are allowed, and an empty list removes them.
