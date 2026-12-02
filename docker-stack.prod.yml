@@ -1,0 +1,106 @@
+# Production Docker Swarm stack. Images come from GitHub Container Registry and are selected by IMAGE_TAG.
+# The Cloud deploy workflow writes non-secret settings to .env and bind-mounts secret files under /run/secrets.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: apidocs
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_DB: apidocs
+    volumes:
+      - apidocs-postgres:/var/lib/postgresql/data
+      - ${STACK_DIR:?set STACK_DIR}/secrets/postgres_password:/run/secrets/postgres_password:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apidocs -d apidocs"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      replicas: 1
+      update_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+
+  api:
+    image: ghcr.io/respati123/api-documentation-cloud-api:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
+    environment:
+      APP_VERSION: ${IMAGE_TAG}
+      CONFIG_HASH: ${CONFIG_HASH:-none}
+      DATABASE_URL_FILE: /run/secrets/database_url
+      PORT: ${API_PORT?set API_PORT in PRODUCTION_ENV}
+      LOG_LEVEL: ${LOG_LEVEL?set LOG_LEVEL in PRODUCTION_ENV}
+      DB_POOL_MAX: ${DB_POOL_MAX?set DB_POOL_MAX in PRODUCTION_ENV}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS?set DB_STATEMENT_TIMEOUT_MS in PRODUCTION_ENV}
+      SMTP_HOST: ${SMTP_HOST?set SMTP_HOST in PRODUCTION_ENV}
+      SMTP_PORT: ${SMTP_PORT?set SMTP_PORT in PRODUCTION_ENV}
+      SMTP_SECURE: ${SMTP_SECURE?set SMTP_SECURE in PRODUCTION_ENV}
+      SMTP_USER_FILE: /run/secrets/smtp_user
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      SMTP_FROM: ${SMTP_FROM?set SMTP_FROM in PRODUCTION_ENV}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS?set CORS_ORIGINS in PRODUCTION_ENV}
+      OIDC_SIGNING_KEY_B64_FILE: /run/secrets/oidc_signing_key_b64
+      OIDC_SIGNING_KEY_ID: ${OIDC_SIGNING_KEY_ID?set OIDC_SIGNING_KEY_ID in PRODUCTION_ENV}
+      DBDESIGN_URL: ${DBDESIGN_URL?set DBDESIGN_URL in PRODUCTION_ENV}
+      STITCHKIT_URL: ${STITCHKIT_URL?set STITCHKIT_URL in PRODUCTION_ENV}
+    volumes:
+      - ${STACK_DIR:?set STACK_DIR}/secrets/database_url:/run/secrets/database_url:ro
+      - ${STACK_DIR:?set STACK_DIR}/secrets/smtp_user:/run/secrets/smtp_user:ro
+      - ${STACK_DIR:?set STACK_DIR}/secrets/smtp_password:/run/secrets/smtp_password:ro
+      - ${STACK_DIR:?set STACK_DIR}/secrets/oidc_signing_key_b64:/run/secrets/oidc_signing_key_b64:ro
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    deploy:
+      replicas: 1
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 20s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: start-first
+        monitor: 15s
+      restart_policy:
+        condition: any
+        delay: 5s
+
+  web:
+    image: ghcr.io/respati123/api-documentation-cloud-web:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
+    # Inbound access from eth0 to CLOUD_WEB_PORT is blocked on the VPS via DOCKER-USER so only localhost/Cloudflare Tunnel reaches it.
+    ports:
+      - "${CLOUD_WEB_PORT:?set CLOUD_WEB_PORT in PRODUCTION_ENV}:80"
+    stop_grace_period: 10s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    deploy:
+      replicas: 1
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 20s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: start-first
+        monitor: 15s
+      restart_policy:
+        condition: any
+        delay: 5s
+
+volumes:
+  apidocs-postgres:
+    external: true
+    name: api-docs-cloud_apidocs-postgres

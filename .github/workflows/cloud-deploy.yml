@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to deploy, without the v prefix (for example 0.1.4)'
+        description: 'Version to deploy, without the v prefix (for example 0.1.40)'
         required: true
         type: string
       confirm:
@@ -24,45 +24,55 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
     env:
       SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
       VPS: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
       OWNER: ${{ github.repository_owner }}
     steps:
-      - name: Validate inputs
+      - name: Validate inputs and secrets
         env:
           VERSION: ${{ inputs.version }}
           CONFIRM: ${{ inputs.confirm }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
           if [ "$CONFIRM" != "deploy" ]; then
             echo "Type 'deploy' in the confirm field to deploy."; exit 1
           fi
           if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "version must look like 0.1.4 (digits and dots only)."; exit 1
+            echo "version must look like 0.1.40 (digits and dots only)."; exit 1
           fi
-          for name in VPS_HOST VPS_USER SSH_KEY; do
+          for name in VPS_HOST VPS_USER SSH_KEY VPS_KNOWN_HOSTS; do
             if [ -z "${!name}" ]; then
               echo "Set the ${name} secret in the production environment."; exit 1
             fi
           done
           echo "IMAGE_TAG=v${VERSION}" >> "$GITHUB_ENV"
+
       - name: Check out the tag being deployed
-        # Not the default branch: docker-compose.prod.yml must match the image version, including on a rollback.
+        # Not the default branch: docker-stack.prod.yml must match the image version, including on a rollback.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.IMAGE_TAG }}
+          persist-credentials: false
+
+      - name: Verify tag supports Swarm stack deployment
+        run: |
+          if [ ! -f docker-stack.prod.yml ]; then
+            echo "Tag ${IMAGE_TAG} predates docker-stack.prod.yml (Docker Swarm). Use tags >= v0.1.40."
+            exit 1
+          fi
+
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Verify both images exist for this version
+
+      - name: Verify both images exist in GHCR
         run: |
           for name in api web; do
             ref="ghcr.io/${OWNER}/api-documentation-cloud-${name}:${IMAGE_TAG}"
@@ -72,12 +82,20 @@ jobs:
               exit 1
             fi
           done
-      - name: Set up SSH
+
+      - name: Set up hardened SSH
         run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-      - name: Prepare production config and secrets
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
+          cat > "$RUNNER_TEMP/vps" <<'SCRIPT'
+          #!/usr/bin/env bash
+          exec ssh -i "$HOME/.ssh/id_deploy" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" "$@"
+          SCRIPT
+          chmod 700 "$RUNNER_TEMP/vps"
+
+      - name: Prepare production config, secrets, and config hash
         env:
           PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
         run: |
@@ -91,52 +109,162 @@ jobs:
               echo "PRODUCTION_ENV is missing ${name}."; exit 1
             fi
           done
-          if grep -q 'DATABASE_URL_FILE:' docker-compose.prod.yml; then
-            extract_value() {
-              local key="$1" value
-              value=$(sed -n "s/^${key}=//p" "$RUNNER_TEMP/production.env" | head -n 1)
-              case "$value" in
-                \"*\") value="${value#\"}"; value="${value%\"}" ;;
-                \'*\') value="${value#\'}"; value="${value%\'}" ;;
-              esac
-              printf '%s' "$value"
-            }
-            mkdir -m 700 "$RUNNER_TEMP/production-secrets"
-            postgres_password=$(extract_value POSTGRES_PASSWORD)
-            smtp_user=$(extract_value SMTP_USER)
-            smtp_password=$(extract_value SMTP_PASSWORD)
-            oidc_signing_key=$(extract_value OIDC_SIGNING_KEY_B64)
-            printf '%s' "$postgres_password" > "$RUNNER_TEMP/production-secrets/postgres_password"
-            printf '%s' "$smtp_user" > "$RUNNER_TEMP/production-secrets/smtp_user"
-            printf '%s' "$smtp_password" > "$RUNNER_TEMP/production-secrets/smtp_password"
-            printf '%s' "$oidc_signing_key" > "$RUNNER_TEMP/production-secrets/oidc_signing_key_b64"
-            DATABASE_URL=$(POSTGRES_PASSWORD="$postgres_password" node -e 'process.stdout.write("postgres://apidocs:" + encodeURIComponent(process.env.POSTGRES_PASSWORD) + "@postgres:5432/apidocs")')
-            printf '%s' "$DATABASE_URL" > "$RUNNER_TEMP/production-secrets/database_url"
-            chmod 444 "$RUNNER_TEMP"/production-secrets/*
-            grep -vE '^(POSTGRES_PASSWORD|DATABASE_URL|SMTP_USER|SMTP_PASSWORD|OIDC_SIGNING_KEY_B64)=' "$RUNNER_TEMP/production.env" > "$RUNNER_TEMP/compose.env"
-          else
-            # Older rollback tags expect the original environment variables instead of mounted secrets.
-            cp "$RUNNER_TEMP/production.env" "$RUNNER_TEMP/compose.env"
+
+          extract_value() {
+            local key="$1" value
+            value=$(sed -n "s/^${key}=//p" "$RUNNER_TEMP/production.env" | head -n 1)
+            case "$value" in
+              \"*\") value="${value#\"}"; value="${value%\"}" ;;
+              \'*\') value="${value#\'}"; value="${value%\'}" ;;
+            esac
+            printf '%s' "$value"
+          }
+
+          mkdir -m 700 "$RUNNER_TEMP/production-secrets"
+          postgres_password=$(extract_value POSTGRES_PASSWORD)
+          smtp_user=$(extract_value SMTP_USER)
+          smtp_password=$(extract_value SMTP_PASSWORD)
+          oidc_signing_key=$(extract_value OIDC_SIGNING_KEY_B64)
+          printf '%s' "$postgres_password" > "$RUNNER_TEMP/production-secrets/postgres_password"
+          printf '%s' "$smtp_user" > "$RUNNER_TEMP/production-secrets/smtp_user"
+          printf '%s' "$smtp_password" > "$RUNNER_TEMP/production-secrets/smtp_password"
+          printf '%s' "$oidc_signing_key" > "$RUNNER_TEMP/production-secrets/oidc_signing_key_b64"
+          DATABASE_URL=$(POSTGRES_PASSWORD="$postgres_password" node -e 'process.stdout.write("postgres://apidocs:" + encodeURIComponent(process.env.POSTGRES_PASSWORD) + "@postgres:5432/apidocs")')
+          printf '%s' "$DATABASE_URL" > "$RUNNER_TEMP/production-secrets/database_url"
+          chmod 444 "$RUNNER_TEMP"/production-secrets/*
+          grep -vE '^(POSTGRES_PASSWORD|DATABASE_URL|SMTP_USER|SMTP_PASSWORD|OIDC_SIGNING_KEY_B64)=' "$RUNNER_TEMP/production.env" > "$RUNNER_TEMP/compose.env"
+
+          # Hash config and secrets so Swarm triggers a rolling update even when re-deploying the same image tag.
+          config_hash=$(LC_ALL=C sha256sum "$RUNNER_TEMP/compose.env" "$RUNNER_TEMP"/production-secrets/* | sha256sum | cut -c1-12)
+          cloud_web_port=$(extract_value CLOUD_WEB_PORT)
+          public_web_url=$(extract_value PUBLIC_WEB_URL)
+          public_web_url=${public_web_url%/}
+
+          if ! [[ "$cloud_web_port" =~ ^[0-9]{1,5}$ ]] || [ "$cloud_web_port" -lt 1 ] || [ "$cloud_web_port" -gt 65535 ]; then
+            echo "Invalid CLOUD_WEB_PORT in PRODUCTION_ENV."; exit 1
           fi
-      - name: Copy compose file and production environment
+          if ! [[ "$public_web_url" =~ ^https?://[^[:space:]]+$ ]]; then
+            echo "Invalid PUBLIC_WEB_URL in PRODUCTION_ENV."; exit 1
+          fi
+
+          {
+            echo "CONFIG_HASH=${config_hash}"
+            echo "CLOUD_WEB_PORT=${cloud_web_port}"
+            echo "PUBLIC_WEB_URL=${public_web_url}"
+          } >> "$GITHUB_ENV"
+
+      - name: Copy stack file, config, and secrets to VPS
         run: |
-          # Secret files are read-only (444) after each deploy, so scp cannot overwrite them; make them writable again first.
-          ssh -i ~/.ssh/id_deploy "$VPS" "mkdir -p ~/api-docs-cloud/secrets && chmod 700 ~/api-docs-cloud/secrets && (chmod 600 ~/api-docs-cloud/secrets/* 2>/dev/null || true)"
-          scp -i ~/.ssh/id_deploy docker-compose.prod.yml "$VPS:~/api-docs-cloud/"
-          scp -i ~/.ssh/id_deploy "$RUNNER_TEMP/compose.env" "$VPS:~/api-docs-cloud/.env"
-          if [ -d "$RUNNER_TEMP/production-secrets" ]; then
-            scp -i ~/.ssh/id_deploy "$RUNNER_TEMP"/production-secrets/* "$VPS:~/api-docs-cloud/secrets/"
-            ssh -i ~/.ssh/id_deploy "$VPS" "chmod 444 ~/api-docs-cloud/secrets/*"
+          # Secret files are read-only (444) after each deploy, so scp cannot overwrite them; make them writable first.
+          "$RUNNER_TEMP/vps" "mkdir -p ~/api-docs-cloud/secrets && chmod 700 ~/api-docs-cloud/secrets && (chmod 600 ~/api-docs-cloud/secrets/* 2>/dev/null || true)"
+          scp -i ~/.ssh/id_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes docker-stack.prod.yml "$VPS:~/api-docs-cloud/docker-stack.prod.yml"
+          scp -i ~/.ssh/id_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$RUNNER_TEMP/compose.env" "$VPS:~/api-docs-cloud/.env"
+          scp -i ~/.ssh/id_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$RUNNER_TEMP"/production-secrets/* "$VPS:~/api-docs-cloud/secrets/"
+          "$RUNNER_TEMP/vps" "chmod 444 ~/api-docs-cloud/secrets/* && chmod 600 ~/api-docs-cloud/.env"
+
+      - name: Pre-deploy PostgreSQL backup
+        run: |
+          "$RUNNER_TEMP/vps" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          pg_cid=$(docker ps --filter "label=com.docker.stack.namespace=api-docs-cloud" --filter "name=postgres" -q | head -n 1 || true)
+          if [ -z "$pg_cid" ]; then
+            pg_cid=$(docker ps --filter "name=^/api-docs-cloud-postgres-1$" -q | head -n 1 || true)
           fi
-          ssh -i ~/.ssh/id_deploy "$VPS" "chmod 600 ~/api-docs-cloud/.env"
-      - name: Log in to GHCR, pull, and start
+          if [ -z "$pg_cid" ]; then
+            echo "No running PostgreSQL container found; skipping pre-deploy backup."
+            exit 0
+          fi
+          mkdir -p "$HOME/api-docs-cloud/backups"
+          chmod 700 "$HOME/api-docs-cloud/backups"
+          backup_file="$HOME/api-docs-cloud/backups/apidocs-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+          docker exec "$pg_cid" pg_dump -U apidocs apidocs | gzip > "$backup_file"
+          chmod 600 "$backup_file"
+          gzip -t "$backup_file"
+          ls -1t "$HOME/api-docs-cloud/backups"/apidocs-*.sql.gz | tail -n +8 | xargs -r rm -f
+          echo "Backup verified: $backup_file"
+          REMOTE
+
+      - name: Deploy Docker Swarm stack with zero-downtime
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
         run: |
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy "$VPS" \
-            "docker login ghcr.io -u $GHCR_USER --password-stdin && cd ~/api-docs-cloud && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.prod.yml pull && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.prod.yml up -d --remove-orphans && docker logout ghcr.io"
-      - name: Health check
+          if ! [[ "$GHCR_USER" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Unexpected GHCR_USER format."; exit 1
+          fi
+          trap '"$RUNNER_TEMP/vps" "docker logout ghcr.io >/dev/null 2>&1 || true" >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GHCR_TOKEN" | "$RUNNER_TEMP/vps" "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+          "$RUNNER_TEMP/vps" "IMAGE_TAG='$IMAGE_TAG' CONFIG_HASH='$CONFIG_HASH' bash -s" <<'REMOTE'
+          set -euo pipefail
+          if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != "active" ]; then
+            echo "Docker Swarm is not active on this VPS."
+            exit 1
+          fi
+          cd "$HOME/api-docs-cloud"
+          set -a
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+              ''|\#*) continue ;;
+            esac
+            key=${line%%=*}
+            val=${line#*=}
+            [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+            case "$val" in
+              \"*\") val=${val#\"}; val=${val%\"} ;;
+              \'*\') val=${val#\'}; val=${val%\'} ;;
+            esac
+            printf -v "$key" '%s' "$val"
+            export "$key"
+          done < .env
+          set +a
+          export STACK_DIR="$PWD"
+
+          if ! docker stack deploy --with-registry-auth --detach=false --prune --resolve-image always -c docker-stack.prod.yml api-docs-cloud; then
+            echo "Swarm deploy failed; printing service state and recent logs."
+            docker stack services api-docs-cloud || true
+            docker service ps --no-trunc api-docs-cloud_api api-docs-cloud_web || true
+            docker service logs --tail=60 api-docs-cloud_api || true
+            docker service logs --tail=60 api-docs-cloud_web || true
+            exit 1
+          fi
+          docker stack services api-docs-cloud
+          REMOTE
+
+      - name: Post-deploy health checks
         run: |
-          ssh -i ~/.ssh/id_deploy "$VPS" \
-            "for i in \$(seq 1 20); do curl -fsS http://127.0.0.1:3000/health && exit 0; sleep 3; done; exit 1"
+          "$RUNNER_TEMP/vps" "CLOUD_WEB_PORT='$CLOUD_WEB_PORT' bash -s" <<'REMOTE'
+          set -euo pipefail
+          for _ in $(seq 1 15); do
+            if curl -fsS "http://127.0.0.1:${CLOUD_WEB_PORT}/health"; then
+              echo ""
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Local health check failed on port ${CLOUD_WEB_PORT}."
+          exit 1
+          REMOTE
+
+          for _ in $(seq 1 10); do
+            if curl -fsS "${PUBLIC_WEB_URL}/health"; then
+              echo ""
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Public health check failed at ${PUBLIC_WEB_URL}/health."
+          exit 1
+
+      - name: Deploy summary
+        if: always()
+        env:
+          VERSION: ${{ inputs.version }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Cloud Production Deploy (${IMAGE_TAG:-v$VERSION})"
+            echo "- **Status**: \`${JOB_STATUS}\`"
+            echo "- **URL**: ${PUBLIC_WEB_URL:-n/a}"
+            echo "- **Strategy**: Docker Swarm \`start-first\` with automatic rollback on failed healthcheck"
+            echo "- **Rollback**: Run **Cloud Deploy** manually with the previous version (e.g. \`0.1.39\` is pre-Swarm; use tags \`>= 0.1.40\` for Swarm stacks)."
+          } >> "$GITHUB_STEP_SUMMARY"

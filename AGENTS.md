@@ -7,7 +7,7 @@ This folder holds the cloud side of API Documentation. It is split into two inde
 | `web/` | Browser portal (React, Vite, Astryx, StyleX) | `web/AGENTS.md` |
 | `server/` | API (Bun, PostgreSQL) | `server/AGENTS.md` |
 
-Shared files at this level: `docker-compose.yml` (local stack), `docker-compose.prod.yml` (production stack), `.env.example`, `.github/workflows/cloud-ci.yml` (PR and main checks), `.github/workflows/cloud-release.yml` (tagged image builds), `.github/workflows/cloud-deploy.yml` (manual VPS deploy), and the root `package.json` that runs both apps.
+Shared files at this level: `docker-compose.yml` (local stack), `docker-stack.prod.yml` (production Docker Swarm stack), `.env.example`, `.github/workflows/cloud-ci.yml` (PR and main checks), `.github/workflows/cloud-release.yml` (tagged image builds), `.github/workflows/cloud-deploy.yml` (manual VPS deploy), and the root `package.json` that runs both apps.
 
 Nothing in `web/` may import from `server/`, and nothing in `server/` may import from `web/`. The two apps talk only over HTTP and the WebSocket.
 
