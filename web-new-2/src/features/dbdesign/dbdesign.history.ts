@@ -59,5 +59,23 @@ export function diffOperations(current: Diagram, target: Diagram, databaseId?: s
   for (const table of current.tables) {
     if (!target.tables.some((item) => item.id === table.id)) operations.push({ type: 'table.remove', id: table.id })
   }
-  return operations
+  return mergeMoves(operations)
+}
+
+// Moves of one change go out as one operation, so the server saves and broadcasts once instead of once per table.
+function mergeMoves(operations: Operation[]): Operation[] {
+  const moves = operations.flatMap((operation) =>
+    operation.type === 'table.move' ? [{ id: operation.id, position: operation.position }] : [],
+  )
+  if (moves.length < 2) return operations
+  const merged: Operation[] = []
+  let placed = false
+  for (const operation of operations) {
+    if (operation.type !== 'table.move') merged.push(operation)
+    else if (!placed) {
+      merged.push({ type: 'table.moveMany', moves })
+      placed = true
+    }
+  }
+  return merged
 }

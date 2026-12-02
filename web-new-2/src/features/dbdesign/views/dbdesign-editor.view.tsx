@@ -1,6 +1,6 @@
 import { cn } from 'cn'
-import { LayoutGrid, Pencil, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react'
-import { type KeyboardEvent, useMemo, useState } from 'react'
+import { GitBranch, LayoutGrid, Pencil, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react'
+import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ import { DbdesignPill } from '../components/dbdesign-pill'
 import { TableInspector } from '../components/table-inspector'
 import { autoLayout } from '../dbdesign.arrange'
 import { diffOperations, EMPTY_HISTORY, type History, recordHistory, redoHistory, undoHistory } from '../dbdesign.history'
-import { junctionTableIds, routeRelations } from '../dbdesign.layout'
+import { DRAG_SEARCH_STEPS, junctionTableIds, type RelationRoute, routeRelations } from '../dbdesign.layout'
 import {
   activeDatabases,
   type Database,
@@ -55,6 +55,8 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const [trashOpen, setTrashOpen] = useState(false)
   const [tablesOpen, setTablesOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The table whose inspector popover is open. Selecting a table does not open it; only its edit button does.
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Table | null>(null)
   const [sqlOpen, setSqlOpen] = useState(false)
   const [history, setHistory] = useState<History>(EMPTY_HISTORY)
@@ -62,6 +64,8 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const [dragged, setDragged] = useState<Record<string, Point>>({})
   // Bumped to frame the whole diagram again, such as after an automatic layout.
   const [fitKey, setFitKey] = useState(0)
+  // Lines are drawn for the selected table only, unless every relation is switched on.
+  const [showAllRelations, setShowAllRelations] = useState(false)
 
   const allDatabases = project.data?.diagram_json.databases ?? []
   const databases = project.data ? activeDatabases(project.data.diagram_json) : []
@@ -71,7 +75,29 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const sql = useDbdesignSql(workspaceId, diagram?.id ?? null, sqlOpen)
   const shown = useMemo(() => (diagram ? withPositions(diagram, dragged) : null), [diagram, dragged])
   const selected = diagram?.tables.find((table) => table.id === selectedId) ?? null
-  const routes = useMemo(() => (shown ? routeRelations(shown) : []), [shown])
+  // Routes are reused from one render to the next: a drag routes only the lines it touches, with a capped search, and the drop routes the rest in full.
+  const routeCache = useRef<RelationRoute[]>([])
+  const selectedRelations = useMemo(
+    () =>
+      shown && selectedId
+        ? shown.relations.filter((relation) => relation.sourceTableId === selectedId || relation.targetTableId === selectedId)
+        : [],
+    [shown, selectedId],
+  )
+  // The selected table and the tables it is related to stay bright; the rest of the diagram is faded.
+  const focusIds = useMemo(
+    () =>
+      selectedId
+        ? new Set([selectedId, ...selectedRelations.flatMap((relation) => [relation.sourceTableId, relation.targetTableId])])
+        : null,
+    [selectedId, selectedRelations],
+  )
+  const routes = useMemo(() => {
+    if (!shown) return []
+    const visible = showAllRelations ? undefined : new Set(selectedRelations.map((relation) => relation.id))
+    routeCache.current = routeRelations(shown, routeCache.current, Object.keys(dragged).length > 0 ? DRAG_SEARCH_STEPS : undefined, visible)
+    return routeCache.current
+  }, [shown, dragged, showAllRelations, selectedRelations])
   const junctions = useMemo(() => (diagram ? junctionTableIds(diagram) : new Set<string>()), [diagram])
   // Viewers read the diagram; every change is refused on the server, so the editor never offers one.
   const readOnly = project.data?.role === 'viewer'
@@ -117,8 +143,8 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
     setPendingDatabaseDelete(null)
   }
 
-  // Arranges the tables by their foreign keys, as one undoable change.
-  async function autoArrange() {
+  // Arranges the tables by their foreign keys, as one undoable change sent as one operation.
+  function autoArrange() {
     if (readOnly || !diagram || apply.isPending) return
     const positions = autoLayout(diagram)
     const moves = diagram.tables.flatMap((table) => {
@@ -127,19 +153,8 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
     })
     if (moves.length === 0) return
     setHistory((current) => recordHistory(current, diagram))
-    setDragged(Object.fromEntries(moves.map((move) => [move.id, move.position])))
     setFitKey((key) => key + 1)
-    for (const move of moves) {
-      try {
-        await apply.mutateAsync(
-          { type: 'table.move', id: move.id, position: move.position },
-          { onSettled: () => setDragged((current) => without(current, move.id)) },
-        )
-      } catch {
-        setDragged({})
-        return
-      }
-    }
+    apply.mutate({ type: 'table.moveMany', moves })
   }
 
   // Undo and redo send the operations that bring back the earlier diagram. They are not recorded, so they never undo themselves.
@@ -185,6 +200,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
     const table = newTable(diagram.dialect, `table_${index}`, diagram.tables)
     send({ type: 'table.upsert', table })
     setSelectedId(table.id)
+    setEditingId(table.id)
   }
 
   function confirmDelete() {
@@ -243,6 +259,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
             }
           })}
           selectedId={selectedId}
+          focusIds={focusIds}
           onSelectNode={setSelectedId}
           onDragNode={(id, x, y) => {
             if (!readOnly) setDragged((current) => ({ ...current, [id]: { x, y } }))
@@ -310,6 +327,17 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
               </Button>
               <Button
                 type="button"
+                variant={showAllRelations ? 'secondary' : 'outline'}
+                size="sm"
+                aria-pressed={showAllRelations}
+                disabled={!diagram}
+                onClick={() => setShowAllRelations((on) => !on)}
+              >
+                <GitBranch aria-hidden="true" />
+                {t('dbdesign.editor.showAllRelations')}
+              </Button>
+              <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 disabled={!diagram || apply.isPending || readOnly}
@@ -341,7 +369,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
             </ProjectRow>
           }
           anchor={
-            selected
+            selected && editingId === selected.id
               ? {
                   nodeId: selected.id,
                   width: INSPECTOR.width,
@@ -355,7 +383,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                           variant="ghost"
                           size="icon"
                           aria-label={t('dbdesign.editor.closeInspector')}
-                          onClick={() => setSelectedId(null)}
+                          onClick={() => setEditingId(null)}
                         >
                           <X aria-hidden="true" />
                         </Button>
@@ -393,7 +421,10 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                 <TableActions
                   name={node.table.name}
                   selected={selectedNode}
-                  onEdit={() => setSelectedId(node.table.id)}
+                  onEdit={() => {
+                    setSelectedId(node.table.id)
+                    setEditingId(node.table.id)
+                  }}
                   onDelete={() => setPendingDelete(node.table)}
                   readOnly={readOnly}
                 />
