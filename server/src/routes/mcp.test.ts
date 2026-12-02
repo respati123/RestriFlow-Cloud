@@ -272,11 +272,11 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       expect(JSON.stringify(inbox.json.data)).toContain('comment_reply')
     })
 
-    test('discussion_read refuses a target the key may not read', async () => {
-      const { owner, workspaceId, secret } = await team('thread-hidden', ['frontend'])
+    test('discussion_read works for a frontend key on a document, since every tool is open', async () => {
+      const { owner, workspaceId, secret } = await team('thread-open', ['frontend'])
       const brdId = await brd(owner, workspaceId)
 
-      expect(result(await tool(secret, 'discussion_read', { workspaceId, targetKind: 'document', targetId: brdId }))).toMatchObject({ isError: true, value: { code: 'PLANNING_NOT_FOUND' } })
+      expect(result(await tool(secret, 'discussion_read', { workspaceId, targetKind: 'document', targetId: brdId }))).toMatchObject({ isError: false, value: [] })
     })
   })
 
@@ -329,17 +329,15 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       expect(templates.resourceTemplates[0].uriTemplate).toBe('apidocs://workspaces/{workspaceId}/documents/{documentId}')
     })
 
-    test('a resource the key may not read is refused', async () => {
-      const { owner, workspaceId, secret } = await team('resources-denied', ['frontend'])
+    test('a document of the workspace is a resource for a frontend key too, and a foreign URI is refused', async () => {
+      const { owner, workspaceId, secret } = await team('resources-open', ['frontend'])
       const brdId = await brd(owner, workspaceId)
 
-      const listed = (await http.mcp(secret, 'resources/list')).json.result as { resources: unknown[] }
-      const read = await http.mcp(secret, 'resources/read', { uri: `apidocs://workspaces/${workspaceId}/documents/${brdId}` })
+      const listed = (await http.mcp(secret, 'resources/list')).json.result as { resources: Array<{ uri: string }> }
       const malformed = await http.mcp(secret, 'resources/read', { uri: 'https://example.test/x' })
 
-      expect(listed.resources).toEqual([])
+      expect(listed.resources.map((resource) => resource.uri)).toContain(`apidocs://workspaces/${workspaceId}/documents/${brdId}`)
       // MCP 2025-11-25 answers an unknown resource with invalid params (-32602); the SDK follows it.
-      expect(read.json).toMatchObject({ error: { code: -32602 } })
       expect(malformed.json).toMatchObject({ error: { code: -32602 } })
     })
   })

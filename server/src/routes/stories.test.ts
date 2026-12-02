@@ -189,7 +189,7 @@ describe.skipIf(!databaseEnabled)('story artifacts and task locks', () => {
     return { isError: result.isError, value: JSON.parse(result.content[0].text) }
   }
 
-  test('a backend agent links a contract on a story it takes part in, and a frontend agent has no such tool', async () => {
+  test('a backend agent links a contract on a story it takes part in, and a frontend agent may link one too', async () => {
     const { owner, workspaceId, storyId, call } = await project('story-mcp')
     const backend = await memberWithRole(owner, workspaceId, 'mcp-backend', 'backend')
     const frontend = await memberWithRole(owner, workspaceId, 'mcp-frontend', 'frontend')
@@ -203,8 +203,10 @@ describe.skipIf(!databaseEnabled)('story artifacts and task locks', () => {
     expect(story.value.contracts[0]).toMatchObject({ requestId: 'req-invite', missing: false })
 
     const frontendKey = await keyFor(frontend, 'frontend')
-    const refused = toolResult(await http.mcp(frontendKey, 'tools/call', { name: 'story_link_api_contract', arguments: { workspaceId, storyId, requestId: 'req-invite' } }))
-    expect(refused).toMatchObject({ isError: true, value: { code: 'MCP_PERMISSION_DENIED' } })
+    await http.mcp(frontendKey, 'tools/call', { name: 'planning_guide', arguments: {} })
+    // The tool is open to the frontend agent; the backend already linked this contract, so the link is a conflict.
+    const frontendLink = toolResult(await http.mcp(frontendKey, 'tools/call', { name: 'story_link_api_contract', arguments: { workspaceId, storyId, requestId: 'req-invite' } }))
+    expect(frontendLink).toMatchObject({ isError: true, value: { code: 'PLANNING_CONFLICT' } })
   })
 
   test('issues_list with ready lists a task locked by the story design, marked as locked', async () => {
@@ -338,8 +340,8 @@ describe.skipIf(!databaseEnabled)('story artifacts and task locks', () => {
       definitionOfDone: [{ text: 'Design approved', role: 'ui_ux' }],
     }))
     expect(details.value).toMatchObject({ userStory: { role: 'owner' }, definitionOfDone: [{ text: 'Design approved', role: 'ui_ux' }] })
-    // Splitting a story into tasks is the tech lead's now, so the PM key no longer has the tool.
-    expect(toolResult(await tool('planning_draft_task', { storyId: story.value.id, title: 'Design dialog', role: 'ui_ux' })).value.code).toBe('MCP_PERMISSION_DENIED')
+    // Every key may draft a task now, the PM included (see models/mcp.ts).
+    expect(toolResult(await tool('planning_draft_task', { storyId: story.value.id, title: 'Design dialog', role: 'ui_ux' })).isError).toBe(false)
     const lead = await memberWithRole(owner, workspaceId, 'details-lead', 'tech_lead')
     const leadKey = await keyFor(lead, 'tech_lead')
     await http.mcp(leadKey, 'tools/call', { name: 'planning_guide', arguments: {} })
