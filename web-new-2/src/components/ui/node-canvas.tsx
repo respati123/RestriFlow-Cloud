@@ -271,7 +271,10 @@ export function NodeCanvas<N extends CanvasNode>({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => setGesture(null)}
-      className={cn('relative h-full min-h-96 w-full touch-none overflow-hidden rounded-lg border border-border bg-background', className)}
+      className={cn(
+        'relative h-full min-h-96 w-full touch-none select-none overflow-hidden rounded-lg border border-border bg-background',
+        className,
+      )}
     >
       <div
         className="absolute top-0 left-0 origin-top-left"
@@ -329,7 +332,7 @@ export function NodeCanvas<N extends CanvasNode>({
             data-no-drag
             data-canvas-scroll
             {...PANEL_POINTER_EVENTS}
-            className="absolute z-20 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+            className="absolute z-20 select-text overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
             style={{ left: anchorAt.x, top: anchorAt.y, width: anchor.width, maxHeight: anchor.height }}
           >
             {anchor.content}
@@ -337,12 +340,12 @@ export function NodeCanvas<N extends CanvasNode>({
         )}
       </div>
       {topLeft && (
-        <div data-no-drag data-canvas-scroll {...PANEL_POINTER_EVENTS} className="absolute top-3 left-3 z-30">
+        <div data-no-drag data-canvas-scroll {...PANEL_POINTER_EVENTS} className="absolute top-3 left-3 z-30 select-text">
           {topLeft}
         </div>
       )}
       {topRight && (
-        <div data-no-drag data-canvas-scroll {...PANEL_POINTER_EVENTS} className="absolute top-3 right-3 z-30">
+        <div data-no-drag data-canvas-scroll {...PANEL_POINTER_EVENTS} className="absolute top-3 right-3 z-30 select-text">
           {topRight}
         </div>
       )}
