@@ -65,4 +65,18 @@ describe.skipIf(!databaseEnabled)('project member roles', () => {
     expect(members.find((member) => member.id === lead.user.id)?.discipline).toBe('tech_lead')
     expect(members.find((member) => member.id === owner.user.id)?.discipline).toBe('pm')
   })
+
+  test('the project member list names each member by userId with all of their roles', async () => {
+    const owner = await http.signUp('pm-list-owner')
+    const lead = await http.signUp('pm-list-lead')
+    const workspaceId = await http.createWorkspace(owner, 'Project member list')
+    await http.inviteAndAccept(owner, workspaceId, lead, 'editor')
+    const projectId = await projectOf(owner.token, workspaceId)
+    await http.call('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/members`, { token: owner.token, body: { userId: lead.user.id, disciplines: ['tech_lead', 'qa'] } })
+
+    const response = await http.call('GET', `/api/workspaces/${workspaceId}/projects/${projectId}/members`, { token: owner.token })
+
+    const members = (response.json.data as { members: Array<{ userId: string; disciplines: string[] }> }).members
+    expect(members.find((member) => member.userId === lead.user.id)?.disciplines.sort()).toEqual(['qa', 'tech_lead'])
+  })
 })
