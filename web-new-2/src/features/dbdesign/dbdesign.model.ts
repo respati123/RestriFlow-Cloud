@@ -23,6 +23,7 @@ export const COLUMN_TYPES: Record<Dialect, string[]> = {
     'timestamptz',
     'numeric(12,2)',
     'jsonb',
+    'bytea',
   ],
   mysql: ['char(36)', 'varchar(255)', 'text', 'integer', 'bigint', 'boolean', 'date', 'datetime', 'timestamp', 'decimal(12,2)', 'json'],
   sqlite: ['integer', 'real', 'text', 'blob', 'numeric'],
