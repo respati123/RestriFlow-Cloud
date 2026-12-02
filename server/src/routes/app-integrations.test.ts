@@ -183,13 +183,13 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect((await http.call('DELETE', `/api/workspaces/${workspaceId}/apps/links/${linkId}`, { token: owner.token })).json.code).toBe('APP_LINK_NOT_FOUND')
   })
 
-  test('linking gives the DBDesign project the workspace roles: backend and tech lead edit, the rest read', async () => {
+  test('linking gives the DBDesign project each member the role of their workspace: owners and editors edit', async () => {
     const { owner, member, workspaceId } = await team('apps-sync', ['backend'])
     await link(owner, workspaceId, 'dbdesign', 'd1')
     const sync = dbdesign.seen.syncs.at(-1)
     expect(sync?.projectId).toBe('d1')
     expect(sync?.members.find((item) => item.sub === member.user.id)?.role).toBe('editor')
-    expect(sync?.members.find((item) => item.sub === owner.user.id)?.role).toBe('viewer')
+    expect(sync?.members.find((item) => item.sub === owner.user.id)?.role).toBe('editor')
   })
 
   const dbdesignPath = (workspaceId: string, rest = '') => `/api/workspaces/${workspaceId}/apps/dbdesign${rest}`
@@ -242,13 +242,16 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect(dbdesign.seen.requests.at(-1)).toBe('GET /api/projects/d3/sql')
   })
 
-  test('every member reads the workspace DBDesign, and only backend and tech lead change it', async () => {
+  test('a workspace viewer reads the DBDesign and cannot change it; an editor of any discipline can', async () => {
     const { owner, member, workspaceId } = await team('apps-edit-closed', ['frontend'])
     await http.call('POST', dbdesignPath(workspaceId), { token: owner.token, body: { name: 'Gudang' } })
-    const read = await http.call('GET', dbdesignPath(workspaceId, '/project'), { token: member.token })
+    const viewer = await http.signUp('apps-viewer')
+    await http.inviteAndAccept(owner, workspaceId, viewer, 'viewer')
+    const read = await http.call('GET', dbdesignPath(workspaceId, '/project'), { token: viewer.token })
     expect(read.status).toBe(200)
     expect((read.json as unknown as { project: { role: string } }).project.role).toBe('viewer')
-    expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: member.token, body: {} })).json.code).toBe('APP_ACCESS_DENIED')
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: viewer.token, body: {} })).json.code).toBe('APP_ACCESS_DENIED')
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: member.token, body: {} })).json.code).not.toBe('APP_ACCESS_DENIED')
   })
 
   test('the owner moves the DBDesign to the trash and restores it, and the link stays', async () => {

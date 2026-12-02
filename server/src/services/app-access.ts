@@ -5,11 +5,10 @@ import { findRole } from '@/repositories/memberships.repository'
 import { listUserDisciplines } from '@/repositories/planning-audience.repository'
 
 // What a member may do in each app. Stitchkit: everyone who is in a workspace can open it, only UI/UX can change it.
-// DBDesign: every workspace member can read the projects linked to the workspace; only backend and tech lead can change them.
+// DBDesign: the project role follows the workspace role. Owners and editors change the linked projects, viewers read them.
 export type AppRole = 'editor' | 'viewer' | 'none'
 export type DbdesignRole = 'editor' | 'viewer'
 
-const DBDESIGN_EDITOR_DISCIPLINES: readonly string[] = ['backend', 'tech_lead']
 const STITCHKIT_EDITOR_DISCIPLINE = 'ui_ux'
 
 export interface Membership {
@@ -17,16 +16,16 @@ export interface Membership {
   disciplines: string[]
 }
 
-// The role a workspace member has on the DBDesign projects linked to that workspace. Workspace viewers and non-members get none.
-export function dbdesignRoleFor(role: string | undefined, disciplines: string[]): DbdesignRole | null {
-  if (!role || role === 'viewer') return null
-  return disciplines.some((d) => DBDESIGN_EDITOR_DISCIPLINES.includes(d)) ? 'editor' : 'viewer'
+// The role a workspace member has on the DBDesign projects linked to that workspace: the workspace role itself. Non-members get none.
+export function dbdesignRoleFor(role: string | undefined): DbdesignRole | null {
+  if (role === 'owner' || role === 'editor') return 'editor'
+  return role === 'viewer' ? 'viewer' : null
 }
 
 // The role an app gets for one account, across all its workspaces. The app sees it as the app_role claim.
 export function appRoleFor(app: AppName, memberships: Membership[]): AppRole {
   if (app === 'dbdesign') {
-    const roles = memberships.map((item) => dbdesignRoleFor(item.role, item.disciplines))
+    const roles = memberships.map((item) => dbdesignRoleFor(item.role))
     if (roles.includes('editor')) return 'editor'
     return roles.includes('viewer') ? 'viewer' : 'none'
   }
@@ -38,7 +37,7 @@ export function appRoleFor(app: AppName, memberships: Membership[]): AppRole {
 // Whether a member of one workspace may use an app there. write is true for changes, false for reads.
 export function workspaceAppAllowed(app: AppName, role: string | undefined, disciplines: string[], write: boolean): boolean {
   if (app === 'dbdesign') {
-    const access = dbdesignRoleFor(role, disciplines)
+    const access = dbdesignRoleFor(role)
     return access !== null && (!write || access === 'editor')
   }
   if (!role || role === 'viewer') return false
