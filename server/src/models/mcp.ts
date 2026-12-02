@@ -160,7 +160,7 @@ const storyDetailTools: McpTool[] = ['story_write_details']
 const pmStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
 const techLeadStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
 
-const roleTools: Record<McpKeyRole, McpTool[]> = {
+export const roleTools: Record<McpKeyRole, McpTool[]> = {
   pm: [...memberTools, ...PLANNING_TOOLS.filter((tool) => tool !== 'planning_draft_task'), 'planning_upload_brd', ...documentTools, ...artifactTools, ...storyDetailTools, ...pmStandardTools],
   tech_lead: [...memberTools, 'planning_list', 'planning_draft_task', 'planning_comment', ...documentTools, ...artifactTools, ...storyDetailTools, ...techLeadStandardTools],
   ui_ux: [...memberTools, 'story_attach_design'],
@@ -170,20 +170,19 @@ const roleTools: Record<McpKeyRole, McpTool[]> = {
   qa: [...memberTools, 'story_write_test_case', 'criterion_test_case_write'],
 }
 
-export function defaultToolsFor(role: McpKeyRole): McpTool[] {
-  return [...roleTools[role]]
+// Temporary: every role gets every MCP tool. Restore the per-role lists in roleTools to narrow it again.
+export function defaultToolsFor(_role: McpKeyRole): McpTool[] {
+  return [...MCP_TOOLS]
 }
 
 export function isMcpRole(value: string): value is McpKeyRole {
   return (MCP_KEY_ROLES as readonly string[]).includes(value)
 }
 
-// What a member may do through MCP in one workspace: the member tools, plus the tools of each role the owner gave them
-// there. A role without its own tools (devops, other) adds nothing, so a member without a role keeps the member tools.
-export function toolsForRoles(roles: readonly string[]): McpTool[] {
-  const result = new Set<McpTool>(memberTools)
-  for (const role of roles) if (isMcpRole(role)) for (const tool of roleTools[role]) result.add(tool)
-  return [...result]
+// Temporary: every member in a workspace gets every MCP tool, whatever roles or workspace role they hold. Restore the
+// per-role lists above to narrow it again.
+export function toolsForRoles(_roles: readonly string[]): McpTool[] {
+  return [...MCP_TOOLS]
 }
 
 export const MCP_KEY_LIMIT = 10

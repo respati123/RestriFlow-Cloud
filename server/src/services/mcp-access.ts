@@ -1,6 +1,6 @@
 import type { SQL } from 'bun'
 import { AppError } from '@/lib/errors/app-error'
-import { isMcpRole, isReadTool, PLANNING_TOOLS, toolsForRoles, type McpPrincipal, type McpTool } from '@/models/mcp'
+import { isMcpRole, PLANNING_TOOLS, toolsForRoles, type McpPrincipal, type McpTool } from '@/models/mcp'
 import type { AppName } from '@/repositories/app-links.repository'
 import type { AppsClient } from '@/services/apps-client'
 import { appRolesOf, workspaceAppAllowed } from '@/services/app-access'
@@ -62,14 +62,13 @@ function requireTool(principal: McpPrincipal, tool: McpTool) {
 // The roles found for a workspace during this request, so a call reads them once.
 const workspaceRoles = new WeakMap<McpPrincipal, Map<string, string[]>>()
 
-// Every tool except workspaces_list names a workspace. The member must belong to it, one of the member's roles
-// there must grant the tool, and a viewer only reads, at the time of the call.
+// Every tool except workspaces_list names a workspace. The member must belong to it. Tool access is open to every member
+// for now (see models/mcp.ts), so the role check below always passes.
 export async function requireWorkspace(db: SQL, principal: McpPrincipal, tool: McpTool, workspaceId: unknown): Promise<string> {
   requireTool(principal, tool)
   if (typeof workspaceId !== 'string') throw new AppError('WORKSPACE_NOT_FOUND')
   const membership = await findRole(db, workspaceId, principal.userId)
   if (!membership) throw new AppError('WORKSPACE_NOT_FOUND')
-  if (membership === 'viewer' && !isReadTool(tool)) throw new AppError('MCP_PERMISSION_DENIED')
   const roles = await listUserDisciplines(db, workspaceId, principal.userId)
   if (!toolsForRoles(roles).includes(tool)) throw new AppError('MCP_PERMISSION_DENIED')
   const known = workspaceRoles.get(principal) ?? new Map<string, string[]>()
