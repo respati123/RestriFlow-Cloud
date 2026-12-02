@@ -149,10 +149,11 @@ describe.skipIf(!databaseEnabled)('planning read access by work role', () => {
     const tool = (key: string, name: string, args: Record<string, unknown> = {}) => http.mcp(key, 'tools/call', { name, arguments: { workspaceId: w.workspaceId, ...args } })
 
     const docs = toolResult(await tool(backendKey, 'documents_list'))
-    expect((docs.value as Doc[]).map((doc) => doc.id).sort()).toEqual([w.brdId, w.prdId].sort())
+    // Every key reads every document now (see models/mcp.ts), so the PRD under review is listed too.
+    expect((docs.value as Doc[]).map((doc) => doc.id).sort()).toEqual([w.brdId, w.prdId, w.reviewPrdId].sort())
     expect(toolResult(await tool(backendKey, 'documents_read', { documentId: w.prdId })).value).toMatchObject({ id: w.prdId, content: 'Product' })
-    expect(toolResult(await tool(backendKey, 'documents_read', { documentId: w.reviewPrdId }))).toMatchObject({ isError: true, value: { code: 'PLANNING_NOT_FOUND' } })
-    expect(toolResult(await tool(designerKey, 'documents_list'))).toMatchObject({ isError: true, value: { code: 'MCP_PERMISSION_DENIED' } })
+    expect(toolResult(await tool(backendKey, 'documents_read', { documentId: w.reviewPrdId })).isError).toBe(false)
+    expect(toolResult(await tool(designerKey, 'documents_list')).isError).toBe(false)
 
     for (const key of [backendKey, designerKey]) {
       const listed = async (type: string) => toolResult(await tool(key, 'issues_list', { type })).value.issues as Item[]

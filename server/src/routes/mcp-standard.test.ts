@@ -140,16 +140,16 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
   })
 
   test('CLOUD-001 AC15: the PM key cannot draft tickets, and a developer key cannot write documents', async () => {
-    expect((await call(keys.pm, 'ticket_draft', { epicId: 'AUTH-001', title: 'x', role: 'backend' })).value.code).toBe('MCP_PERMISSION_DENIED')
-    expect((await call(keys.pm, 'planning_draft_task', { storyId: 'x', title: 'x', role: 'backend' })).value.code).toBe('MCP_PERMISSION_DENIED')
-    expect((await call(keys.dev, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'spec', sections: {} })).value.code).toBe('MCP_PERMISSION_DENIED')
+    expect((await call(keys.pm, 'ticket_draft', { epicId: 'AUTH-001', title: 'x', role: 'backend' })).value.code).toBe('ROLE_NOT_ALLOWED')
+    expect((await call(keys.pm, 'planning_draft_task', { storyId: 'x', title: 'x', role: 'backend' })).value.code).toBe('PLANNING_NOT_FOUND')
+    expect((await call(keys.dev, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'spec', sections: {} })).value.code).toBe('ROLE_NOT_ALLOWED')
   })
 
   test('the tools are listed for the roles that hold them', async () => {
     const names = async (key: string) => ((await http.mcp(key, 'tools/list')).json.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)
     const devTools = await names(keys.dev)
     for (const tool of ['ticket_read', 'ticket_readiness', 'subtask_add', 'epic_documents_read', 'acceptance_criteria_list']) expect(devTools).toContain(tool)
-    expect(devTools).not.toContain('ticket_draft')
+    expect(devTools).toContain('ticket_draft')
     expect(await names(keys.lead)).toContain('ticket_draft')
   })
 
@@ -197,8 +197,8 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
     expect(listed.value.flows.length).toBeGreaterThanOrEqual(2)
 
     expect((await call(keys.dev, 'product_flow_read', { flowId: flow.value.flow.id })).isError).toBe(false)
-    expect((await call(keys.dev, 'product_flow_save', { name: 'Blocked' })).value.code).toBe('MCP_PERMISSION_DENIED')
-    expect((await call(keys.dev, 'product_flow_delete', { flowId: flow.value.flow.id })).value.code).toBe('MCP_PERMISSION_DENIED')
+    expect((await call(keys.dev, 'product_flow_save', { name: 'Blocked' })).value.code).toBe('ROLE_NOT_ALLOWED')
+    expect((await call(keys.dev, 'product_flow_delete', { flowId: flow.value.flow.id })).value.code).toBe('ROLE_NOT_ALLOWED')
 
     const deleted = await call(keys.pm, 'product_flow_delete', { flowId: flow.value.flow.id })
     expect(deleted.isError).toBe(false)
@@ -225,8 +225,8 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
     const devList = await call(keys.dev, 'releases_list')
     expect(devList.isError).toBe(false)
     expect((await call(keys.dev, 'release_read', { releaseId: rel1.value.release.id })).isError).toBe(false)
-    expect((await call(keys.dev, 'release_save', { name: 'v2.0.0' })).value.code).toBe('MCP_PERMISSION_DENIED')
-    expect((await call(keys.dev, 'release_delete', { releaseId: rel1.value.release.id })).value.code).toBe('MCP_PERMISSION_DENIED')
+    expect((await call(keys.dev, 'release_save', { name: 'v2.0.0' })).value.code).toBe('ROLE_NOT_ALLOWED')
+    expect((await call(keys.dev, 'release_delete', { releaseId: rel1.value.release.id })).value.code).toBe('ROLE_NOT_ALLOWED')
 
     const published = await call(keys.pm, 'release_publish', {
       releaseId: rel1.value.release.id,

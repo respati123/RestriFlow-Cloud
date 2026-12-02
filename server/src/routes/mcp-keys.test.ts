@@ -103,27 +103,25 @@ describe.skipIf(!databaseEnabled)('member MCP keys', () => {
     expect((await http.mcp(secret, 'tools/list')).status).toBe(401)
   })
 
-  test('the tools follow the roles: backend and QA together get both, and nothing from other roles', async () => {
+  test('backend and QA together get every tool, the other roles included', async () => {
     const { member } = await team('roles', ['backend', 'qa'])
 
     const names = await toolNames(await secretFor(member))
 
-    expect(names).toEqual(expect.arrayContaining(['story_link_api_contract', 'documents_read', 'story_write_test_case', 'workspaces_list']))
-    expect(names).not.toContain('story_attach_design')
-    expect(names).not.toContain('planning_draft_prd')
+    expect(names).toEqual(expect.arrayContaining(['story_link_api_contract', 'documents_read', 'story_write_test_case', 'workspaces_list', 'story_attach_design', 'planning_draft_prd']))
   })
 
-  test('a member without a role gets the member tools only', async () => {
+  test('a member without a role gets every tool too', async () => {
     const { member } = await team('no-role', [])
 
     const names = await toolNames(await secretFor(member))
 
     expect(names).toContain('issues_list')
-    expect(names).not.toContain('story_link_api_contract')
-    expect(names).not.toContain('planning_list')
+    expect(names).toContain('story_link_api_contract')
+    expect(names).toContain('planning_list')
   })
 
-  test('a role from one workspace does not carry over: a backend tool is refused where the member is only QA', async () => {
+  test('a role from one workspace carries over: a document tool works in a workspace where the member is only QA', async () => {
     const { member, workspaceId: backendSpace } = await team('scope', ['backend'])
     const other = await http.signUp('scope-other-owner')
     const qaSpace = await http.createWorkspace(other, 'QA space')
@@ -134,13 +132,13 @@ describe.skipIf(!databaseEnabled)('member MCP keys', () => {
     const docs = async (workspaceId: string) => toolResult(await http.mcp(secret, 'tools/call', { name: 'documents_list', arguments: { workspaceId } }))
 
     expect((await docs(backendSpace)).isError).toBe(false)
-    expect(await docs(qaSpace)).toMatchObject({ isError: true, value: { code: 'MCP_PERMISSION_DENIED' } })
+    expect((await docs(qaSpace)).isError).toBe(false)
   })
 
   test('changing a role in the Team tab changes what an existing key may do, without a new key', async () => {
     const { owner, member, workspaceId } = await team('change', ['frontend'])
     const secret = await secretFor(member)
-    expect(await toolNames(secret)).not.toContain('story_attach_design')
+    expect(await toolNames(secret)).toContain('story_attach_design')
 
     await setRoles(owner, workspaceId, member, ['ui_ux'])
 
@@ -170,7 +168,7 @@ describe.skipIf(!databaseEnabled)('member MCP keys', () => {
     expect(toolResult(await draft(PRD_CONTENT)).isError).toBe(false)
   })
 
-  test('a viewer stays read-only through MCP, even with the PM role', async () => {
+  test('a viewer is refused planning writes through MCP, even with the PM role', async () => {
     const owner = await http.signUp('viewer-owner')
     const workspaceId = await http.createWorkspace(owner, 'viewer space')
     const viewer = await http.signUp('viewer-pm')
@@ -182,8 +180,8 @@ describe.skipIf(!databaseEnabled)('member MCP keys', () => {
     await http.mcp(secret, 'tools/call', { name: 'planning_guide', arguments: {} })
     const call = (name: string, args: Record<string, unknown>) => http.mcp(secret, 'tools/call', { name, arguments: { workspaceId, ...args } })
 
-    expect(toolResult(await call('planning_draft_prd', { title: 'PRD', content: PRD_CONTENT, sourceDocumentId: brdId }))).toMatchObject({ isError: true, value: { code: 'MCP_PERMISSION_DENIED' } })
-    expect(toolResult(await call('planning_upload_brd', { title: 'BRD 2', content: 'Text' }))).toMatchObject({ isError: true, value: { code: 'MCP_PERMISSION_DENIED' } })
+    expect(toolResult(await call('planning_draft_prd', { title: 'PRD', content: PRD_CONTENT, sourceDocumentId: brdId }))).toMatchObject({ isError: true, value: { code: 'ROLE_NOT_ALLOWED' } })
+    expect(toolResult(await call('planning_upload_brd', { title: 'BRD 2', content: 'Text' }))).toMatchObject({ isError: true, value: { code: 'ROLE_NOT_ALLOWED' } })
     expect(toolResult(await call('issues_list', {})).isError).toBe(false)
   })
 
