@@ -219,14 +219,45 @@ jobs:
           set +a
           export STACK_DIR="$PWD"
 
-          if ! docker stack deploy --with-registry-auth --detach=false --prune --resolve-image always -c docker-stack.prod.yml api-docs-cloud; then
-            echo "Swarm deploy failed; printing service state and recent logs."
+          dump_failure() {
             docker stack services api-docs-cloud || true
             docker service ps --no-trunc api-docs-cloud_api api-docs-cloud_web || true
+            for cid in $(docker ps -a --filter "label=com.docker.stack.namespace=api-docs-cloud" --filter "status=exited" -q | head -n 4); do
+              echo "--- logs for exited container $cid ---"
+              docker logs --tail=40 "$cid" || true
+            done
             docker service logs --tail=60 api-docs-cloud_api || true
             docker service logs --tail=60 api-docs-cloud_web || true
+          }
+
+          if ! docker stack deploy --with-registry-auth --detach=false --prune --resolve-image changed -c docker-stack.prod.yml api-docs-cloud; then
+            echo "Swarm deploy failed; printing service state and recent logs."
+            dump_failure
             exit 1
           fi
+
+          # Docker Swarm exits 0 after an automatic rollback, so verify both app services actually converged on IMAGE_TAG.
+          for svc_short in api web; do
+            svc="api-docs-cloud_${svc_short}"
+            update_state=$(docker service inspect "$svc" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}')
+            spec_image=$(docker service inspect "$svc" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+            case "$update_state" in
+              rollback_*|paused)
+                echo "ERROR: ${svc} rolled back or paused (UpdateStatus=${update_state}, image=${spec_image})."
+                dump_failure
+                exit 1
+                ;;
+            esac
+            case "$spec_image" in
+              *":${IMAGE_TAG}"|*":${IMAGE_TAG}@"*) ;;
+              *)
+                echo "ERROR: ${svc} is on ${spec_image}, expected tag ${IMAGE_TAG}."
+                dump_failure
+                exit 1
+                ;;
+            esac
+          done
+
           docker stack services api-docs-cloud
           REMOTE
 
