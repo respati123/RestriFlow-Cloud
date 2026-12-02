@@ -1388,6 +1388,7 @@
       "noTables": "Belum ada tabel.",
       "noColumns": "Belum ada kolom",
       "autoLayout": "Susun otomatis",
+      "showAllRelations": "Tampilkan semua relasi",
       "junction": "tabel penghubung",
       "undo": "Batalkan (Ctrl+Z)",
       "redo": "Ulangi (Ctrl+Shift+Z)",

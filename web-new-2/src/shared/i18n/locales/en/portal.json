@@ -1388,6 +1388,7 @@
       "noTables": "No tables yet.",
       "noColumns": "No columns",
       "autoLayout": "Auto layout",
+      "showAllRelations": "Show all relations",
       "junction": "junction table",
       "undo": "Undo (Ctrl+Z)",
       "redo": "Redo (Ctrl+Shift+Z)",

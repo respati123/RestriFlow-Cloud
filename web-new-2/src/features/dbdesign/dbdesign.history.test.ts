@@ -149,3 +149,20 @@ describe('history', () => {
     expect(history.past).toHaveLength(100)
   })
 })
+
+describe('diffOperations with several moves', () => {
+  test('the moves of one change are one table.moveMany operation', () => {
+    const target = base()
+    target.tables[0] = { ...target.tables[0], position: { x: 10, y: 20 } }
+    target.tables[1] = { ...target.tables[1], position: { x: 500, y: 40 } }
+    expect(diffOperations(base(), target)).toEqual([
+      {
+        type: 'table.moveMany',
+        moves: [
+          { id: 'users', position: { x: 10, y: 20 } },
+          { id: 'orders', position: { x: 500, y: 40 } },
+        ],
+      },
+    ])
+  })
+})

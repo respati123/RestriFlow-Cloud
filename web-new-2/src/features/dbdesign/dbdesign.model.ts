@@ -117,6 +117,7 @@ export type Operation =
   | { type: 'table.upsert'; databaseId?: string; table: Table }
   | { type: 'table.remove'; id: string }
   | { type: 'table.move'; id: string; position: Point }
+  | { type: 'table.moveMany'; moves: { id: string; position: Point }[] }
   | { type: 'relation.upsert'; relation: Relation }
   | { type: 'relation.remove'; id: string }
 

@@ -38,8 +38,8 @@ export interface CanvasAnchor {
 }
 
 const GRID = 16
-const MIN_ZOOM = 0.4
-const MAX_ZOOM = 1.6
+const MIN_ZOOM = 0.15
+const MAX_ZOOM = 2
 const ZOOM_STEP = 1.2
 const WHEEL_ZOOM = 0.0015
 const CLICK_SLOP = 3
@@ -48,6 +48,9 @@ const FIT_PADDING = 48
 // Width kept clear on the left for a top-left panel, so the first frame does not hide the nodes under it.
 const CORNER_INSET = 240
 const ANCHOR_GAP = 16
+
+// Zoom buttons are large enough to hit easily on a canvas with many nodes.
+const ZOOM_BUTTON = 'size-11 [&_svg]:size-5'
 
 const snap = (value: number) => Math.round(value / GRID) * GRID
 const clampZoom = (value: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value))
@@ -99,6 +102,7 @@ export function NodeCanvas<N extends CanvasNode>({
   edges,
   renderNode,
   selectedId = null,
+  focusIds = null,
   onSelectNode,
   onDragNode,
   onMoveNode,
@@ -114,6 +118,8 @@ export function NodeCanvas<N extends CanvasNode>({
   edges: CanvasEdge[]
   renderNode: (node: N, selected: boolean) => ReactNode
   selectedId?: string | null
+  // When set, nodes outside it are faded, so the caller can focus on a selection and what it connects to.
+  focusIds?: ReadonlySet<string> | null
   onSelectNode?: (id: string | null) => void
   onDragNode?: (id: string, x: number, y: number) => void
   onMoveNode?: (id: string, x: number, y: number) => void
@@ -306,8 +312,8 @@ export function NodeCanvas<N extends CanvasNode>({
           return (
             <div
               key={node.id}
-              className={cn('group absolute', moving && 'z-10 cursor-grabbing')}
-              style={{ left: x, top: y, width: node.width, height: node.height }}
+              className={cn('group absolute transition-opacity duration-150', moving && 'z-10 cursor-grabbing')}
+              style={{ left: x, top: y, width: node.width, height: node.height, opacity: focusIds && !focusIds.has(node.id) ? 0.22 : 1 }}
               onPointerDown={(event) => {
                 // The node owns this press; without stopping it here, the surface would start a pan over the node's gesture.
                 event.stopPropagation()
@@ -340,21 +346,28 @@ export function NodeCanvas<N extends CanvasNode>({
           {topRight}
         </div>
       )}
-      <div className="absolute right-3 bottom-3 flex flex-col gap-1 rounded-md border border-border bg-card p-1">
-        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Zoom in" onClick={() => zoomButton(ZOOM_STEP)}>
+      <div className="absolute right-3 bottom-3 flex flex-col gap-1.5 rounded-md border border-border bg-card p-1.5 shadow-sm">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={ZOOM_BUTTON}
+          aria-label="Zoom in"
+          onClick={() => zoomButton(ZOOM_STEP)}
+        >
           <Plus aria-hidden="true" />
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="size-8"
+          className={ZOOM_BUTTON}
           aria-label="Zoom out"
           onClick={() => zoomButton(1 / ZOOM_STEP)}
         >
           <Minus aria-hidden="true" />
         </Button>
-        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Reset view" onClick={fitView}>
+        <Button type="button" variant="ghost" size="icon" className={ZOOM_BUTTON} aria-label="Reset view" onClick={fitView}>
           <Maximize2 aria-hidden="true" />
         </Button>
       </div>

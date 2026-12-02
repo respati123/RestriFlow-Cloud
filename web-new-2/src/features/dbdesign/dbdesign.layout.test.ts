@@ -173,3 +173,79 @@ describe('relation routes', () => {
     expect(prongs).toBe(4)
   })
 })
+
+describe('routeRelations with the routes it already has', () => {
+  test('a move that does not touch a relation keeps its route as it was', () => {
+    const diagram = sample()
+    const before = routeRelations(diagram)
+    const moved = {
+      ...diagram,
+      tables: diagram.tables.map((item) => (item.id === 'payments-id' ? { ...item, position: { x: 736, y: 760 } } : item)),
+    }
+    const after = routeRelations(moved, before)
+    expect(after.find((route) => route.id === 'r1')?.points).toEqual(before.find((route) => route.id === 'r1')?.points)
+  })
+
+  test('a card that moves onto a route makes the route go around it', () => {
+    const diagram = sample()
+    const before = routeRelations(diagram)
+    const route = before.find((item) => item.id === 'r2')
+    if (!route) throw new Error('r2 has no route')
+    // Each card goes on the middle of one segment. Where a card would seal the route in, the route stays straight, so the first spot that leaves a bend is used.
+    const spots = route.points.slice(0, -1).map((point, index) => ({
+      x: (point.x + route.points[index + 1].x) / 2,
+      y: (point.y + route.points[index + 1].y) / 2,
+    }))
+    const detours = spots.map((spot) => {
+      const probe = table('probe-id', 'probe', spot.x - 20, spot.y - 20, [column('pr-id', 'id')])
+      const after = routeRelations({ ...diagram, tables: [...diagram.tables, probe] }, before).find((item) => item.id === 'r2')
+      return { probe, after }
+    })
+    const detour = detours.find((item) => item.after && item.after.points.length > 2)
+    if (!detour?.after) throw new Error('no probe spot leaves a bend')
+    for (let index = 0; index < detour.after.points.length - 1; index++) {
+      expect(crossesCard(detour.after.points[index], detour.after.points[index + 1], detour.probe)).toBe(false)
+    }
+  })
+
+  test('with nothing moved, the routes are the same as a fresh routing', () => {
+    const diagram = sample()
+    expect(routeRelations(diagram, routeRelations(diagram))).toEqual(routeRelations(diagram))
+  })
+})
+
+// The middle segments of a route: the ends run along a card's edge, so they are left out.
+function middleSegments(route: { points: Point[] }) {
+  const segments: Array<{ horizontal: boolean; at: number; from: number; to: number; route: string }> = []
+  for (let index = 1; index < route.points.length - 2; index++) {
+    const a = route.points[index]
+    const b = route.points[index + 1]
+    const horizontal = a.y === b.y
+    segments.push(
+      horizontal
+        ? { horizontal, at: a.y, from: Math.min(a.x, b.x), to: Math.max(a.x, b.x), route: '' }
+        : { horizontal, at: a.x, from: Math.min(a.y, b.y), to: Math.max(a.y, b.y), route: '' },
+    )
+  }
+  return segments
+}
+
+describe('relation lines that run together', () => {
+  test('only the relations asked for are routed', () => {
+    const routes = routeRelations(sample(), [], undefined, new Set(['r2']))
+    expect(routes.map((route) => route.id)).toEqual(['r2'])
+  })
+
+  test('no two lines run side by side one grid step apart: parallel runs share one track or stay clear of each other', () => {
+    const routes = routeRelations(sample())
+    const runs = routes.flatMap((route) => middleSegments(route).map((segment) => ({ ...segment, route: route.id })))
+    for (const a of runs) {
+      for (const b of runs) {
+        if (a.route === b.route || a.horizontal !== b.horizontal) continue
+        const overlap = Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0
+        const gap = Math.abs(a.at - b.at)
+        if (overlap) expect(gap === 0 || gap > 8).toBe(true)
+      }
+    }
+  })
+})
