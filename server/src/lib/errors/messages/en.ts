@@ -15,6 +15,7 @@ export const en = {
   MEMBER_NOT_FOUND: 'Member not found.',
   MEMBER_INPUT_INVALID: 'Choose a user and a workspace role.',
   COMMIT_NOT_FOUND: 'Commit not found.',
+  API_FOLDER_NOT_FOUND: 'Folder not found in the API docs. Find a folderId with api_requests_search.',
   ACCOUNT_NOT_FOUND: 'Account not found.',
   EMAIL_TAKEN: 'An account with this email already exists.',
   USER_ALREADY_EXISTS: 'This person already has an account. Add them from the workspace member list.',

@@ -52,6 +52,7 @@ import {
 import { attachMcpDesign, linkMcpContract, linkMcpDataModel, requireAppWorkspace, readMcpStory, writeMcpTestCase } from '@/services/mcp-access'
 import { authenticateMcpKey, commentMcpPlanning, draftMcpItem, draftMcpPrd, draftMcpTask, listMcpPlanning, listMcpWorkspaces, uploadMcpBrd } from '@/services/mcp-access'
 import { listMcpDocuments, readMcpReadableDocument } from '@/services/mcp-access'
+import { createMcpApiFolder } from '@/services/mcp-api-folders'
 import { DOCUMENT_URI_TEMPLATE, listMcpDocumentResources, listMcpTeamMembers, readMcpDiscussion, listMcpNotifications, markMcpNotificationsRead, readMcpDocumentResource, searchMcpApiRequests } from '@/services/mcp-access'
 
 export const MCP_CALLS_PER_MINUTE = 240
@@ -110,6 +111,7 @@ const REPLAYABLE = new Set<McpTool>([
   'story_link_api_contract',
   'story_link_data_model',
   'story_write_test_case',
+  'api_folder_create',
   'issue_draft',
   'issue_comment',
   'checklist_add',
@@ -288,8 +290,19 @@ const tools: Record<McpTool, ToolDefinition> = {
     'Search API requests',
     { query: { type: 'string', description: 'Text found in the request name, url, or folder. Leave out to list the first 50.' }, method: { type: 'string', description: 'Only requests of this HTTP method, for example GET or POST.' } },
     [],
-    'Search the requests of the workspace API docs. Returns the id, name, method, url, path, and folder of each match, up to 50. Use the id with story_link_api_contract.',
+    'Search the requests of the workspace API docs. Returns the id, name, method, url, path, folder, and folderId of each match, up to 50. Use the id with story_link_api_contract, and the folderId as parentId of api_folder_create.',
     (db, p, a) => searchMcpApiRequests(db, p, a.workspaceId, { query: a.query, method: a.method }),
+  ),
+  api_folder_create: inWorkspace(
+    'Create a folder in the API docs',
+    {
+      name: { type: 'string', maxLength: 160, description: 'Folder name, for example Billing.' },
+      parentId: { type: 'string', description: 'Id of the folder to put it in, from the folder ids of api_requests_search results. Leave out for the top level.' },
+      clientRequestId,
+    },
+    ['name'],
+    'Add an empty folder to the workspace API docs, at the top level or inside another folder. It is saved as a new version of the API docs, and the desktop app gets it on its next pull. Workspace owners and editors only.',
+    (_db, p, a, ctx) => createMcpApiFolder(ctx, p, a.workspaceId, { name: a.name, parentId: a.parentId }),
   ),
   notifications_list: {
     title: 'List my notifications',

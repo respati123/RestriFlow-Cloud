@@ -215,9 +215,39 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       const byMethod = result(await tool(secret, 'api_requests_search', { workspaceId, method: 'post' })).value
       const all = result(await tool(secret, 'api_requests_search', { workspaceId })).value
 
-      expect(byPath).toEqual([{ id: 'req-orders', name: 'List orders', method: 'GET', url: '{{baseUrl}}/orders', path: '/orders', folder: 'Orders' }])
+      expect(byPath).toEqual([{ id: 'req-orders', name: 'List orders', method: 'GET', url: '{{baseUrl}}/orders', path: '/orders', folder: 'Orders', folderId: 'folder-orders' }])
       expect(byMethod.map((row: { id: string }) => row.id)).toEqual(['req-login'])
       expect(all).toHaveLength(2)
+    })
+
+    test('api_folder_create adds a folder to the workspace API docs as a new head commit', async () => {
+      const { owner, workspaceId, secret } = await team('folder', ['backend'])
+
+      const top = result(await tool(secret, 'api_folder_create', { workspaceId, name: '  Billing ' }))
+      const nested = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Refunds', parentId: 'folder-orders' }))
+      const missing = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Lost', parentId: 'req-login' }))
+
+      expect(top.isError).toBe(false)
+      expect(top.value.folder).toEqual({ id: expect.any(String), name: 'Billing', parentId: null })
+      expect(nested.value.folder).toEqual({ id: expect.any(String), name: 'Refunds', parentId: 'folder-orders' })
+      expect(missing.value.code).toBe('API_FOLDER_NOT_FOUND')
+      const pulled = await http.call('GET', `/api/workspaces/${workspaceId}/sync/pull`, { token: owner.token })
+      const workspace = (pulled.json.data as { workspace: { headCommitId: string; tree: Array<{ id: string; name: string; children?: Array<{ name: string }> }> } }).workspace
+      expect(workspace.headCommitId).toBe(nested.value.headCommitId)
+      expect(workspace.tree.map((node) => node.name)).toEqual(['Login', 'Orders', 'Billing'])
+      expect(workspace.tree[1].children?.map((node) => node.name)).toEqual(['List orders', 'Refunds'])
+    })
+
+    test('api_folder_create is refused to a workspace viewer', async () => {
+      const { owner, workspaceId } = await team('folder-viewer', [])
+      const viewer = await http.signUp('folder-viewer-only')
+      await http.inviteAndAccept(owner, workspaceId, viewer, 'viewer')
+      const created = await http.call('POST', '/api/me/mcp-keys', { token: viewer.token, body: { name: 'Laptop', validDays: 30 } })
+      const secret = (created.json.data as { secret: string }).secret
+
+      const refused = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Billing' }))
+
+      expect(refused.value.code).toBe('ROLE_NOT_ALLOWED')
     })
 
     test('notifications_list and notifications_mark_read let the agent follow what needs the member', async () => {

@@ -12,6 +12,7 @@ export const errorDefinitions = {
   MEMBER_NOT_FOUND: { status: 404 },
   MEMBER_INPUT_INVALID: { status: 400 },
   COMMIT_NOT_FOUND: { status: 404 },
+  API_FOLDER_NOT_FOUND: { status: 404 },
   ACCOUNT_NOT_FOUND: { status: 404 },
   EMAIL_TAKEN: { status: 409 },
   USER_ALREADY_EXISTS: { status: 409 },

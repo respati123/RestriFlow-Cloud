@@ -69,6 +69,7 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   story_link_data_model: 'stories',
   story_write_test_case: 'stories',
   api_requests_search: 'stories',
+  api_folder_create: 'stories',
   acceptance_criteria_list: 'acceptance',
   acceptance_criterion_add: 'acceptance',
   acceptance_criterion_update: 'acceptance',
