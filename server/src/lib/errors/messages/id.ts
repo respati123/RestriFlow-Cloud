@@ -15,6 +15,7 @@ export const id = {
   MEMBER_NOT_FOUND: 'Anggota tidak ditemukan.',
   MEMBER_INPUT_INVALID: 'Pilih pengguna dan peran workspace.',
   COMMIT_NOT_FOUND: 'Commit tidak ditemukan.',
+  API_FOLDER_NOT_FOUND: 'Folder tidak ditemukan di dokumentasi API. Cari folderId dengan api_requests_search.',
   ACCOUNT_NOT_FOUND: 'Akun tidak ditemukan.',
   EMAIL_TAKEN: 'Akun dengan email ini sudah ada.',
   USER_ALREADY_EXISTS: 'Orang ini sudah memiliki akun. Tambahkan dari daftar anggota workspace.',

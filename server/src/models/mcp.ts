@@ -19,6 +19,7 @@ export const MCP_TOOLS = [
   'documents_list',
   'documents_read',
   'api_requests_search',
+  'api_folder_create',
   'notifications_list',
   'notifications_mark_read',
   'team_members_list',
@@ -162,9 +163,9 @@ const techLeadStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_
 
 export const roleTools: Record<McpKeyRole, McpTool[]> = {
   pm: [...memberTools, ...PLANNING_TOOLS.filter((tool) => tool !== 'planning_draft_task'), 'planning_upload_brd', ...documentTools, ...artifactTools, ...storyDetailTools, ...pmStandardTools],
-  tech_lead: [...memberTools, 'planning_list', 'planning_draft_task', 'planning_comment', ...documentTools, ...artifactTools, ...storyDetailTools, ...techLeadStandardTools],
+  tech_lead: [...memberTools, 'api_folder_create', 'planning_list', 'planning_draft_task', 'planning_comment', ...documentTools, ...artifactTools, ...storyDetailTools, ...techLeadStandardTools],
   ui_ux: [...memberTools, 'story_attach_design'],
-  backend: [...memberTools, ...documentTools, 'story_link_api_contract', 'story_link_data_model'],
+  backend: [...memberTools, ...documentTools, 'story_link_api_contract', 'story_link_data_model', 'api_folder_create'],
   frontend: memberTools,
   mobile: memberTools,
   qa: [...memberTools, 'story_write_test_case', 'criterion_test_case_write'],
