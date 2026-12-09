@@ -119,4 +119,11 @@ describe('prompts', () => {
     expect(pmNames).not.toContain('pm_story_to_tasks')
     expect(promptsFor(['tech_lead']).map((prompt) => prompt.name)).toEqual(['tl_design_epic', 'tl_split_tickets', 'map_product_flow', 'prepare_release', 'pm_story_to_tasks'])
   })
+
+  test('a member who is both PM and tech lead gets each prompt once, so the MCP server can register them', () => {
+    const names = promptsFor(['pm', 'tech_lead']).map((prompt) => prompt.name)
+    expect(names.length).toBe(new Set(names).size)
+    expect(names).toContain('map_product_flow')
+    expect(names).toContain('pm_story_to_tasks')
+  })
 })
