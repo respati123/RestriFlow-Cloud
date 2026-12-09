@@ -461,5 +461,6 @@ export function promptsFor(roles: readonly McpKeyRole[]): GuidePrompt[] {
   const prompts: GuidePrompt[] = []
   if (roles.includes('pm')) prompts.push(...pmStandardPrompts, flowPrompt, releasePrompt, ...pmPrompts.filter((prompt) => prompt.name !== 'pm_story_to_tasks'))
   if (roles.includes('tech_lead')) prompts.push(...techLeadPrompts, flowPrompt, releasePrompt, ...pmPrompts.filter((prompt) => prompt.name === 'pm_story_to_tasks'))
-  return prompts
+  // A member can be PM in one workspace and tech lead in another; the MCP server refuses a prompt name twice.
+  return [...new Map(prompts.map((prompt) => [prompt.name, prompt])).values()]
 }
