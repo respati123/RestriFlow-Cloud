@@ -112,6 +112,7 @@ export const id = {
   SPRINT_RUNNING: 'Ada sprint yang sedang berjalan. Tutup dulu sebelum project beralih ke Kanban.',
   SPRINT_ITEM_NOT_READY: 'Hanya story Ready yang punya poin, atau task atau bug yang punya poin, yang bisa masuk sprint. PM bisa melewatinya dengan alasan.',
   TICKET_NOT_READY: 'Ticket ini belum siap dikerjakan. Minta tech lead melengkapi syarat kesiapan atau menetapkan override kesiapan.',
+  TICKET_PLAN_MISSING: 'Isi repo dan area kode ticket ini dengan ticket_plan_save sebelum mulai mengerjakannya.',
   PROJECT_KEY_TAKEN: 'Project lain di workspace ini sudah memakai key itu, sekarang atau sebelumnya.',
   SPRINT_NOT_AVAILABLE: 'Sprint hanya dipakai di mode Scrum. Project ini bekerja di mode Kanban.',
   EPIC_DOCUMENT_INCOMPLETE: 'Dokumen ini belum lengkap. Isi setiap bagian yang disebut di detail.',

@@ -3,6 +3,9 @@ import { type CallToolResult, createMcpHandler, LATEST_PROTOCOL_VERSION, McpServ
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { isRecord } from '@/lib/validation'
+import { PROJECT_DISCIPLINES } from '@/models/project'
+import * as people from '@/services/mcp-people'
+import * as account from '@/services/mcp-account-apps'
 import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, type McpPrincipal, type McpTool, toolsForRoles } from '@/models/mcp'
 import { findMcpReplay, releaseMcpReplay, reserveMcpReplay, saveMcpReplay } from '@/repositories/mcp-replays.repository'
 import { bearerToken } from '@/services/auth'
@@ -48,6 +51,30 @@ import {
   updateMcpIssue,
   updateMcpTicket,
   writeMcpCriterionTestCase,
+  approveMcpEpicDocument,
+  approveMcpEpicUiDesign,
+  approveMcpTicket,
+  attachMcpEpicUiDesign,
+  clearMcpReadinessOverride,
+  discardMcpEpicDocument,
+  overrideMcpReadiness,
+  publishMcpIssue,
+  archiveMcpRelease,
+  generateMcpReleaseNotes,
+  reopenMcpRelease,
+  readMcpIssueActivity,
+  createMcpSprint,
+  updateMcpSprint,
+  addMcpSprintItem,
+  removeMcpSprintItem,
+  startMcpSprint,
+  closeMcpSprint,
+  setMcpWipLimit,
+  rankMcpBacklogItem,
+  updateMcpProjectSettings,
+  setMcpMemberDisciplines,
+  readMcpEpicUiDesigns,
+  saveMcpTicketPlan,
 } from '@/services/mcp-standard'
 import { attachMcpDesign, linkMcpContract, linkMcpDataModel, requireAppWorkspace, readMcpStory, writeMcpTestCase } from '@/services/mcp-access'
 import { authenticateMcpKey, commentMcpPlanning, draftMcpItem, draftMcpPrd, draftMcpTask, listMcpPlanning, listMcpWorkspaces, uploadMcpBrd } from '@/services/mcp-access'
@@ -98,11 +125,55 @@ const MCP_WRITES: Partial<Record<McpTool, { scope: PlanningScope; target: (args:
   release_assign_issues: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   release_publish: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   release_delete: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  epic_ui_design_attach: { scope: 'items', target: () => ({ kind: 'managers' }) },
+  ticket_plan_save: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  epic_document_approve: { scope: 'documents', target: () => ({ kind: 'everyone' }) },
+  epic_document_discard: { scope: 'documents', target: () => ({ kind: 'managers' }) },
+  epic_ui_design_approve: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  ticket_approve: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  ticket_readiness_override: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  ticket_readiness_override_clear: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  issue_publish: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  release_reopen: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  release_archive: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  release_notes_generate: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  sprint_create: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  sprint_update: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  sprint_add_item: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  sprint_remove_item: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  sprint_start: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  sprint_close: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  wip_limit_set: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  backlog_rank: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  project_settings_update: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  project_member_disciplines_set: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  notifications_mark_all_read: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  planning_comment_resolve: { scope: 'comments', target: () => ({ kind: 'everyone' }) },
+  member_add: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  member_role_set: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  member_remove: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  invite_create: { scope: 'items', target: () => ({ kind: 'managers' }) },
+  invite_cancel: { scope: 'items', target: () => ({ kind: 'managers' }) },
+  admin_user_set_app_admin: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  admin_user_roles_set: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  admin_user_invite: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  admin_user_invite_cancel: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  admin_role_create: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  admin_role_delete: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  admin_mcp_key_revoke: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  session_revoke: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  me_name_set: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  app_project_link: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  app_project_unlink: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  workspace_dbdesign_create: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  workspace_dbdesign_trash: { scope: 'items', target: () => ({ kind: 'everyone' }) },
+  workspace_dbdesign_restore: { scope: 'items', target: () => ({ kind: 'everyone' }) },
 }
 
 // Writes that add something. A retry with the same clientRequestId returns the first result instead of adding twice.
 const REPLAYABLE = new Set<McpTool>([
   'planning_upload_brd',
+  'sprint_create',
   'planning_draft_prd',
   'planning_draft_item',
   'planning_draft_task',
@@ -122,10 +193,11 @@ const REPLAYABLE = new Set<McpTool>([
   'subtask_add',
   'product_flow_save',
   'release_save',
+  'epic_ui_design_attach',
 ])
 // story_write_details replaces the Definition of Done. Setting a status or a done flag twice changes nothing more.
-const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete'])
-const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update'])
+const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard'])
+const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish'])
 
 type RpcRequest = { id?: string | number | null; method?: string; params?: unknown }
 type Args = Record<string, unknown>
@@ -159,6 +231,14 @@ const ticketProperties = {
 function inWorkspace(title: string, properties: Record<string, unknown>, required: string[], description: string, run: ToolDefinition['run']): ToolDefinition {
   return { title, description, properties: { workspaceId, ...properties }, required: ['workspaceId', ...required], run }
 }
+
+// A tool for the app administrators: it names no workspace, and the service checks the admin role.
+function outsideWorkspace(title: string, properties: Record<string, unknown>, required: string[], description: string, run: ToolDefinition['run']): ToolDefinition {
+  return { title, description, properties, required, run }
+}
+
+const roleEnum = { type: 'string', enum: ['editor', 'viewer'], description: 'editor or viewer. The owner role is never given this way.' }
+const pageProps = { limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: { type: 'string', description: 'The nextCursor of the previous answer.' } }
 
 const tools: Record<McpTool, ToolDefinition> = {
   backlog_list: inWorkspace('Read the backlog', { limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: { type: 'string', description: 'The nextCursor of the previous answer, to read the next page of loose items.' } }, [], 'Read the backlog of the project: the planned and active sprints with their items, then the items that belong to no sprint, in rank order. Drafts are shown only to the PM and the tech lead.', (db, p, a) => listMcpBacklog(db, p, a.workspaceId, { limit: a.limit, cursor: a.cursor })),
@@ -330,7 +410,7 @@ const tools: Record<McpTool, ToolDefinition> = {
       clientRequestId,
     },
     ['epicId', 'kind', 'sections'],
-    'Draft the spec (PM) or the design or contract (tech lead) of an epic, following planning_guide. A design waits for an approved spec, a contract for an approved design. Missing sections are named in EPIC_DOCUMENT_INCOMPLETE. A person approves it in the web app.',
+    'Draft the spec (PM) or the design or contract (tech lead) of an epic, following planning_guide. A design waits for an approved spec, a contract for an approved design. Missing sections are named in EPIC_DOCUMENT_INCOMPLETE. The owner of the kind approves it with epic_document_approve or in the web app.',
     (db, p, a) => draftMcpEpicDocument(db, p, a.workspaceId, a),
   ),
   epic_document_revise: inWorkspace(
@@ -386,13 +466,22 @@ const tools: Record<McpTool, ToolDefinition> = {
   ),
   criterion_test_case_write: inWorkspace(
     'Write a test case for a criterion',
-    { epicId: text, number: { type: 'integer', minimum: 1 }, title: text, precondition: text, steps: { type: 'array', items: text }, expected: { type: 'array', items: text }, clientRequestId },
-    ['epicId', 'number', 'title', 'steps', 'expected'],
-    'Add a test case that checks one active acceptance criterion of an epic (QA, PM or tech lead).',
+    {
+      epicId: text,
+      number: { type: 'integer', minimum: 1 },
+      kind: { type: 'string', enum: ['positive', 'negative'], description: 'positive checks the success the criterion describes; negative checks a failure: invalid input, no permission, an error code from the contract.' },
+      title: text,
+      precondition: text,
+      steps: { type: 'array', items: text },
+      expected: { type: 'array', items: text },
+      clientRequestId,
+    },
+    ['epicId', 'number', 'kind', 'title', 'steps', 'expected'],
+    'Add a positive or negative test case that checks one active acceptance criterion of an epic (QA, PM or tech lead). A ticket is Ready only when each criterion it delivers has a test case and at least one of them is negative.',
     (db, p, a) => writeMcpCriterionTestCase(db, p, a.workspaceId, a),
   ),
   ticket_read: inWorkspace('Read a ticket', { ticketId: { type: 'string', description: 'The ticket code such as AUTH-001-BE-2, the key, or the id.' } }, ['ticketId'], 'Read a ticket with everything needed to start: its fields, readiness, the acceptance criteria it delivers, its sub-tasks, and the contract of its epic. Work only inside scope and codeTouch. Never change what outOfScope names. Write every requiredTests case.', (db, p, a) => readMcpTicket(db, p, a.workspaceId, a.ticketId)),
-  ticket_readiness: inWorkspace('Check a ticket against the Definition of Ready', { ticketId: text }, ['ticketId'], 'Check a ticket against the nine items of the Definition of Ready. Returns ready, and each failing item with its rule and reason.', (db, p, a) => readMcpReadiness(db, p, a.workspaceId, a.ticketId)),
+  ticket_readiness: inWorkspace('Check a ticket against the Definition of Ready', { ticketId: text }, ['ticketId'], 'Check a ticket against the eleven items of the Definition of Ready. Returns ready, each failing item with its rule and reason, and canStart with the start fields still missing (startMissing).', (db, p, a) => readMcpReadiness(db, p, a.workspaceId, a.ticketId)),
   ticket_draft: inWorkspace(
     'Draft a ticket',
     {
@@ -406,7 +495,7 @@ const tools: Record<McpTool, ToolDefinition> = {
       clientRequestId,
     },
     ['epicId', 'title', 'role'],
-    'Draft one ticket under an epic (tech lead), following the ticket rules of planning_guide: the task, its ticket fields, the acceptance criteria it delivers, and what it depends on. The answer carries the ticket code and its readiness. A person publishes it.',
+    'Draft one ticket under an epic (PM or tech lead), following the ticket rules of planning_guide: the task, its ticket fields, the acceptance criteria it delivers, and what it depends on. Leave repo, codeFollow and codeTouch to the engineer. The answer carries the ticket code and its readiness. A human tech lead approves it in the web app.',
     (db, p, a) => draftMcpTicket(db, p, a.workspaceId, a),
   ),
   ticket_update: inWorkspace(
@@ -422,9 +511,67 @@ const tools: Record<McpTool, ToolDefinition> = {
       ...ticketProperties,
     },
     ['ticketId'],
-    'Update the issue details, ticket contract fields, criteria, schedule dates, or dependencies of a ticket (tech lead). Fields left out keep their value. The answer carries its readiness.',
+    'Update the issue details, ticket contract fields, criteria, schedule dates, or dependencies of a ticket (PM or tech lead). Fields left out keep their value. A change to what the ticket delivers takes the tech lead approval away. The answer carries its readiness.',
     (db, p, a) => updateMcpTicket(db, p, a.workspaceId, a),
   ),
+  ticket_plan_save: inWorkspace(
+    'Name where the ticket work happens',
+    { ticketId: text, repo: text, codeFollow: { type: 'string', description: 'An existing place in the code to follow as the example.' }, codeTouch: { type: 'string', description: 'The folders or modules this ticket changes.' } },
+    ['ticketId'],
+    'As the engineer assigned to a ticket, name the repo, the code to follow, and the code you will touch before you start. Nothing else of the ticket changes, and the approval stays. subtask_update_status refuses with TICKET_PLAN_MISSING until these are filled.',
+    (db, p, a) => saveMcpTicketPlan(db, p, a.workspaceId, a),
+  ),
+  epic_ui_design_attach: inWorkspace(
+    'Attach a UI design to an epic',
+    { epicId: text, title: text, url: { type: 'string', description: 'An http or https link, usually a Stitchkit screen.' }, note: text, clientRequestId },
+    ['epicId', 'title', 'url'],
+    'Attach a screen of the UI design to an epic once its spec is approved (UI/UX or PM). A new screen takes the approval away. Only the PM approves the UI design, with epic_ui_design_approve or in the web app; that opens the frontend and mobile tickets.',
+    (db, p, a) => attachMcpEpicUiDesign(db, p, a.workspaceId, a),
+  ),
+  epic_document_approve: inWorkspace(
+    'Approve a spec, design or contract',
+    { epicId: text, documentId: text },
+    ['epicId', 'documentId'],
+    'Approve the current draft of an epic document: the spec as PM, the design or contract as tech lead. Approve only when the person you work for told you to in this session; never approve your own draft on your own. A spec needs one active acceptance criterion; a design or contract waits for its approved, current source (EPIC_DOCUMENT_BLOCKED).',
+    (db, p, a) => approveMcpEpicDocument(db, p, a.workspaceId, a),
+  ),
+  epic_document_discard: inWorkspace(
+    'Discard a draft spec, design or contract',
+    { epicId: text, documentId: text },
+    ['epicId', 'documentId'],
+    'Discard a draft epic document that should not go on (its owner: PM for the spec, tech lead for the design and contract). It cannot be approved afterwards, and a new draft of the same kind may be written.',
+    (db, p, a) => discardMcpEpicDocument(db, p, a.workspaceId, a),
+  ),
+  epic_ui_design_approve: inWorkspace(
+    'Approve the UI design of an epic',
+    { epicId: text },
+    ['epicId'],
+    'As the PM, approve the screens attached to an epic, when the person you work for told you to. Needs at least one screen. This opens the frontend and mobile tickets.',
+    (db, p, a) => approveMcpEpicUiDesign(db, p, a.workspaceId, a.epicId),
+  ),
+  ticket_approve: inWorkspace(
+    'Approve a ticket',
+    { ticketId: text },
+    ['ticketId'],
+    'As the tech lead, approve a ticket (readiness item 11) when the person you work for told you to. A later change to what it delivers takes the approval away. The answer carries its readiness.',
+    (db, p, a) => approveMcpTicket(db, p, a.workspaceId, a.ticketId),
+  ),
+  ticket_readiness_override: inWorkspace(
+    'Let a ticket start before it is Ready',
+    { ticketId: text, reason: { type: 'string', description: 'Why it may start anyway, up to 500 characters. Shown to the team.' } },
+    ['ticketId', 'reason'],
+    'As the tech lead, let a ticket enter a sprint before every readiness item passes, with a reason, when the person you work for decided it. The override drops on its own once the ticket is Ready.',
+    (db, p, a) => overrideMcpReadiness(db, p, a.workspaceId, a),
+  ),
+  ticket_readiness_override_clear: inWorkspace('Remove a readiness override', { ticketId: text }, ['ticketId'], 'As the tech lead, remove the readiness override of a ticket.', (db, p, a) => clearMcpReadinessOverride(db, p, a.workspaceId, a.ticketId)),
+  issue_publish: inWorkspace(
+    'Publish a draft issue',
+    { issueId: text },
+    ['issueId'],
+    'As the PM or tech lead, make a draft epic, story, ticket or bug visible to the whole project. Publishing again changes nothing.',
+    (db, p, a) => publishMcpIssue(db, p, a.workspaceId, a.issueId),
+  ),
+  epic_ui_designs_read: inWorkspace('Read the UI design of an epic', { epicId: text }, ['epicId'], 'Read the screens of the UI design of an epic, whether the PM approved them, and whether they are stale because the spec was approved again.', (db, p, a) => readMcpEpicUiDesigns(db, p, a.workspaceId, a.epicId)),
   subtask_add: inWorkspace('Add a sub-task to a ticket', { ticketId: text, title: text, description: text, clientRequestId }, ['ticketId', 'title'], 'Add a step to a ticket you work on. It is assigned to you and shows right away. Move it with subtask_update_status. Sub-tasks never change the ticket scope.', (db, p, a) => addMcpSubtask(db, p, a.workspaceId, a)),
   product_flows_list: inWorkspace('List product flow diagrams', {}, [], 'List the project product flow diagrams with ids, names, diagramKind ("flowchart" | "sequence"), element counts, and versions.', (db, p, a) => listMcpProductFlows(db, p, a.workspaceId)),
   product_flow_read: inWorkspace('Read a product flow diagram', { flowId: text }, ['flowId'], 'Read one product flow diagram with its diagramKind, flowchart nodes/edges or sequence actors/steps, resolved epic/issue/API/sub-flow links, version, and Mermaid text.', (db, p, a) => readMcpProductFlow(db, p, a.workspaceId, a.flowId)),
@@ -535,6 +682,103 @@ const tools: Record<McpTool, ToolDefinition> = {
   ),
   checklist_delete: inWorkspace('Delete a checklist line', { issueId: text, itemId: text }, ['issueId', 'itemId'], 'Remove one line from the checklist of an issue assigned to this member.', (db, p, a) => deleteMcpChecklistItem(db, p, a.workspaceId, a.issueId, a.itemId)),
   releases_list: inWorkspace('List project releases', {}, [], 'List every release of the project with its status ("planned" | "released" | "archived"), targetDate, releasedAt, issue/points progress, and checklist counts.', (db, p, a) => listMcpReleases(db, p, a.workspaceId)),
+  release_reopen: inWorkspace('Reopen a released release', { releaseId: text }, ['releaseId'], 'Move a released release back to planned, clearing releasedAt (PM or tech lead).', (db, p, a) => reopenMcpRelease(db, p, a.workspaceId, a.releaseId)),
+  release_archive: inWorkspace('Archive a release', { releaseId: text }, ['releaseId'], 'Archive a release so it leaves the active list (PM or tech lead).', (db, p, a) => archiveMcpRelease(db, p, a.workspaceId, a.releaseId)),
+  release_notes_generate: inWorkspace('Generate release notes', { releaseId: text }, ['releaseId'], 'Write the release notes of a release in Markdown from the issues linked to it (PM or tech lead). Replaces the notes that were there.', (db, p, a) => generateMcpReleaseNotes(db, p, a.workspaceId, a.releaseId)),
+  issue_activity_read: inWorkspace('Read the activity of an issue', { issueId: text }, ['issueId'], 'Read the recent activity of an issue or ticket: who changed what and when, newest first. Only members who can see the issue.', (db, p, a) => readMcpIssueActivity(db, p, a.workspaceId, a.issueId)),
+  sprint_create: inWorkspace(
+    'Plan a sprint',
+    { name: text, goal: { type: 'string', description: 'The sprint goal, up to 5000 characters.' }, startsOn: { type: 'string', description: 'First day (YYYY-MM-DD).' }, endsOn: { type: 'string', description: 'Last day (YYYY-MM-DD).' }, clientRequestId },
+    ['name', 'startsOn', 'endsOn'],
+    'Plan a sprint with its name, goal and dates (PM or tech lead). Not in a Kanban project.',
+    (db, p, a) => createMcpSprint(db, p, a.workspaceId, a),
+  ),
+  sprint_update: inWorkspace(
+    'Change a sprint',
+    { sprintId: text, name: text, goal: { type: 'string' }, startsOn: { type: 'string' }, endsOn: { type: 'string' } },
+    ['sprintId'],
+    'Change the name, goal or dates of a planned or active sprint (PM or tech lead). Fields left out keep their value.',
+    (db, p, a) => updateMcpSprint(db, p, a.workspaceId, a),
+  ),
+  sprint_add_item: inWorkspace(
+    'Put a ticket or item in a sprint',
+    { sprintId: text, issueId: text, overrideReason: { type: 'string', description: 'Required to add an item the sprint rules would refuse, such as a ticket that is not Ready.' } },
+    ['sprintId', 'issueId'],
+    'Add a published issue to a sprint (PM or tech lead). A ticket that is not startable needs an overrideReason, as in the web app.',
+    (db, p, a) => addMcpSprintItem(db, p, a.workspaceId, a),
+  ),
+  sprint_remove_item: inWorkspace('Take an item out of a sprint', { sprintId: text, issueId: text }, ['sprintId', 'issueId'], 'Take an issue out of a sprint (PM or tech lead).', (db, p, a) => removeMcpSprintItem(db, p, a.workspaceId, a)),
+  sprint_start: inWorkspace('Start a sprint', { sprintId: text }, ['sprintId'], 'Start a planned sprint (PM or tech lead). Only one sprint runs at a time, and every ticket in it must be Ready or overridden.', (db, p, a) => startMcpSprint(db, p, a.workspaceId, a.sprintId)),
+  sprint_close: inWorkspace(
+    'Close a sprint',
+    { sprintId: text, carryTo: { type: 'string', description: 'The sprint that takes the unfinished items.' } },
+    ['sprintId', 'carryTo'],
+    'Close the running sprint (PM or tech lead). Items not done move to the sprint named in carryTo.',
+    (db, p, a) => closeMcpSprint(db, p, a.workspaceId, a),
+  ),
+  wip_limit_set: inWorkspace(
+    'Set the work-in-progress limit of a column',
+    { status: { type: 'string', description: 'The column status, such as in_progress.' }, limit: { type: ['integer', 'null'], minimum: 1, description: 'The limit, or null to remove it.' } },
+    ['status', 'limit'],
+    'Set or remove the WIP limit of a board column (PM or tech lead). A limit warns and never blocks a card.',
+    (db, p, a) => setMcpWipLimit(db, p, a.workspaceId, a),
+  ),
+  backlog_rank: inWorkspace(
+    'Move a backlog item',
+    { issueId: text, afterId: { type: 'string', description: 'The item directly above it.' }, beforeId: { type: 'string', description: 'The item directly below it.' } },
+    ['issueId'],
+    'Place a backlog item between two others (PM or tech lead). Give afterId, beforeId, or both.',
+    (db, p, a) => rankMcpBacklogItem(db, p, a.workspaceId, a),
+  ),
+  project_settings_update: inWorkspace(
+    'Change the project settings',
+    { key: { type: 'string', description: 'The project key, such as AUTH.' }, mode: { type: 'string', enum: ['scrum', 'kanban'] }, productGoal: { type: 'string' } },
+    [],
+    'Change the project key, the mode, or the product goal (PM only). Switching to Kanban needs no running sprint.',
+    (db, p, a) => updateMcpProjectSettings(db, p, a.workspaceId, a),
+  ),
+  project_member_disciplines_set: inWorkspace(
+    'Set the disciplines of a project member',
+    { userId: text, disciplines: { type: 'array', items: { type: 'string', enum: [...PROJECT_DISCIPLINES] }, uniqueItems: true, description: 'Every discipline the member holds on this project. Replaces the current ones.' } },
+    ['userId', 'disciplines'],
+    'Set every project discipline of a member, such as backend or qa (PM only). Replaces the current set; an empty list removes all.',
+    (_db, p, a, ctx) => setMcpMemberDisciplines(ctx, p, a.workspaceId, a),
+  ),
+  notifications_mark_all_read: inWorkspace('Mark every notification read', {}, [], 'Mark all of your notifications as read once you have handled them.', (db, p, a) => people.markMcpNotificationsRead(db, p, a.workspaceId)),
+  planning_comment_resolve: inWorkspace('Resolve a planning comment', { commentId: text }, ['commentId'], 'Resolve a planning comment: its author or the PM does it, once the question is answered.', (db, p, a) => people.resolveMcpPlanningComment(db, p, a.workspaceId, a.commentId)),
+  member_add: inWorkspace('Add a member to the workspace', { userId: text, role: roleEnum }, ['userId', 'role'], 'Add a person who already has an account to this workspace (owner only). They can use the workspace at once.', (_db, p, a, ctx) => people.addMcpMember(ctx, p, a.workspaceId, a)),
+  member_role_set: inWorkspace('Change a member role', { userId: text, role: roleEnum }, ['userId', 'role'], 'Change a member between editor and viewer (owner only). The owner role cannot be changed.', (_db, p, a, ctx) => people.changeMcpMemberRole(ctx, p, a.workspaceId, a)),
+  member_remove: inWorkspace('Remove a member from the workspace', { userId: text }, ['userId'], 'Remove a member (owner only), or leave the workspace yourself. The owner cannot leave.', (_db, p, a, ctx) => people.removeMcpMember(ctx, p, a.workspaceId, a)),
+  invite_create: inWorkspace(
+    'Invite someone to the workspace by email',
+    { email: text, role: roleEnum },
+    ['email', 'role'],
+    'Invite a person by email as editor or viewer (owner only). The email carries the join link; the answer does not include it.',
+    (_db, p, a, ctx) => people.createMcpInvite(ctx, p, a.workspaceId, a),
+  ),
+  invite_cancel: inWorkspace('Cancel a workspace invite', { inviteId: text }, ['inviteId'], 'Cancel an invite that has not been used yet (owner only).', (_db, p, a, ctx) => people.cancelMcpInvite(ctx, p, a.workspaceId, a.inviteId)),
+  admin_users_list: outsideWorkspace('List users (app admin)', { search: text, ...pageProps }, [], 'List the accounts of the app, searchable by email or name (app admin only).', (db, p, a) => people.listMcpAdminUsers(db, p, a)),
+  admin_user_set_app_admin: outsideWorkspace('Give or take the app admin role (app admin)', { userId: text, isAdmin: { type: 'boolean' } }, ['userId', 'isAdmin'], 'Make a user an app admin or remove it (app admin only). An admin cannot change their own status.', (db, p, a) => people.setMcpAppAdmin(db, p, a)),
+  admin_user_roles_set: outsideWorkspace('Set the roles of a user (app admin)', { userId: text, roles: { type: 'array', items: text } }, ['userId', 'roles'], 'Replace the app roles of a user with the given role ids (app admin only).', (db, p, a) => people.setMcpUserRoles(db, p, a)),
+  admin_user_invite: outsideWorkspace('Invite a new account (app admin)', { email: text }, ['email'], 'Invite a person to create an account (app admin only). The email carries the link; the answer does not include it.', (_db, p, a, ctx) => people.inviteMcpUser(ctx, p, a)),
+  admin_user_invite_cancel: outsideWorkspace('Cancel an account invite (app admin)', { inviteId: text }, ['inviteId'], 'Cancel an account invite that has not been used (app admin only).', (db, p, a) => people.cancelMcpUserInvite(db, p, a)),
+  admin_user_invites_list: outsideWorkspace('List account invites (app admin)', pageProps, [], 'List the pending account invites (app admin only).', (db, p, a) => people.listMcpUserInvites(db, p, a)),
+  admin_roles_list: outsideWorkspace('List the app role master (app admin)', {}, [], 'List the app roles that can be given to users (app admin only).', (db, p) => people.listMcpUserRoles(db, p)),
+  admin_role_create: outsideWorkspace('Create an app role (app admin)', { name: text }, ['name'], 'Create an app role that users can be given (app admin only).', (db, p, a) => people.createMcpUserRole(db, p, a)),
+  admin_role_delete: outsideWorkspace('Delete an app role (app admin)', { roleId: text }, ['roleId'], 'Delete an app role that no user holds (app admin only).', (db, p, a) => people.deleteMcpUserRole(db, p, a)),
+  admin_workspaces_list: outsideWorkspace('List every workspace (app admin)', { search: text, ...pageProps }, [], 'List all workspaces of the app, searchable by name (app admin only).', (db, p, a) => people.listMcpAdminWorkspaces(db, p, a)),
+  admin_mcp_keys_list: outsideWorkspace('List every MCP key (app admin)', { q: text, ...pageProps }, [], 'List MCP keys of all accounts, searchable by name or owner (app admin only).', (db, p, a) => people.listMcpAdminKeys(db, p, a)),
+  admin_mcp_key_revoke: outsideWorkspace('Revoke any MCP key (app admin)', { keyId: text }, ['keyId'], 'Revoke an MCP key of any account (app admin only).', (db, p, a) => people.revokeMcpAdminKey(db, p, a)),
+  sessions_list: outsideWorkspace('List your sessions', {}, [], 'List your own signed-in sessions: the web browsers and desktop apps. Tokens are never shown.', (db, p) => account.listMcpSessions(db, p)),
+  session_revoke: outsideWorkspace('Sign out one of your sessions', { sessionId: text }, ['sessionId'], 'Sign out one of your own sessions by its id from sessions_list. The MCP keys stay active.', (db, p, a) => account.revokeMcpSession(db, p, a.sessionId)),
+  me_name_set: outsideWorkspace('Change your name', { name: text }, ['name'], 'Change the name shown for your account in every workspace.', (db, p, a) => account.setMcpMyName(db, p, a.name)),
+  apps_list: inWorkspace('List the linked apps', {}, [], 'Read which DBDesign and Stitchkit projects this workspace is linked to, and whether you can use them.', (_db, p, a, ctx) => account.listMcpLinkedApps(ctx, p, a.workspaceId)),
+  app_projects_available: inWorkspace('List app projects to link', { app: { type: 'string', enum: ['dbdesign', 'stitchkit'] } }, ['app'], 'List projects of DBDesign or Stitchkit that are not linked to this workspace yet (owner only).', (_db, p, a, ctx) => account.listMcpAvailableAppProjects(ctx, p, a.workspaceId, a.app)),
+  app_project_link: inWorkspace('Link an app project', { app: { type: 'string', enum: ['dbdesign', 'stitchkit'] }, appProjectId: text }, ['app', 'appProjectId'], 'Link a DBDesign or Stitchkit project to this workspace (owner only). The project must be one your app account can open.', (_db, p, a, ctx) => account.linkMcpAppProject(ctx, p, a.workspaceId, a)),
+  app_project_unlink: inWorkspace('Unlink an app project', { linkId: text }, ['linkId'], 'Remove a link between this workspace and an app project (owner only). The app project itself is kept.', (_db, p, a, ctx) => account.unlinkMcpAppProject(ctx, p, a.workspaceId, a.linkId)),
+  workspace_dbdesign_create: inWorkspace('Create the workspace DBDesign project', { name: text }, ['name'], 'Create a DBDesign project for this workspace and link it (owner only).', (_db, p, a, ctx) => account.createMcpDbdesignWorkspace(ctx, p, a.workspaceId, a.name)),
+  workspace_dbdesign_trash: inWorkspace('Move the workspace DBDesign project to trash', {}, [], 'Soft delete the workspace DBDesign project (owner only). It can be restored with workspace_dbdesign_restore.', (_db, p, a, ctx) => account.setMcpDbdesignWorkspaceTrashed(ctx, p, a.workspaceId, 'workspace_dbdesign_trash')),
+  workspace_dbdesign_restore: inWorkspace('Restore the workspace DBDesign project', {}, [], 'Restore the workspace DBDesign project from trash (owner only).', (_db, p, a, ctx) => account.setMcpDbdesignWorkspaceTrashed(ctx, p, a.workspaceId, 'workspace_dbdesign_restore')),
   release_read: inWorkspace('Read a project release', { releaseId: text }, ['releaseId'], 'Read one release with its checklist items, Markdown releaseNotes, and full list of linked work issues.', (db, p, a) => readMcpRelease(db, p, a.workspaceId, a.releaseId)),
   release_save: inWorkspace(
     'Create or update a project release',

@@ -60,6 +60,7 @@ export const criterionTestCaseBody = z.strictObject({
   precondition: z.string().max(5000).optional(),
   steps: z.array(z.string().max(5000)).max(100),
   expected: z.array(z.string().max(5000)).max(100),
+  kind: z.enum(['positive', 'negative']).optional(),
 })
 export const issueCriteriaBody = z.strictObject({ numbers: z.array(z.number().int()).max(100) })
 
@@ -83,6 +84,9 @@ export const ticketBody = z.strictObject({
   openQuestions: z.string().max(10_000).optional(),
 })
 export const readinessOverrideBody = z.strictObject({ reason: z.string().max(500) })
+// The engineer's part of a ticket: where the work happens. Nothing else can be changed through it.
+export const ticketPlanBody = z.strictObject({ repo: z.string().max(200).optional(), codeFollow: z.string().max(2000).optional(), codeTouch: z.string().max(4000).optional() })
+export const epicUiDesignBody = z.strictObject({ title: z.string().max(1000), url: z.string().max(4000), note: z.string().max(1000).optional() })
 export const ticketDependenciesBody = z.strictObject({ refs: z.array(id).max(30) })
 
 export const rankBody = z.strictObject({ afterId: nullableId, beforeId: nullableId })

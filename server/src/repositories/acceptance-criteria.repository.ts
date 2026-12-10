@@ -31,6 +31,7 @@ export interface LinkedTestCase {
   id: string
   number: number
   title: string
+  kind: 'positive' | 'negative' | null
 }
 
 const columns = `a.id, a.epic_id AS "epicId", a.number, a.flow, a.title, a.given_text AS given, a.when_text AS "when", a.then_items AS "then", a.design_mapping AS "designMapping", a.status, a.struck_reason AS "struckReason", a.struck_at AS "struckAt", a.created_at AS "createdAt", a.updated_at AS "updatedAt"`
@@ -54,7 +55,17 @@ export async function listLinkedIssues(db: SQL, epicId: string): Promise<LinkedI
 }
 
 export async function listLinkedTestCases(db: SQL, epicId: string): Promise<LinkedTestCase[]> {
-  return db`SELECT t.ac_id AS "acId", t.id, t.number, t.title FROM story_test_cases t JOIN acceptance_criteria a ON a.id = t.ac_id WHERE a.epic_id = ${epicId} ORDER BY t.number`
+  return db`SELECT t.ac_id AS "acId", t.id, t.number, t.title, t.kind FROM story_test_cases t JOIN acceptance_criteria a ON a.id = t.ac_id WHERE a.epic_id = ${epicId} ORDER BY t.number`
+}
+
+// For the active criteria a task delivers: how many have no test case, and how many negative test cases they have.
+export async function issueTestCaseCoverage(db: SQL, issueId: string): Promise<{ criteriaWithoutTestCase: number; negativeTestCases: number }> {
+  const [row] = await db`SELECT
+      count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM story_test_cases t WHERE t.ac_id = a.id))::int AS "criteriaWithoutTestCase",
+      coalesce(sum((SELECT count(*) FROM story_test_cases t WHERE t.ac_id = a.id AND t.kind = 'negative')), 0)::int AS "negativeTestCases"
+    FROM issue_acceptance_criteria l JOIN acceptance_criteria a ON a.id = l.ac_id
+    WHERE l.issue_id = ${issueId} AND a.status = 'active'`
+  return row
 }
 
 // Locks the epic row, so two criteria added at the same moment never take the same number.
@@ -103,4 +114,11 @@ export async function replaceIssueCriteria(db: SQL, issueId: string, acIds: stri
 
 export async function listIssueCriteria(db: SQL, issueId: string): Promise<AcceptanceCriterionRow[]> {
   return db`SELECT ${db.unsafe(columns)} FROM issue_acceptance_criteria l JOIN acceptance_criteria a ON a.id = l.ac_id WHERE l.issue_id = ${issueId} ORDER BY a.number`
+}
+
+// The test cases of some criteria, in full, for the engineer who builds them.
+export async function listTestCasesOfCriteria(db: SQL, acIds: string[]) {
+  if (acIds.length === 0) return []
+  return db`SELECT t.ac_id AS "acId", t.number, t.kind, t.title, t.precondition, t.steps, t.expected FROM story_test_cases t
+    WHERE t.ac_id = ANY(ARRAY(SELECT jsonb_array_elements_text((${JSON.stringify(acIds)}::text)::jsonb))) ORDER BY t.number`
 }

@@ -63,7 +63,7 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
       await world.rejectsWith(() => createSprint(world.db, scope, world.as('dev'), sprintInput()), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => createSprint(world.db, scope, world.as('plain'), sprintInput()), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => createSprint(world.db, scope, world.as('viewer'), sprintInput()), 'ROLE_NOT_ALLOWED')
-      await world.rejectsWith(() => createSprint(world.db, scope, world.agent('pm'), sprintInput()), 'ISSUE_AGENT_FORBIDDEN')
+      await world.rejectsWith(() => createSprint(world.db, scope, world.agent('dev'), sprintInput()), 'ROLE_NOT_ALLOWED')
     })
 
     test('a sprint has a name and lasts from one day to four weeks', async () => {
@@ -169,12 +169,13 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
       await world.rejectsWith(() => removeSprintItem(world.db, scope, world.as('pm'), b.id, task.id), 'ISSUE_INPUT_INVALID')
     })
 
-    test('only the PM and the tech lead plan a sprint, and an AI agent key does not', async () => {
+    test('only the PM and the tech lead plan a sprint, and their agent keys do too', async () => {
       const scope = await freshProject()
       const sprint = await createSprint(world.db, scope, world.as('pm'), sprintInput())
       const task = await work(scope, 'task')
       await world.rejectsWith(() => addSprintItem(world.db, scope, world.as('dev'), sprint.id, task.id), 'ROLE_NOT_ALLOWED')
-      await world.rejectsWith(() => addSprintItem(world.db, scope, world.agent('pm'), sprint.id, task.id), 'ISSUE_AGENT_FORBIDDEN')
+      await world.rejectsWith(() => addSprintItem(world.db, scope, world.agent('dev'), sprint.id, task.id), 'ROLE_NOT_ALLOWED')
+      await addSprintItem(world.db, scope, world.agent('pm'), sprint.id, task.id)
       await world.rejectsWith(() => removeSprintItem(world.db, scope, world.as('qa'), sprint.id, task.id), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => addSprintItem(world.db, scope, world.as('pm'), randomUUID(), task.id), 'SPRINT_NOT_FOUND')
     })

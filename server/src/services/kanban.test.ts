@@ -97,11 +97,12 @@ describe.skipIf(!databaseEnabled)('kanban mode', () => {
       for (const status of ['done', 'nonsense', '']) await world.rejectsWith(() => setWipLimit(world.db, scope, pm(), status, 2), 'PROJECT_INPUT_INVALID')
     })
 
-    test('only the PM and the tech lead set limits, and an AI agent key does not', async () => {
+    test('only the PM and the tech lead set limits, also through their agent keys', async () => {
       const scope = await freshProject()
       await world.rejectsWith(() => setWipLimit(world.db, scope, world.as('plain'), 'in_progress', 2), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => setWipLimit(world.db, scope, world.as('viewer'), 'in_progress', 2), 'ROLE_NOT_ALLOWED')
-      await world.rejectsWith(() => setWipLimit(world.db, scope, world.agent('pm'), 'in_progress', 2), 'ISSUE_AGENT_FORBIDDEN')
+      await world.rejectsWith(() => setWipLimit(world.db, scope, world.agent('dev'), 'in_progress', 2), 'ROLE_NOT_ALLOWED')
+      await setWipLimit(world.db, scope, world.agent('pm'), 'in_progress', 2)
       await world.rejectsWith(() => listWipLimits(world.db, scope, world.as('outsider')), 'WORKSPACE_NOT_FOUND')
     })
   })

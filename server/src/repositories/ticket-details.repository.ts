@@ -9,9 +9,11 @@ export interface TicketDetailsRow extends TicketDetails {
   readinessOverrideBy?: string | null
   readinessOverrideAt?: Date | null
   readinessOverrideReason?: string
+  approvedBy?: string | null
+  approvedAt?: Date | null
 }
 
-const columns = `issue_id AS "issueId", epic_id AS "epicId", role_code AS "roleCode", ticket_seq AS "ticketSeq", repo, goal, scope, design_notes AS "designNotes", code_follow AS "codeFollow", code_touch AS "codeTouch", ticket_acs AS "ticketAcs", required_tests AS "requiredTests", out_of_scope AS "outOfScope", skills, size, uses_api AS "usesApi", open_questions AS "openQuestions", readiness_override_by AS "readinessOverrideBy", readiness_override_at AS "readinessOverrideAt", readiness_override_reason AS "readinessOverrideReason"`
+const columns = `issue_id AS "issueId", epic_id AS "epicId", role_code AS "roleCode", ticket_seq AS "ticketSeq", repo, goal, scope, design_notes AS "designNotes", code_follow AS "codeFollow", code_touch AS "codeTouch", ticket_acs AS "ticketAcs", required_tests AS "requiredTests", out_of_scope AS "outOfScope", skills, size, uses_api AS "usesApi", open_questions AS "openQuestions", readiness_override_by AS "readinessOverrideBy", readiness_override_at AS "readinessOverrideAt", readiness_override_reason AS "readinessOverrideReason", approved_by AS "approvedBy", approved_at AS "approvedAt"`
 
 export async function findTicketDetails(db: SQL, issueId: string): Promise<TicketDetailsRow | undefined> {
   const [row] = await db`SELECT ${db.unsafe(columns)} FROM issue_ticket_details WHERE issue_id = ${issueId}`
@@ -41,6 +43,14 @@ export async function setTicketReadinessOverride(db: SQL, issueId: string, by: s
   await db`UPDATE issue_ticket_details
     SET readiness_override_by = ${by}, readiness_override_at = now(), readiness_override_reason = ${reason}, updated_at = now()
     WHERE issue_id = ${issueId}`
+}
+
+export async function setTicketApproval(db: SQL, issueId: string, by: string): Promise<void> {
+  await db`UPDATE issue_ticket_details SET approved_by = ${by}, approved_at = now(), updated_at = now() WHERE issue_id = ${issueId}`
+}
+
+export async function clearTicketApproval(db: SQL, issueId: string): Promise<void> {
+  await db`UPDATE issue_ticket_details SET approved_by = NULL, approved_at = NULL, updated_at = now() WHERE issue_id = ${issueId}`
 }
 
 export async function clearTicketReadinessOverride(db: SQL, issueId: string): Promise<void> {

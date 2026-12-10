@@ -9,7 +9,7 @@ type Body = Record<string, any>
 
 const sections = (kind: 'spec' | 'design' | 'contract') => Object.fromEntries(EPIC_DOCUMENT_SECTIONS[kind].map((name) => [name, `${name} text`]))
 
-// CLOUD-001 PR 4: the agents of each role work through the standard flow over MCP, and people approve in the web app.
+// CLOUD-001 PR 4: the agents of each role work through the standard flow over MCP, approvals included; the web app does the same.
 describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
   let db: SQL
   let http: ReturnType<typeof createTestHttp>
@@ -18,9 +18,10 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
   let lead: TestAccount
   let dev: TestAccount
   let qa: TestAccount
+  let ux: TestAccount
   let workspaceId: string
   let projectId: string
-  const keys: Record<'pm' | 'lead' | 'dev' | 'qa', string> = { pm: '', lead: '', dev: '', qa: '' }
+  const keys: Record<'pm' | 'lead' | 'dev' | 'qa' | 'ux', string> = { pm: '', lead: '', dev: '', qa: '', ux: '' }
 
   const api = (method: string, path: string, body?: unknown) => http.call(method, `/api/workspaces/${workspaceId}/projects/${projectId}${path}`, { token: owner.token, body })
 
@@ -44,56 +45,73 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
     lead = await http.signUp('ms-lead')
     dev = await http.signUp('ms-dev')
     qa = await http.signUp('ms-qa')
+    ux = await http.signUp('ms-ux')
     workspaceId = await http.createWorkspace(owner, 'MCP standard')
-    for (const who of [pm, lead, dev, qa]) await http.inviteAndAccept(owner, workspaceId, who, 'editor')
+    for (const who of [pm, lead, dev, qa, ux]) await http.inviteAndAccept(owner, workspaceId, who, 'editor')
     const projects = await http.call('GET', `/api/workspaces/${workspaceId}/projects`, { token: owner.token })
     projectId = (projects.json.data as { projects: Array<{ id: string }> }).projects[0].id
     const members = `/api/workspaces/${workspaceId}/projects/${projectId}/members`
-    for (const [who, discipline] of [[pm, 'pm'], [lead, 'tech_lead'], [dev, 'backend'], [qa, 'qa']] as const) {
+    for (const [who, discipline] of [[pm, 'pm'], [lead, 'tech_lead'], [dev, 'backend'], [qa, 'qa'], [ux, 'ui_ux']] as const) {
       await http.call('POST', members, { token: owner.token, body: { userId: who.user.id, disciplines: [discipline] } })
     }
     keys.pm = await keyOf(pm, 'pm agent')
     keys.lead = await keyOf(lead, 'lead agent')
     keys.dev = await keyOf(dev, 'dev agent')
     keys.qa = await keyOf(qa, 'qa agent')
+    keys.ux = await keyOf(ux, 'ux agent')
   })
 
   afterAll(async () => {
     await db.close()
   })
 
-  const approve = async (documentId: string) => expect((await api('POST', `/issues/AUTH-001/documents/${documentId}/approve`)).status).toBe(200)
+  const approve = async (key: string, documentId: string) => expect((await call(key, 'epic_document_approve', { epicId: 'AUTH-001', documentId })).value.status).toBe('approved')
 
-  test('the whole flow: PM spec and criteria, tech lead design, contract and ticket, engineer sub-task, QA test case', async () => {
+  test('the whole flow: spec and criteria, UI design, tech design, contract, test cases, tickets, then the engineer starts', async () => {
     // PM agent: the epic, its spec, and two criteria.
     const epic = await call(keys.pm, 'issue_draft', { type: 'epic', title: 'Sign in', featurePrefix: 'AUTH' })
     expect(epic.value).toMatchObject({ featureCode: 'AUTH-001' })
-    await api('POST', `/issues/${epic.value.id}/publish`)
+    expect((await call(keys.pm, 'issue_publish', { issueId: epic.value.id })).value.publishedAt).not.toBeNull()
     const spec = await call(keys.pm, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'spec', sections: sections('spec'), clientRequestId: 'spec-1' })
     expect(spec.isError).toBe(false)
     for (const title of ['Signs up', 'Locked after failures']) {
       const added = await call(keys.pm, 'acceptance_criterion_add', { epicId: 'AUTH-001', flow: 'Sign in', title, given: 'rina@contoh.id', when: 'the user acts', then: ['the result shows'] })
       expect(added.isError).toBe(false)
     }
-    // An agent never approves: the owner does it in the web app.
-    await approve(spec.value.id)
+    // Each approval needs the role: the tech lead does not approve the spec.
+    expect((await call(keys.lead, 'epic_document_approve', { epicId: 'AUTH-001', documentId: spec.value.id })).value.code).toBe('ROLE_NOT_ALLOWED')
+    await approve(keys.pm, spec.value.id)
+
+    // UI/UX agent: the Stitchkit screens. Only the PM approves them.
+    const screen = await call(keys.ux, 'epic_ui_design_attach', { epicId: 'AUTH-001', title: 'Sign in screen', url: 'https://stitch.example/s/1', note: '390 and 1280', clientRequestId: 'ui-1' })
+    expect(screen.isError).toBe(false)
+    expect((await call(keys.ux, 'epic_ui_design_approve', { epicId: 'AUTH-001' })).value.code).toBe('ROLE_NOT_ALLOWED')
+    expect((await call(keys.pm, 'epic_ui_design_approve', { epicId: 'AUTH-001' })).value.approvedAt).not.toBeNull()
+    expect((await call(keys.dev, 'epic_ui_designs_read', { epicId: 'AUTH-001' })).value.designs).toHaveLength(1)
 
     // Tech lead agent: design with a mapping, then the contract.
     const design = await call(keys.lead, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'design', sections: sections('design') })
     expect(design.isError).toBe(false)
     expect((await call(keys.lead, 'acceptance_criterion_map', { epicId: 'AUTH-001', number: 1, entries: [{ repo: 'backend', component: 'POST /v1/auth/register', testLevel: 'integration' }] })).value.coverage.inDesign).toBe(true)
-    await approve(design.value.id)
+    await approve(keys.lead, design.value.id)
+    // A draft that should not go on is discarded, which makes room for a new one.
+    const wrong = await call(keys.lead, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'contract', sections: sections('contract') })
+    expect((await call(keys.lead, 'epic_document_discard', { epicId: 'AUTH-001', documentId: wrong.value.id })).value.status).toBe('discarded')
     const contract = await call(keys.lead, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'contract', sections: sections('contract') })
-    await approve(contract.value.id)
+    await approve(keys.lead, contract.value.id)
 
-    // Tech lead agent: two tickets, the second depending on the first.
+    // QA agent: a positive and a negative test case per criterion. The kind is required.
+    expect((await call(keys.qa, 'criterion_test_case_write', { epicId: 'AUTH-001', number: 1, title: 'Register', steps: ['send the form'], expected: ['201'] })).isError).toBe(true)
+    for (const [number, kind] of [[1, 'positive'], [1, 'negative'], [2, 'negative']] as const) {
+      const testCase = await call(keys.qa, 'criterion_test_case_write', { epicId: 'AUTH-001', number, kind, title: `${kind} ${number}`, steps: ['send the form'], expected: ['the result shows'] })
+      expect(testCase.value.coverage.hasTestCase).toBe(true)
+    }
+
+    // PM agent drafts the first ticket; the engineer fills the repo and code areas later.
     const ticketFields = {
-      repo: 'expenses-backend',
       goal: 'Sign up with email.',
       scope: 'Register endpoint.',
       designNotes: '201, 409 EMAIL_TAKEN.',
-      codeFollow: 'src/modules/expenses/',
-      codeTouch: 'src/modules/auth/',
       ticketAcs: [{ given: 'a new email', when: 'POST /v1/auth/register', then: ['201'] }],
       requiredTests: [
         { case: 'register succeeds', unhappy: false },
@@ -103,32 +121,39 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
       skills: ['api-endpoint'],
       size: 'M',
     }
-    const first = await call(keys.lead, 'ticket_draft', { epicId: 'AUTH-001', title: 'Register endpoint', role: 'backend', acNumbers: [1], ...ticketFields, clientRequestId: 'ticket-1' })
+    const first = await call(keys.pm, 'ticket_draft', { epicId: 'AUTH-001', title: 'Register endpoint', role: 'backend', acNumbers: [1], ...ticketFields, clientRequestId: 'ticket-1' })
     expect(first.value.issue.ticketCode).toBe('AUTH-001-BE-1')
-    expect(first.value.readiness).toEqual({ ready: true, failing: [], override: null, startable: true })
+    expect(first.value.readiness.failing.map((miss: Body) => miss.item)).toEqual([11])
     const second = await call(keys.lead, 'ticket_draft', { epicId: 'AUTH-001', title: 'Login endpoint', role: 'backend', acNumbers: [2], dependsOn: ['AUTH-001-BE-1'], ...ticketFields })
     expect(second.value.issue.ticketCode).toBe('AUTH-001-BE-2')
     // A dependency back the other way would close a loop.
     expect((await call(keys.lead, 'ticket_update', { ticketId: 'AUTH-001-BE-1', dependsOn: ['AUTH-001-BE-2'] })).value.code).toBe('ISSUE_INPUT_INVALID')
     const split = await call(keys.lead, 'ticket_update', { ticketId: 'AUTH-001-BE-2', size: 'L' })
-    expect(split.value.readiness.failing.map((miss: Body) => miss.item)).toEqual([8])
+    expect(split.value.readiness.failing.map((miss: Body) => miss.item)).toEqual([8, 11])
+    const overridden = await call(keys.lead, 'ticket_readiness_override', { ticketId: 'AUTH-001-BE-2', reason: 'Split after the demo' })
+    expect(overridden.value.readiness).toMatchObject({ startable: true, override: { reason: 'Split after the demo' } })
+    expect((await call(keys.lead, 'ticket_readiness_override_clear', { ticketId: 'AUTH-001-BE-2' })).value.readiness.override).toBeNull()
 
-    // The owner publishes the ticket and gives it to the developer.
-    await api('POST', `/issues/${first.value.issue.id}/publish`)
+    // The tech lead approves, publishes the ticket and gives it to the developer.
+    expect((await call(keys.pm, 'ticket_approve', { ticketId: 'AUTH-001-BE-1' })).value.code).toBe('ROLE_NOT_ALLOWED')
+    const approved = await call(keys.lead, 'ticket_approve', { ticketId: 'AUTH-001-BE-1' })
+    expect(approved.value.readiness).toMatchObject({ ready: true, startable: true, canStart: false, startMissing: ['repo', 'codeFollow', 'codeTouch'] })
+    await call(keys.lead, 'issue_publish', { issueId: first.value.issue.id })
     await api('PATCH', `/issues/${first.value.issue.id}`, { assigneeId: dev.user.id })
 
-    // Developer agent: reads the ticket, adds a step, moves it.
+    // Developer agent: reads the ticket with its UI design and test cases, cannot start before naming where the work goes.
     const read = await call(keys.dev, 'ticket_read', { ticketId: 'AUTH-001-BE-1' })
     expect(read.value.criteria.map((item: Body) => item.code)).toEqual(['AC1'])
     expect(read.value.contract).toMatchObject({ status: 'approved' })
+    expect(read.value.uiDesign.designs.map((item: Body) => item.title)).toEqual(['Sign in screen'])
+    expect(read.value.testCases.map((item: Body) => item.kind)).toEqual(['positive', 'negative'])
     const step = await call(keys.dev, 'subtask_add', { ticketId: 'AUTH-001-BE-1', title: 'Write the migration', clientRequestId: 'step-1' })
     expect(step.value).toMatchObject({ assigneeId: dev.user.id, role: null })
     expect(step.value.publishedAt).not.toBeNull()
+    expect((await call(keys.dev, 'subtask_update_status', { subtaskId: step.value.id, status: 'in_progress' })).value).toMatchObject({ code: 'TICKET_PLAN_MISSING', details: { startMissing: ['repo', 'codeFollow', 'codeTouch'] } })
+    const plan = await call(keys.dev, 'ticket_plan_save', { ticketId: 'AUTH-001-BE-1', repo: 'expenses-backend', codeFollow: 'src/modules/expenses/', codeTouch: 'src/modules/auth/' })
+    expect(plan.value.readiness).toMatchObject({ ready: true, canStart: true })
     expect((await call(keys.dev, 'subtask_update_status', { subtaskId: step.value.id, status: 'in_progress' })).isError).toBe(false)
-
-    // QA agent: a test case for criterion 1.
-    const testCase = await call(keys.qa, 'criterion_test_case_write', { epicId: 'AUTH-001', number: 1, title: 'Register', steps: ['send the form'], expected: ['201'] })
-    expect(testCase.value.coverage.hasTestCase).toBe(true)
   })
 
   test('a refused write tells the agent what to fix', async () => {
@@ -139,8 +164,8 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
     expect(blocked.value).toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'spec_draft' } })
   })
 
-  test('CLOUD-001 AC15: the PM key cannot draft tickets, and a developer key cannot write documents', async () => {
-    expect((await call(keys.pm, 'ticket_draft', { epicId: 'AUTH-001', title: 'x', role: 'backend' })).value.code).toBe('ROLE_NOT_ALLOWED')
+  test('CLOUD-001 AC15: a developer key cannot draft tickets or write documents', async () => {
+    expect((await call(keys.dev, 'ticket_draft', { epicId: 'AUTH-001', title: 'x', role: 'backend' })).value.code).toBe('ROLE_NOT_ALLOWED')
     expect((await call(keys.pm, 'planning_draft_task', { storyId: 'x', title: 'x', role: 'backend' })).value.code).toBe('PLANNING_NOT_FOUND')
     expect((await call(keys.dev, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'spec', sections: {} })).value.code).toBe('ROLE_NOT_ALLOWED')
   })

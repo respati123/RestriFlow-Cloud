@@ -68,11 +68,12 @@ describe.skipIf(!databaseEnabled)('project settings', () => {
     expect((await updateProjectSettings(world.db, scope, world.as('pm'), { key: original })).key).toBe(original)
   })
 
-  test('only the PM changes the settings, and an AI agent key does not', async () => {
+  test('only the PM changes the settings, also through the PM agent key', async () => {
     const scope = await freshProject(`ROL${letters()}`)
     await world.rejectsWith(() => updateProjectSettings(world.db, scope, world.as('lead'), { productGoal: 'x' }), 'ROLE_NOT_ALLOWED')
     await world.rejectsWith(() => updateProjectSettings(world.db, scope, world.as('plain'), { productGoal: 'x' }), 'ROLE_NOT_ALLOWED')
-    await world.rejectsWith(() => updateProjectSettings(world.db, scope, world.agent('pm'), { productGoal: 'x' }), 'ISSUE_AGENT_FORBIDDEN')
+    await world.rejectsWith(() => updateProjectSettings(world.db, scope, world.agent('lead'), { productGoal: 'x' }), 'ROLE_NOT_ALLOWED')
+    await updateProjectSettings(world.db, scope, world.agent('pm'), { productGoal: 'x' })
   })
 
   test('the mode and the goal are checked', async () => {

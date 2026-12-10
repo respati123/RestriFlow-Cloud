@@ -2,13 +2,14 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { EPIC_DOCUMENT_SECTIONS } from '@/models/epic-document'
 import { databaseEnabled } from '@/testing/database'
 import { type IssueWorld, openIssueWorld } from '@/testing/issue-world'
-import { addEpicCriterion, setIssueCriteria } from '@/services/acceptance-criteria'
+import { addCriterionTestCase, addEpicCriterion, listEpicCriteria, setIssueCriteria } from '@/services/acceptance-criteria'
 import { approveEpicDocument, createEpicDocument, listEpicDocuments, reviseEpicDocument } from '@/services/epic-documents'
 import { publishIssue } from '@/services/issue-backlog'
 import { addLink } from '@/services/issue-details'
 import { createIssue, getIssue, listIssuePage, updateIssue } from '@/services/issues'
 import { addSprintItem, createSprint, startSprint } from '@/services/sprints'
-import { getReadiness, getTicket, saveTicket } from '@/services/tickets'
+import { approveEpicUiDesign, attachEpicUiDesign } from '@/services/epic-ui-designs'
+import { approveTicket, clearReadinessOverride, getReadiness, getTicket, saveTicket, saveTicketPlan, setReadinessOverride, setTicketDependencies } from '@/services/tickets'
 
 const sections = (kind: 'spec' | 'design' | 'contract') => Object.fromEntries(EPIC_DOCUMENT_SECTIONS[kind].map((name) => [name, `${name} text`]))
 
@@ -43,23 +44,31 @@ describe.skipIf(!databaseEnabled)('tickets', () => {
   })
 
   // An epic whose spec (with one criterion), design and contract are approved.
-  const approvedEpic = async (prefix: string) => {
+  const approvedEpic = async (prefix: string, extraCriterion = false) => {
     const epic = await createIssue(world.db, world.scope, world.as('pm'), { type: 'epic', title: `Epic ${prefix}`, featurePrefix: prefix })
     await publishIssue(world.db, world.scope, world.as('pm'), epic.id)
     const spec = await createEpicDocument(world.db, world.scope, world.as('pm'), epic.id, { kind: 'spec', sections: sections('spec') })
     await addEpicCriterion(world.db, world.scope, world.as('pm'), epic.id, { title: 'Signs up', given: 'a new email', when: 'the user signs up', then: ['the home page opens'] })
+    if (extraCriterion) {
+      await addEpicCriterion(world.db, world.scope, world.as('pm'), epic.id, { title: 'Wrong password', given: 'rina@contoh.id exists', when: 'she signs in with a wrong password', then: ['"Email atau kata sandi salah" shows'] })
+    }
     await approveEpicDocument(world.db, world.scope, world.as('pm'), epic.id, spec.id)
+    await testCase(epic.id, 'positive')
+    await testCase(epic.id, 'negative')
     for (const kind of ['design', 'contract'] as const) {
       const document = await createEpicDocument(world.db, world.scope, world.as('lead'), epic.id, { kind, sections: sections(kind) })
       await approveEpicDocument(world.db, world.scope, world.as('lead'), epic.id, document.id)
     }
     return epic
   }
+  const testCase = (epicId: string, kind: 'positive' | 'negative', number = 1) =>
+    addCriterionTestCase(world.db, world.scope, world.as('qa'), epicId, number, { title: `${kind} case`, steps: ['Open sign up'], expected: ['It works as the criterion says'], kind })
   const newTask = async (epicId: string, title = 'Endpoint') => (await createIssue(world.db, world.scope, world.as('lead'), { type: 'task', title, parentId: epicId })).id
   const readyTicket = async (epicId: string, title = 'Endpoint') => {
     const id = await newTask(epicId, title)
     await setIssueCriteria(world.db, world.scope, world.as('lead'), id, [1])
-    return saveTicket(world.db, world.scope, world.as('lead'), id, complete)
+    await saveTicket(world.db, world.scope, world.as('lead'), id, complete)
+    return approveTicket(world.db, world.scope, world.as('lead'), id)
   }
 
   test('AC11: a partial ticket is saved as a draft and the readiness lists what is missing, by number', async () => {
@@ -68,16 +77,16 @@ describe.skipIf(!databaseEnabled)('tickets', () => {
     const draft = await saveTicket(world.db, world.scope, world.as('lead'), id, { role: 'backend', goal: 'Sign in works.' })
     expect(draft.details.goal).toBe('Sign in works.')
     expect(draft.readiness.ready).toBe(false)
-    expect(draft.readiness.failing.map((miss) => miss.item)).toEqual([1, 2, 5, 6, 7, 8])
+    expect(draft.readiness.failing.map((miss) => miss.item)).toEqual([1, 2, 5, 6, 7, 8, 11])
     expect(draft.readiness.failing[0].rule).toContain('Goal, scope')
   })
 
   test('AC12: a complete ticket is Ready, and size L always fails item 8', async () => {
     const epic = await approvedEpic('READY')
     const ticket = await readyTicket(epic.id)
-    expect(ticket.readiness).toEqual({ ready: true, failing: [], override: null, startable: true })
+    expect(ticket.readiness).toEqual({ ready: true, failing: [], override: null, startable: true, canStart: true, startMissing: [] })
     const split = await saveTicket(world.db, world.scope, world.as('lead'), ticket.issue.id, { size: 'L' })
-    expect(split.readiness.failing).toEqual([{ item: 8, rule: expect.any(String), reason: 'size L, split the ticket' }])
+    expect(split.readiness.failing.map((miss) => miss.reason)).toEqual(['size L, split the ticket', 'not approved by a tech lead'])
   })
 
   test('the size fills the points: S is 1, M is 3', async () => {
@@ -100,14 +109,89 @@ describe.skipIf(!databaseEnabled)('tickets', () => {
     expect((await listIssuePage(world.db, world.scope, world.as('pm'), { q: 'CODE-001-QA-9' }, { limit: 10, cursor: null })).items).toEqual([])
   })
 
-  test('only the tech lead writes ticket fields; an agent key drafts for its tech lead owner', async () => {
+  test('the PM or the tech lead drafts a ticket; an agent key drafts for its owner; others may not', async () => {
     const epic = await approvedEpic('WHO')
     const id = await newTask(epic.id)
-    await world.rejectsWith(() => saveTicket(world.db, world.scope, world.as('pm'), id, { goal: 'x' }), 'ROLE_NOT_ALLOWED')
+    expect((await saveTicket(world.db, world.scope, world.as('pm'), id, { goal: 'by pm' })).details.goal).toBe('by pm')
     await world.rejectsWith(() => saveTicket(world.db, world.scope, world.as('dev'), id, { goal: 'x' }), 'ROLE_NOT_ALLOWED')
-    expect((await saveTicket(world.db, world.scope, world.agent('lead'), id, { goal: 'by agent' })).details.goal).toBe('by agent')
+    expect((await saveTicket(world.db, world.scope, world.agent('pm'), id, { goal: 'by agent' })).details.goal).toBe('by agent')
     const loose = await createIssue(world.db, world.scope, world.as('lead'), { type: 'task', title: 'No epic' })
     await world.rejectsWith(() => saveTicket(world.db, world.scope, world.as('lead'), loose.id, { goal: 'x' }), 'ISSUE_INPUT_INVALID')
+  })
+
+  test('item 11: only the tech lead approves, also through an agent key, and a change to what the ticket delivers takes the approval away', async () => {
+    const epic = await approvedEpic('APPR')
+    const id = await newTask(epic.id)
+    await setIssueCriteria(world.db, world.scope, world.as('lead'), id, [1])
+    await saveTicket(world.db, world.scope, world.as('pm'), id, complete)
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), id)).failing.map((miss) => miss.item)).toEqual([11])
+    await world.rejectsWith(() => approveTicket(world.db, world.scope, world.as('pm'), id), 'ROLE_NOT_ALLOWED')
+    await world.rejectsWith(() => approveTicket(world.db, world.scope, world.agent('pm'), id), 'ROLE_NOT_ALLOWED')
+    expect((await approveTicket(world.db, world.scope, world.agent('lead'), id)).readiness.ready).toBe(true)
+    expect((await saveTicket(world.db, world.scope, world.as('pm'), id, { scope: complete.scope })).readiness.ready).toBe(true)
+    expect((await saveTicket(world.db, world.scope, world.as('pm'), id, { scope: 'Register, login and logout.' })).readiness.failing.map((miss) => miss.item)).toEqual([11])
+  })
+
+  test('the tech lead overrides readiness with a reason, also through an agent key, and clears it', async () => {
+    const epic = await approvedEpic('OVR')
+    const id = await newTask(epic.id)
+    await saveTicket(world.db, world.scope, world.as('lead'), id, complete)
+    await world.rejectsWith(() => setReadinessOverride(world.db, world.scope, world.agent('pm'), id, 'Hotfix'), 'ROLE_NOT_ALLOWED')
+    const overridden = await setReadinessOverride(world.db, world.scope, world.agent('lead'), id, 'Hotfix for the outage')
+    expect(overridden.readiness).toMatchObject({ ready: false, startable: true, override: { reason: 'Hotfix for the outage' } })
+    expect((await clearReadinessOverride(world.db, world.scope, world.agent('lead'), id)).readiness.override).toBeNull()
+  })
+
+  test('the PM links criteria and dependencies; other criteria or dependencies take the approval away', async () => {
+    const epic = await approvedEpic('LINK', true)
+    await testCase(epic.id, 'negative', 2)
+    const ticket = await readyTicket(epic.id)
+    const other = await newTask(epic.id, 'Other')
+    await setIssueCriteria(world.db, world.scope, world.as('pm'), ticket.issue.id, [1])
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), ticket.issue.id)).ready).toBe(true)
+    await setIssueCriteria(world.db, world.scope, world.as('pm'), ticket.issue.id, [1, 2])
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), ticket.issue.id)).failing.map((miss) => miss.item)).toEqual([11])
+    await approveTicket(world.db, world.scope, world.as('lead'), ticket.issue.id)
+    await setTicketDependencies(world.db, world.scope, world.as('pm'), ticket.issue.id, [other])
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), ticket.issue.id)).failing.map((miss) => miss.item)).toEqual([11])
+    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('dev'), ticket.issue.id, [1]), 'ROLE_NOT_ALLOWED')
+  })
+
+  test('item 10: the linked criteria need test cases, one of them negative', async () => {
+    const epic = await approvedEpic('CASES', true)
+    const ticket = await readyTicket(epic.id)
+    await setIssueCriteria(world.db, world.scope, world.as('lead'), ticket.issue.id, [1, 2])
+    await approveTicket(world.db, world.scope, world.as('lead'), ticket.issue.id)
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), ticket.issue.id)).failing).toEqual([{ item: 10, rule: expect.any(String), reason: '1 linked criteria without a test case' }])
+    await testCase(epic.id, 'negative', 2)
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), ticket.issue.id)).ready).toBe(true)
+    const listed = await listEpicCriteria(world.db, world.scope, world.as('fe'), epic.id)
+    expect(listed.criteria.map((criterion) => criterion.testCases.map((item) => item.kind))).toEqual([['positive', 'negative'], ['negative']])
+  })
+
+  test('item 3: a frontend ticket waits for the UI design the PM approved', async () => {
+    const epic = await approvedEpic('UIDS')
+    const ticket = await readyTicket(epic.id)
+    const web = await saveTicket(world.db, world.scope, world.as('lead'), ticket.issue.id, { role: 'frontend' })
+    expect(web.readiness.failing.map((miss) => miss.reason)).toEqual(['UI design not approved', 'not approved by a tech lead'])
+    await approveTicket(world.db, world.scope, world.as('lead'), ticket.issue.id)
+    await attachEpicUiDesign(world.db, world.scope, world.as('ux'), epic.id, { title: 'Sign up screen', url: 'https://stitch.example/s/1', note: 'mobile and desktop' })
+    await approveEpicUiDesign(world.db, world.scope, world.as('pm'), epic.id)
+    expect((await getReadiness(world.db, world.scope, world.as('lead'), ticket.issue.id)).ready).toBe(true)
+  })
+
+  test('the engineer names the repo and code areas before starting, without taking the approval away', async () => {
+    const epic = await approvedEpic('PLAN')
+    const id = await newTask(epic.id)
+    await setIssueCriteria(world.db, world.scope, world.as('lead'), id, [1])
+    await saveTicket(world.db, world.scope, world.as('lead'), id, { ...complete, repo: '', codeFollow: '', codeTouch: '' })
+    await updateIssue(world.db, world.scope, world.as('lead'), id, { assigneeId: world.people.dev })
+    const approved = await approveTicket(world.db, world.scope, world.as('lead'), id)
+    expect(approved.readiness).toMatchObject({ ready: true, startable: true, canStart: false, startMissing: ['repo', 'codeFollow', 'codeTouch'] })
+    await world.rejectsWith(() => saveTicketPlan(world.db, world.scope, world.as('qa'), id, { repo: 'x' }), 'ROLE_NOT_ALLOWED')
+    const planned = await saveTicketPlan(world.db, world.scope, world.as('dev'), id, { repo: 'expenses-backend', codeFollow: 'src/modules/expenses/', codeTouch: 'src/modules/auth/', goal: 'ignored' })
+    expect(planned.details.goal).toBe(complete.goal)
+    expect(planned.readiness).toMatchObject({ ready: true, canStart: true, startMissing: [] })
   })
 
   test('readiness follows the documents: a stale design takes the ticket back out of Ready', async () => {
@@ -146,6 +230,7 @@ describe.skipIf(!databaseEnabled)('tickets', () => {
       details: { issues: [expect.objectContaining({ issue: ready.issue.key })] },
     })
     await saveTicket(world.db, world.scope, world.as('lead'), ready.issue.id, { size: 'M' })
+    await approveTicket(world.db, world.scope, world.as('lead'), ready.issue.id)
     expect((await startSprint(world.db, world.scope, world.as('pm'), sprint.id)).status).toBe('active')
   })
 

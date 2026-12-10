@@ -61,7 +61,7 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
     expect((await create('lead', epic, 'contract')).sourceDocumentId).toBe(design.id)
   })
 
-  test('AC4: the PM writes and approves the spec, the tech lead the design and contract, and an agent key approves nothing', async () => {
+  test('AC4: the PM writes and approves the spec, the tech lead the design and contract, and an agent key acts with the role of its owner', async () => {
     const epic = await newEpic('ROLE')
     // Published, so a developer sees the epic and the refusal is about the role, not about a hidden draft.
     await publishIssueForTest(world, epic)
@@ -69,8 +69,8 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
     await world.rejectsWith(() => create('dev', epic, 'spec'), 'ROLE_NOT_ALLOWED')
     const spec = await create('pm', epic, 'spec')
     await world.rejectsWith(() => approve('lead', epic, spec.id), 'ROLE_NOT_ALLOWED')
-    await world.rejectsWith(() => approveEpicDocument(world.db, world.scope, world.agent('pm'), epic, spec.id), 'ISSUE_AGENT_FORBIDDEN')
-    await approve('pm', epic, spec.id)
+    await world.rejectsWith(() => approveEpicDocument(world.db, world.scope, world.agent('lead'), epic, spec.id), 'ROLE_NOT_ALLOWED')
+    expect((await approveEpicDocument(world.db, world.scope, world.agent('pm'), epic, spec.id)).approvedBy).toBe(world.people.pm)
     await world.rejectsWith(() => create('pm', epic, 'design'), 'ROLE_NOT_ALLOWED')
     // An agent key drafts for its owner, the tech lead approves.
     const design = await createEpicDocument(world.db, world.scope, world.agent('lead'), epic, { kind: 'design', sections: sections('design') })
@@ -108,7 +108,7 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
     const epic = await newEpic('ONE')
     const spec = await create('pm', epic, 'spec')
     await world.rejectsWith(() => create('pm', epic, 'spec'), 'PLANNING_CONFLICT')
-    await discardEpicDocument(world.db, world.scope, world.as('pm'), epic, spec.id)
+    await discardEpicDocument(world.db, world.scope, world.agent('pm'), epic, spec.id)
     expect((await create('pm', epic, 'spec')).id).not.toBe(spec.id)
   })
 
