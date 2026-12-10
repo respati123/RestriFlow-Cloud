@@ -1,9 +1,14 @@
 // The desktop app sends the custom-scheme address it registered. Only that exact address is accepted.
 const desktopSignInRedirect = 'api-docs://auth/finish'
 
+// The command line listens on 127.0.0.1 for the browser to come back to. Only that exact shape is accepted.
+const loopbackRedirect = /^http:\/\/127\.0\.0\.1:(\d{4,5})\/callback$/
+
 export interface DesktopLoginRequest {
   state: string
   publicKey: string
+  redirect: string
+  client: 'desktop' | 'cli'
   valid: boolean
 }
 
@@ -12,15 +17,19 @@ export function readDesktopLoginRequest(search: string): DesktopLoginRequest | n
   const state = params.get('desktopLoginState')
   if (state === null) return null
   const publicKey = params.get('pk') ?? ''
+  const redirect = params.get('redirect') ?? ''
+  const loopback = loopbackRedirect.test(redirect)
   return {
     state,
     publicKey,
-    valid: state !== '' && publicKey !== '' && params.get('redirect') === desktopSignInRedirect,
+    redirect,
+    client: loopback ? 'cli' : 'desktop',
+    valid: state !== '' && publicKey !== '' && (redirect === desktopSignInRedirect || loopback),
   }
 }
 
-export function desktopSignInLink(state: string, box: string): string {
-  const link = new URL(desktopSignInRedirect)
+export function desktopSignInLink(state: string, box: string, redirect = desktopSignInRedirect): string {
+  const link = new URL(redirect)
   link.searchParams.set('state', state)
   link.searchParams.set('box', box)
   return link.toString()

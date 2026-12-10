@@ -10,8 +10,8 @@ export function useDesktopLoginViewModel() {
   const approve = useMutation({
     mutationFn: async () => {
       if (!request?.valid) throw new Error('This sign-in request is incomplete or not from the desktop app.')
-      const box = await portalService.approveDesktopLogin(request.publicKey)
-      return desktopSignInLink(request.state, box)
+      const box = await portalService.approveDesktopLogin(request.publicKey, request.client)
+      return desktopSignInLink(request.state, box, request.redirect)
     },
     onSuccess: (link) => {
       window.location.href = link

@@ -17,6 +17,7 @@ import type {
   EpicDocumentKind,
   EpicDocuments,
   EpicTickets,
+  EpicUiDesigns,
   Issue,
   IssueActivityEvent,
   IssueType,
@@ -264,6 +265,39 @@ export const projectService = {
     data<{ dependsOn: string[] }>(
       await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/dependencies`, 'PUT', { refs }),
     ).dependsOn,
+
+  approveTicket: async (workspaceId: string, projectId: string, ref: string) =>
+    data<{ ticket: Ticket }>(
+      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket-approval`, 'POST'),
+    ).ticket,
+
+  saveTicketPlan: async (
+    workspaceId: string,
+    projectId: string,
+    ref: string,
+    input: Pick<TicketDetails, 'repo' | 'codeFollow' | 'codeTouch'>,
+  ) =>
+    data<{ ticket: Ticket }>(
+      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket-plan`, 'PUT', input),
+    ).ticket,
+
+  epicUiDesigns: async (workspaceId: string, projectId: string, epicRef: string) =>
+    data<EpicUiDesigns>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/ui-designs`)),
+
+  attachEpicUiDesign: async (
+    workspaceId: string,
+    projectId: string,
+    epicRef: string,
+    input: { title: string; url: string; note?: string },
+  ) =>
+    data<EpicUiDesigns>(
+      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/ui-designs`, 'POST', input),
+    ),
+
+  approveEpicUiDesign: async (workspaceId: string, projectId: string, epicRef: string) =>
+    data<EpicUiDesigns>(
+      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/ui-designs/approval`, 'POST'),
+    ),
 
   setReadinessOverride: async (workspaceId: string, projectId: string, ref: string, reason: string) =>
     data<{ ticket: Ticket }>(

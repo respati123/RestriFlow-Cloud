@@ -165,8 +165,8 @@ export const portalService = {
   cancelUserInvite: (inviteId: string) => request(`/api/admin/user-invites/${encodeURIComponent(inviteId)}`, 'DELETE'),
 
   // The desktop's public key seals the session, so only that desktop app can open the returned box.
-  approveDesktopLogin: async (publicKey: string) =>
-    data<{ box: string }>(await request('/api/desktop-login/approve', 'POST', { publicKey })).box,
+  approveDesktopLogin: async (publicKey: string, client: 'desktop' | 'cli' = 'desktop') =>
+    data<{ box: string }>(await request('/api/desktop-login/approve', 'POST', { publicKey, client })).box,
 
   syncEventsTicket: async () => data<{ ticket: string }>(await request('/api/sync/events-ticket', 'POST')).ticket,
 }

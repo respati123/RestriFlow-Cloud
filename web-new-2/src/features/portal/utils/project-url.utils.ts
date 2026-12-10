@@ -1,7 +1,7 @@
 import type { ProjectMode, ProjectReportTab } from '../models/portal.model'
 import type { ProjectSubTab } from './project-issues.utils'
 
-export type EpicDetailTab = 'spec' | 'criteria' | 'design' | 'contract' | 'tickets'
+export type EpicDetailTab = 'spec' | 'criteria' | 'ui' | 'design' | 'contract' | 'tickets'
 export type EpicRailTab = 'pipeline' | 'criteria' | 'discussion'
 
 export type ProjectBreadcrumbAction =
@@ -60,7 +60,7 @@ const VALID_VIEWS = new Set<ProjectSubTab>([
   'settings',
 ])
 
-const VALID_EPIC_TABS = new Set<EpicDetailTab>(['spec', 'criteria', 'design', 'contract', 'tickets'])
+const VALID_EPIC_TABS = new Set<EpicDetailTab>(['spec', 'criteria', 'ui', 'design', 'contract', 'tickets'])
 
 const VALID_RAIL_TABS = new Set<EpicRailTab>(['pipeline', 'criteria', 'discussion'])
 
@@ -141,6 +141,7 @@ const SUB_TAB_LABEL_KEY: Record<ProjectSubTab, string> = {
 const EPIC_TAB_LABEL_KEY: Record<EpicDetailTab, string> = {
   spec: 'projects.epicTabs.spec',
   criteria: 'projects.epicTabs.criteria',
+  ui: 'projects.epicTabs.ui',
   design: 'projects.epicTabs.design',
   contract: 'projects.epicTabs.contract',
   tickets: 'projects.epicTabs.tickets',

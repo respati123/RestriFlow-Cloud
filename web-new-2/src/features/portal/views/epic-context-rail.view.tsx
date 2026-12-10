@@ -20,7 +20,13 @@ import {
   type Issue,
   type MemberOption,
 } from '../models/portal.model'
-import { computeEpicNextStep, type GateVisualState, gateStateForDocument } from '../utils/epic-workflow.utils'
+import {
+  computeEpicNextStep,
+  type GateVisualState,
+  gateStateForDocument,
+  testCaseCoverage,
+  uiGateState,
+} from '../utils/epic-workflow.utils'
 import { computeEpicProgress } from '../utils/project-issues.utils'
 import type { EpicDetailTab, EpicRailTab } from '../utils/project-url.utils'
 import { docBadgeClass } from './epic-documents.view'
@@ -68,12 +74,16 @@ export function EpicContextRail({
     documents: docsData,
     criteria,
     tickets,
+    uiDesigns: ep.uiDesigns.data,
     isPm: vm.isPm,
     isTechLead: vm.isTechLead,
+    isUiUx: vm.isUiUx,
+    isQa: vm.isQa,
   })
 
-  const ownerBadgeLabel =
-    nextStep.owner === 'pm' ? t('projects.docOwner.pm') : nextStep.owner === 'tech_lead' ? t('projects.docOwner.tech_lead') : t('nav.team')
+  const ownerBadgeLabel = nextStep.owner === 'team' ? t('nav.team') : t(`projects.docOwner.${nextStep.owner}`)
+  const uiGate = uiGateState(ep.uiDesigns.data)
+  const cases = testCaseCoverage(criteria)
 
   const progress = computeEpicProgress(epic.id, vm.allWorkIssues)
   const startableCount = tickets.filter((item) => item.readiness.startable).length
@@ -86,8 +96,8 @@ export function EpicContextRail({
 
   const docStages: Array<{ kind: EpicDocumentKind; number: number; title: string }> = [
     { kind: 'spec', number: 1, title: t('projects.epicTabs.spec') },
-    { kind: 'design', number: 2, title: t('projects.epicTabs.design') },
-    { kind: 'contract', number: 3, title: t('projects.epicTabs.contract') },
+    { kind: 'design', number: 3, title: t('projects.epicTabs.design') },
+    { kind: 'contract', number: 4, title: t('projects.epicTabs.contract') },
   ]
 
   const openMapDialog = (ac: AcceptanceCriterion) => {
@@ -172,7 +182,7 @@ export function EpicContextRail({
                 const canAuthor = EPIC_DOCUMENT_OWNER[step.kind] === 'pm' ? vm.isPm : vm.isTechLead
                 const statusLabel = t(`projects.docStatus.${gate}`)
 
-                return (
+                const row = (
                   <ProjectStack
                     key={step.kind}
                     className={`rounded-md border p-2 transition-colors duration-150 ${
@@ -215,7 +225,67 @@ export function EpicContextRail({
                     </ProjectRow>
                   </ProjectStack>
                 )
+                if (step.kind !== 'spec') return row
+                return [
+                  row,
+                  <ProjectStack
+                    key="ui"
+                    className={`rounded-md border p-2 transition-colors duration-150 ${
+                      vm.epicDetailTab === 'ui' ? 'border-primary/40 bg-selected/60' : 'border-border/70 hover:bg-accent/40'
+                    }`}
+                    data-testid="epic-pipeline-step-ui"
+                  >
+                    <ProjectRow className="cursor-pointer justify-between gap-2" onClick={() => onSelectTab('ui')}>
+                      <ProjectRow className="min-w-0 gap-2">
+                        <StageGateIcon state={uiGate} />
+                        <ProjectText className="truncate text-xs font-medium text-foreground">{`2. ${t('projects.epicTabs.ui')}`}</ProjectText>
+                      </ProjectRow>
+                      <Badge
+                        variant="outline"
+                        className={`shrink-0 text-xs font-normal ${docBadgeClass(uiGate === 'empty' ? 'blocked' : uiGate, uiGate === 'stale')}`}
+                      >
+                        {t(`projects.docStatus.${uiGate}`)}
+                      </Badge>
+                    </ProjectRow>
+                    <ProjectRow className="mt-1 justify-between gap-2 pl-5">
+                      <ProjectText className="text-xs text-muted-foreground">{t('projects.pipeline.uiOwner')}</ProjectText>
+                      {vm.isPm && (uiGate === 'draft' || uiGate === 'stale') && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 cursor-pointer bg-card px-2 text-xs"
+                          disabled={ep.approveUiDesign.isPending}
+                          onClick={() => ep.approveUiDesign.mutate()}
+                          data-testid="epic-rail-approve-ui"
+                        >
+                          {t('projects.approveDocument')}
+                        </Button>
+                      )}
+                    </ProjectRow>
+                  </ProjectStack>,
+                ]
               })}
+
+              <ProjectStack
+                className={`cursor-pointer rounded-md border p-2 transition-colors duration-150 ${
+                  vm.epicDetailTab === 'criteria' ? 'border-primary/40 bg-selected/60' : 'border-border/70 hover:bg-accent/40'
+                }`}
+                onClick={() => onSelectTab('criteria')}
+                data-testid="epic-pipeline-step-test-cases"
+              >
+                <ProjectRow className="justify-between gap-2">
+                  <ProjectRow className="min-w-0 gap-2">
+                    <StageGateIcon state={cases.done ? 'approved' : cases.covered > 0 ? 'draft' : 'empty'} />
+                    <ProjectText className="truncate text-xs font-medium text-foreground">{`5. ${t('projects.pipeline.testCasesStep')}`}</ProjectText>
+                  </ProjectRow>
+                  <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
+                    {t('projects.pipeline.testCasesCount', { covered: cases.covered, total: cases.total })}
+                  </Badge>
+                </ProjectRow>
+                <ProjectText className="mt-1 pl-5 text-xs text-muted-foreground">
+                  {cases.total > 0 && !cases.negative ? t('projects.pipeline.testCasesNoNegative') : t('projects.docOwner.qa')}
+                </ProjectText>
+              </ProjectStack>
 
               <ProjectStack
                 className={`cursor-pointer rounded-md border p-2 transition-colors duration-150 ${
@@ -230,7 +300,7 @@ export function EpicContextRail({
                       state={tickets.length > 0 && startableCount === tickets.length ? 'approved' : tickets.length > 0 ? 'draft' : 'empty'}
                     />
                     <ProjectText className="truncate text-xs font-medium text-foreground">
-                      {`4. ${t('projects.pipeline.ticketsStep')}`}
+                      {`6. ${t('projects.pipeline.ticketsStep')}`}
                     </ProjectText>
                   </ProjectRow>
                   <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">

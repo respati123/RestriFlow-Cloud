@@ -29,6 +29,13 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     staleTime: 15000,
   })
 
+  const uiDesigns = useQuery({
+    queryKey: portalKeys.epicUiDesigns(workspaceId, projectId, epicId),
+    queryFn: () => projectService.epicUiDesigns(workspaceId, projectId, epicId),
+    enabled: active,
+    staleTime: 15000,
+  })
+
   const comments = useQuery({
     queryKey: portalKeys.issueComments(workspaceId, 'epic', epicId),
     queryFn: () => projectService.issueComments(workspaceId, 'epic', epicId),
@@ -41,6 +48,7 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
       client.invalidateQueries({ queryKey: portalKeys.epicDocuments(workspaceId, projectId, epicId) }),
       client.invalidateQueries({ queryKey: portalKeys.epicCriteria(workspaceId, projectId, epicId) }),
       client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicId) }),
+      client.invalidateQueries({ queryKey: portalKeys.epicUiDesigns(workspaceId, projectId, epicId) }),
       client.invalidateQueries({ queryKey: portalKeys.projectBacklog(workspaceId, projectId) }),
       client.invalidateQueries({ queryKey: portalKeys.projectIssues(workspaceId, projectId, 'all') }),
       client.invalidateQueries({ queryKey: portalKeys.projectEpics(workspaceId, projectId) }),
@@ -166,6 +174,19 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     },
   })
 
+  const attachUiDesign = useMutation({
+    meta: { success: 'toast.uiDesignAttached' },
+    mutationFn: (payload: { title: string; url: string; note?: string }) =>
+      projectService.attachEpicUiDesign(workspaceId, projectId, epicId, payload),
+    onSuccess: invalidateEpic,
+  })
+
+  const approveUiDesign = useMutation({
+    meta: { success: 'toast.uiDesignApproved' },
+    mutationFn: () => projectService.approveEpicUiDesign(workspaceId, projectId, epicId),
+    onSuccess: invalidateEpic,
+  })
+
   const clearReadinessOverride = useMutation({
     meta: { success: 'toast.overrideCleared' },
     mutationFn: (ref: string) => projectService.clearReadinessOverride(workspaceId, projectId, ref),
@@ -179,6 +200,7 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     documents,
     criteria,
     tickets,
+    uiDesigns,
     comments,
     createDocument,
     reviseDocument,
@@ -192,6 +214,8 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     createTicketTask,
     setReadinessOverride,
     clearReadinessOverride,
+    attachUiDesign,
+    approveUiDesign,
   }
 }
 
