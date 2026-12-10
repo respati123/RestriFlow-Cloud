@@ -40,3 +40,11 @@ describe('admin error codes', () => {
     expect(errorDefinitions[code].status).toBe(status)
   })
 })
+
+describe('ticket error codes', () => {
+  test('TICKET_PLAN_MISSING uses status 409 and names ticket_plan_save in both languages', () => {
+    expect(errorDefinitions.TICKET_PLAN_MISSING.status).toBe(409)
+    expect(messages.en.TICKET_PLAN_MISSING).toContain('ticket_plan_save')
+    expect(messages.id.TICKET_PLAN_MISSING).toContain('ticket_plan_save')
+  })
+})

@@ -21,6 +21,7 @@ import type {
   ProjectMode,
   ProjectReportTab,
   PublishReleaseInput,
+  TicketDetails,
   TicketRole,
   UpdateIssueInput,
   UpdateProductFlowInput,
@@ -317,6 +318,8 @@ export function useProjectsViewModel(input: {
   const isPm = !isViewer && (isOwner || myDisciplines.includes('pm'))
   const isTechLead = !isViewer && (isOwner || myDisciplines.includes('tech_lead'))
   const isApprover = isPm || isTechLead
+  const isUiUx = !isViewer && myDisciplines.includes('ui_ux')
+  const isQa = !isViewer && myDisciplines.includes('qa')
 
   const invalidateProjectData = async () => {
     await Promise.all([
@@ -776,6 +779,27 @@ export function useProjectsViewModel(input: {
     },
   })
 
+  const ticketMutationDone = async (ref: string) => {
+    await invalidateProjectData()
+    await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, ref) })
+    if (epicFilter !== 'all') {
+      await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
+    }
+  }
+
+  const approveTicket = useMutation({
+    meta: { success: 'toast.ticketApproved' },
+    mutationFn: (ref: string) => projectService.approveTicket(workspaceId, projectId, ref),
+    onSuccess: (_data, ref) => ticketMutationDone(ref),
+  })
+
+  const saveTicketPlan = useMutation({
+    meta: { success: 'toast.ticketPlanSaved' },
+    mutationFn: ({ ref, plan }: { ref: string; plan: Pick<TicketDetails, 'repo' | 'codeFollow' | 'codeTouch'> }) =>
+      projectService.saveTicketPlan(workspaceId, projectId, ref, plan),
+    onSuccess: (_data, variables) => ticketMutationDone(variables.ref),
+  })
+
   const createProductFlow = useMutation({
     meta: { success: 'toast.flowCreated' },
     mutationFn: (input: CreateProductFlowInput) => projectService.createProductFlow(workspaceId, projectId, input),
@@ -938,6 +962,8 @@ export function useProjectsViewModel(input: {
     isOwner,
     isPm,
     isTechLead,
+    isUiUx,
+    isQa,
     isApprover,
     projects,
     projectList,
@@ -1082,6 +1108,8 @@ export function useProjectsViewModel(input: {
     setWipLimit,
     setReadinessOverride,
     clearReadinessOverride,
+    approveTicket,
+    saveTicketPlan,
     addChecklistItem,
     toggleChecklistItem,
     deleteChecklistItem,

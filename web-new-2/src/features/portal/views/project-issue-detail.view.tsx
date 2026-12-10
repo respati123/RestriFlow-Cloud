@@ -38,7 +38,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { issueTypeTone, priorityTone, roleTone, statusTone, toneChip, toneText } from '@/components/ui/tone'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import type { Issue, IssuePriority, IssueStatus, MemberOption, StoryPoints } from '../models/portal.model'
+import type { Issue, IssuePriority, IssueStatus, MemberOption, StoryPoints, Ticket } from '../models/portal.model'
 import { STORY_POINTS } from '../models/portal.model'
 import { agentBrief } from '../utils/agent-brief.utils'
 import { ReadinessBadge } from './epic-tickets.view'
@@ -232,6 +232,71 @@ function ReadinessOverrideDialogBody({ issueId, vm, onClose }: { issueId: string
 
 // Files picked here stay on this screen only. shortcut: there is no upload endpoint yet, so tiles are a preview and are
 // cleared when the panel closes; wire them to the attachment API when it exists.
+// The engineer who takes the ticket names where the work goes; it does not change what the ticket delivers.
+function TicketPlanSection({ ticket, vm }: { ticket: Ticket; vm: ProjectsViewModel }) {
+  const { t } = useTranslation()
+  const canEdit = vm.isTechLead || (!!vm.currentUserId && ticket.issue.assigneeId === vm.currentUserId)
+  const [plan, setPlan] = useState({
+    repo: ticket.details.repo,
+    codeFollow: ticket.details.codeFollow,
+    codeTouch: ticket.details.codeTouch,
+  })
+  const changed =
+    plan.repo !== ticket.details.repo || plan.codeFollow !== ticket.details.codeFollow || plan.codeTouch !== ticket.details.codeTouch
+  const fields = [
+    { key: 'repo', label: t('projects.ticketPlan.repo') },
+    { key: 'codeFollow', label: t('projects.ticketPlan.codeFollow') },
+    { key: 'codeTouch', label: t('projects.ticketPlan.codeTouch') },
+  ] as const
+
+  return (
+    <ProjectStack className="gap-2 border-t border-border pt-2.5" data-testid="project-detail-ticket-plan">
+      <ProjectText className="text-xs/4 font-medium text-muted-foreground">{t('projects.ticketPlan.title')}</ProjectText>
+      {ticket.readiness.startMissing.length > 0 && (
+        <FieldDescription className={cn('text-xs/4', toneText.amber)}>{t('projects.ticketPlan.missing')}</FieldDescription>
+      )}
+      {fields.map((field) => (
+        <Field key={field.key} className="gap-1">
+          <FieldLabel htmlFor={`ticket-plan-${field.key}`} className="text-xs">
+            {field.label}
+          </FieldLabel>
+          {field.key === 'repo' ? (
+            <Input
+              id={`ticket-plan-${field.key}`}
+              value={plan[field.key]}
+              disabled={!canEdit}
+              onChange={(event) => setPlan({ ...plan, [field.key]: event.target.value })}
+            />
+          ) : (
+            <Textarea
+              id={`ticket-plan-${field.key}`}
+              rows={2}
+              value={plan[field.key]}
+              disabled={!canEdit}
+              onChange={(event) => setPlan({ ...plan, [field.key]: event.target.value })}
+            />
+          )}
+        </Field>
+      ))}
+      {vm.saveTicketPlan.error && <FieldError>{vm.saveTicketPlan.error.message}</FieldError>}
+      {canEdit && (
+        <ProjectRow className="justify-end">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 cursor-pointer text-xs"
+            disabled={!changed || vm.saveTicketPlan.isPending}
+            onClick={() => vm.saveTicketPlan.mutate({ ref: ticket.issue.id, plan })}
+            data-testid="project-detail-ticket-plan-save"
+          >
+            {vm.saveTicketPlan.isPending ? t('common.saving') : t('projects.ticketPlan.save')}
+          </Button>
+        </ProjectRow>
+      )}
+    </ProjectStack>
+  )
+}
+
 function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
   const { t } = useTranslation()
   const pickerRef = useRef<HTMLInputElement>(null)
@@ -378,6 +443,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   const commentCount = vm.selectedIssueComments.data?.length ?? 0
   const canOverride = !!ticket && vm.isTechLead && !ticket.readiness.ready && !ticket.readiness.override
   const canClearOverride = !!ticket && vm.isTechLead && !!ticket.readiness.override
+  const canApprove = !!ticket && vm.isTechLead && ticket.readiness.failing.some((miss) => miss.item === 11)
   const hasMenu = !!ticket || !!parentEpic
 
   const propertiesGrid = (
@@ -657,10 +723,24 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
         <ProjectStack className="gap-2.5 rounded-lg border border-border bg-card p-4" data-testid="project-detail-ticket-summary">
           <ProjectRow className="justify-between gap-2">
             <ProjectText className="text-sm/5 font-medium text-foreground">{t('projects.ticketContractTitle')}</ProjectText>
-            <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" onClick={copyAgentBrief}>
-              {briefCopied ? t('common.copied') : t('projects.copyBriefShort')}
-            </Button>
+            <ProjectRow className="gap-1.5">
+              {canApprove && (
+                <Button
+                  size="sm"
+                  className="h-7 cursor-pointer text-xs"
+                  disabled={vm.approveTicket.isPending}
+                  onClick={() => vm.approveTicket.mutate(issue.id)}
+                  data-testid="project-detail-ticket-approve"
+                >
+                  {t('projects.approveTicket')}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" onClick={copyAgentBrief}>
+                {briefCopied ? t('common.copied') : t('projects.copyBriefShort')}
+              </Button>
+            </ProjectRow>
           </ProjectRow>
+          {vm.approveTicket.error && <FieldError>{vm.approveTicket.error.message}</FieldError>}
           {ticket.readiness.override && (
             <FieldDescription className={cn('text-xs/4', toneText.amber)}>
               {t('projects.readiness.overrideReason', { reason: ticket.readiness.override.reason })}
@@ -683,6 +763,11 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
               <ProjectText className="text-sm/5 text-foreground/90">{ticket.details.outOfScope}</ProjectText>
             </ProjectStack>
           )}
+          <TicketPlanSection
+            key={`${ticket.issue.id}:${ticket.details.repo}:${ticket.details.codeFollow}:${ticket.details.codeTouch}`}
+            ticket={ticket}
+            vm={vm}
+          />
         </ProjectStack>
       )}
 

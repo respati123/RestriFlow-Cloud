@@ -25,6 +25,8 @@ export const portalKeys = {
   epicDocuments: (id: string, projectId: string, epicId: string) =>
     ['portal', id, 'projects', projectId, 'epic-documents', epicId] as const,
   epicCriteria: (id: string, projectId: string, epicId: string) => ['portal', id, 'projects', projectId, 'epic-criteria', epicId] as const,
+  epicUiDesigns: (id: string, projectId: string, epicId: string) =>
+    ['portal', id, 'projects', projectId, 'epic-ui-designs', epicId] as const,
   epicTickets: (id: string, projectId: string, epicId: string) => ['portal', id, 'projects', projectId, 'epic-tickets', epicId] as const,
   ticket: (id: string, projectId: string, ref: string) => ['portal', id, 'projects', projectId, 'ticket', ref] as const,
   projectMembers: (id: string, projectId: string) => ['portal', id, 'projects', projectId, 'members'] as const,

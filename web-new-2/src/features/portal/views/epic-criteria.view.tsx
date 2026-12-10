@@ -184,6 +184,29 @@ export function EpicCriteriaView({ vm, isPm, isTechLead }: { vm: EpicWorkspaceVi
                               <FieldDescription className="text-xs">—</FieldDescription>
                             )}
                           </FieldContent>
+
+                          {ac.testCases.length > 0 && (
+                            <FieldContent className="min-w-0 gap-1" data-testid={`ac-test-cases-${ac.number}`}>
+                              <FieldDescription className="text-xs font-medium">{t('projects.testCasesLabel')}</FieldDescription>
+                              {ac.testCases.map((testCase) => (
+                                <FieldTitle key={testCase.id} className="min-w-0 gap-1.5 text-xs font-normal">
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      testCase.kind === 'negative'
+                                        ? 'border-destructive/25 bg-destructive/10 text-destructive'
+                                        : testCase.kind === 'positive'
+                                          ? 'border-success/25 bg-success/10 text-success'
+                                          : 'border-border bg-secondary text-muted-foreground'
+                                    }
+                                  >
+                                    {t(`projects.testCaseKind.${testCase.kind ?? 'unknown'}`)}
+                                  </Badge>
+                                  <FieldDescription className="min-w-0 truncate text-xs">{`${testCase.code} · ${testCase.title}`}</FieldDescription>
+                                </FieldTitle>
+                              ))}
+                            </FieldContent>
+                          )}
                         </FieldContent>
 
                         {(isPm || isTechLead) && !struck && (

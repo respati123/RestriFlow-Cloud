@@ -65,13 +65,14 @@ describe.skipIf(!databaseEnabled)('issue backlog order and publishing', () => {
       await world.rejectsWith(other({ afterId: null, beforeId: null }), 'ISSUE_INPUT_INVALID')
     })
 
-    test('only the PM and the tech lead rank, and an AI agent key does not', async () => {
+    test('only the PM and the tech lead rank, also through their agent keys', async () => {
       const [a, b] = [await task('x'), await task('y')]
       const rank = (actor: ReturnType<IssueWorld['as']>) => () => rankIssue(world.db, world.scope, actor, b.id, { afterId: a.id })
       await world.rejectsWith(rank(world.as('plain')), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(rank(world.as('dev')), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(rank(world.as('viewer')), 'ROLE_NOT_ALLOWED')
-      await world.rejectsWith(rank(world.agent('pm')), 'ISSUE_AGENT_FORBIDDEN')
+      await world.rejectsWith(rank(world.agent('dev')), 'ROLE_NOT_ALLOWED')
+      await rank(world.agent('pm'))()
       await rank(world.as('lead'))()
     })
   })
@@ -92,13 +93,13 @@ describe.skipIf(!databaseEnabled)('issue backlog order and publishing', () => {
       expect(second.publishedAt).toEqual(first.publishedAt)
     })
 
-    test('a member without a say, a viewer, and an agent key cannot publish', async () => {
+    test('a member without a say and a viewer cannot publish; an agent key publishes for its PM', async () => {
       const story = await createIssue(world.db, world.scope, world.as('pm'), { type: 'story', title: 'Not yours' })
       await world.rejectsWith(() => publishIssue(world.db, world.scope, world.as('plain'), story.id), 'ISSUE_NOT_FOUND')
       await world.rejectsWith(() => publishIssue(world.db, world.scope, world.as('viewer'), story.id), 'ISSUE_NOT_FOUND')
       const agentDraft = await createIssue(world.db, world.scope, world.agent('dev'), { type: 'bug', title: 'Agent bug' })
       await world.rejectsWith(() => publishIssue(world.db, world.scope, world.as('dev'), agentDraft.id), 'ROLE_NOT_ALLOWED')
-      await world.rejectsWith(() => publishIssue(world.db, world.scope, world.agent('pm'), story.id), 'ISSUE_AGENT_FORBIDDEN')
+      expect((await publishIssue(world.db, world.scope, world.agent('pm'), story.id)).publishedAt).toBeInstanceOf(Date)
     })
   })
 })

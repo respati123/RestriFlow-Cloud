@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
 import { AppError } from '@/lib/errors/app-error'
 import type { IssueRow } from '@/models/issue'
-import { EMPTY_DETAILS, isTicketRole, mergeDetails, READINESS_ITEMS, type ReadinessItem, readinessMisses, ROLE_CODES, SIZE_POINTS, type TicketDetails } from '@/models/ticket'
-import { listIssueCriteria, lockEpic } from '@/repositories/acceptance-criteria.repository'
+import { EMPTY_DETAILS, isTicketRole, mergeDetails, needsReapproval, READINESS_ITEMS, type ReadinessItem, readinessMisses, ROLE_CODES, SIZE_POINTS, START_FIELDS, startMisses, type TicketDetails } from '@/models/ticket'
+import { issueTestCaseCoverage, listIssueCriteria, lockEpic } from '@/repositories/acceptance-criteria.repository'
 import { blocksReach, findIssue, insertLinkRow, listIssuesByNumber, updateIssueFields } from '@/repositories/issues.repository'
 import { listEpicDocumentRows } from '@/repositories/planning-documents.repository'
-import { clearTicketReadinessOverride, deleteBlockersOf, findTicketDetails, listBlockerIds, nextTicketSeq, openPointsByAssignee, saveTicketDetails, setTicketReadinessOverride } from '@/repositories/ticket-details.repository'
-import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
+import { clearTicketApproval, clearTicketReadinessOverride, deleteBlockersOf, findTicketDetails, listBlockerIds, nextTicketSeq, openPointsByAssignee, saveTicketDetails, setTicketApproval, setTicketReadinessOverride } from '@/repositories/ticket-details.repository'
+import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { resolveProjectRoles } from '@/services/project-roles'
 
 export interface ReadinessOverride {
@@ -20,7 +20,11 @@ export interface Readiness {
   ready: boolean
   failing: Array<{ item: ReadinessItem; rule: string; reason: string }>
   override: ReadinessOverride | null
+  // Ready or overridden: the ticket may enter a sprint.
   startable: boolean
+  // Startable, and the engineer has named the repo and the code areas: work may begin.
+  canStart: boolean
+  startMissing: string[]
 }
 
 export interface Ticket {
@@ -37,15 +41,22 @@ export async function readinessOf(db: SQL, issue: IssueRow): Promise<Readiness> 
   const documents = epic?.type === 'epic' ? await listEpicDocumentRows(db, epic.id) : []
   const documentOf = (kind: string) => documents.find((row) => row.kind === kind)
   const criteria = await listIssueCriteria(db, issue.id)
+  const spec = documentOf('spec')
+  // The UI design hangs on the epic. It is stale when the spec was approved again after it.
+  const uiApprovedAt = epic?.type === 'epic' ? epic.designApprovedAt : null
   const misses = readinessMisses({
     role: issue.role,
     details,
     linkedCriteria: criteria.length,
     struckCriteria: criteria.filter((row) => row.status === 'struck').length,
-    specApproved: documentOf('spec')?.status === 'approved',
+    specApproved: spec?.status === 'approved',
     designApproved: documentOf('design')?.status === 'approved',
     designStale: documentOf('design')?.stale ?? false,
     contractApproved: documentOf('contract')?.status === 'approved',
+    uiDesignApproved: uiApprovedAt !== null,
+    uiDesignStale: uiApprovedAt !== null && spec?.approvedAt != null && uiApprovedAt < spec.approvedAt,
+    ...(await issueTestCaseCoverage(db, issue.id)),
+    approved: Boolean(stored?.approvedAt),
     hasDependencyCycle: await blocksReach(db, issue.id, issue.id),
   })
   const ready = misses.length === 0
@@ -53,11 +64,15 @@ export async function readinessOf(db: SQL, issue: IssueRow): Promise<Readiness> 
     stored?.readinessOverrideAt && stored.readinessOverrideReason
       ? { by: stored.readinessOverrideBy ?? '', at: stored.readinessOverrideAt, reason: stored.readinessOverrideReason }
       : null
+  const startable = ready || override !== null
+  const startMissing = startMisses(details)
   return {
     ready,
     failing: misses.map((miss) => ({ ...miss, rule: READINESS_ITEMS[miss.item] })),
     override,
-    startable: ready || override !== null,
+    startable,
+    canStart: startable && startMissing.length === 0,
+    startMissing,
   }
 }
 
@@ -74,12 +89,12 @@ export async function getTicket(db: SQL, scope: IssueScope, actor: Actor, ref: s
   return ticketOf(db, issue)
 }
 
-// The tech lead writes the ticket. An agent key drafts it for its owner. A draft may be partial: the readiness says
-// what is still missing. The role gives the ticket its code, and the size fills the points.
+// The PM or the tech lead writes the ticket. An agent key drafts it for its owner. A draft may be partial: the
+// readiness says what is still missing. The role gives the ticket its code, and the size fills the points.
 export async function saveTicket(db: SQL, scope: IssueScope, actor: Actor, ref: string, input: Record<string, unknown>): Promise<Ticket> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, ref)
-  if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isTechLead && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
   if (issue.type !== 'task' || !issue.parentId) throw invalid()
   const epic = await findIssue(db, scope.projectId, issue.parentId)
   if (epic?.type !== 'epic') throw invalid()
@@ -97,6 +112,7 @@ export async function saveTicket(db: SQL, scope: IssueScope, actor: Actor, ref: 
     const keepCode = stored?.roleCode === roleCode && stored?.epicId === epic.id
     const ticketSeq = roleCode === null ? null : keepCode ? stored?.ticketSeq ?? null : await nextTicketSeq(tx, epic.id, roleCode)
     await saveTicketDetails(tx, { ...details, issueId: issue.id, epicId: epic.id, roleCode, ticketSeq })
+    if (stored?.approvedAt && needsReapproval(stored, details, issue.role, nextRole)) await clearTicketApproval(tx, issue.id)
     await updateIssueFields(tx, scope.projectId, issue.id, { role: nextRole, points: details.size ? SIZE_POINTS[details.size] : null })
     await logEvent(tx, scope, actor, issue.id, 'issue.ticket_saved', { fields: Object.keys(input) })
   })
@@ -109,15 +125,46 @@ export async function saveTicket(db: SQL, scope: IssueScope, actor: Actor, ref: 
   return current
 }
 
+// The tech lead approves the ticket: it delivers the right thing, as the design and contract say.
+export async function approveTicket(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<Ticket> {
+  const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
+  if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  const issue = await loadVisible(db, scope, actor, roles, ref)
+  if (issue.type !== 'task' || !issue.isTicket) throw invalid()
+  await db.begin(async (tx) => {
+    await setTicketApproval(tx, issue.id, actor.userId)
+    await logEvent(tx, scope, actor, issue.id, 'issue.ticket_approved', {})
+  })
+  return ticketOf(db, issue)
+}
+
+// The engineer who takes the ticket names the repo and the code areas, since they know the codebase.
+// Only those fields are read, so the approval stays.
+export async function saveTicketPlan(db: SQL, scope: IssueScope, actor: Actor, ref: string, input: Record<string, unknown>): Promise<Ticket> {
+  const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
+  const issue = await loadVisible(db, scope, actor, roles, ref)
+  if (issue.type !== 'task' || !issue.isTicket) throw invalid()
+  if (issue.assigneeId !== actor.userId && !roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  const plan = Object.fromEntries(START_FIELDS.filter((field) => input[field] !== undefined).map((field) => [field, input[field]]))
+  await db.begin(async (tx) => {
+    const stored = await findTicketDetails(tx, issue.id)
+    if (!stored) throw invalid()
+    const details = mergeDetails(stored, plan)
+    if (!details) throw invalid()
+    await saveTicketDetails(tx, { ...stored, ...details })
+    await logEvent(tx, scope, actor, issue.id, 'issue.ticket_plan_saved', { fields: Object.keys(plan) })
+  })
+  return ticketOf(db, issue)
+}
+
 export async function getReadiness(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<Readiness> {
   return (await getTicket(db, scope, actor, ref)).readiness
 }
 
-// A human tech lead may allow a ticket to start before every readiness rule passes, with a recorded reason.
+// The tech lead may allow a ticket to start before every readiness rule passes, with a recorded reason.
 export async function setReadinessOverride(db: SQL, scope: IssueScope, actor: Actor, ref: string, reasonInput: unknown): Promise<Ticket> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   const issue = await loadVisible(db, scope, actor, roles, ref)
   if (issue.type !== 'task' || !issue.isTicket) throw invalid()
   const reason = typeof reasonInput === 'string' ? reasonInput.trim() : ''
@@ -132,7 +179,6 @@ export async function setReadinessOverride(db: SQL, scope: IssueScope, actor: Ac
 export async function clearReadinessOverride(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<Ticket> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   const issue = await loadVisible(db, scope, actor, roles, ref)
   if (issue.type !== 'task' || !issue.isTicket) throw invalid()
   await db.begin(async (tx) => {
@@ -142,12 +188,12 @@ export async function clearReadinessOverride(db: SQL, scope: IssueScope, actor: 
   return ticketOf(db, issue)
 }
 
-// What a ticket depends on: the work that must finish first, as blocks links into it. The tech lead sets them, and an
-// agent key does so for its tech lead owner while drafting the split. A link that would close a loop is refused.
+// What a ticket depends on: the work that must finish first, as blocks links into it. The PM or the tech lead sets
+// them, or an agent key for its owner while drafting the split. A link that would close a loop is refused.
 export async function setTicketDependencies(db: SQL, scope: IssueScope, actor: Actor, ref: string, blockerRefs: unknown): Promise<string[]> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, ref)
-  if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isTechLead && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
   if (issue.type !== 'task') throw invalid()
   if (!Array.isArray(blockerRefs) || blockerRefs.length > 30 || !blockerRefs.every((value) => typeof value === 'string' && value.length > 0 && value.length <= 100)) throw invalid()
   const blockers: IssueRow[] = []
@@ -156,12 +202,15 @@ export async function setTicketDependencies(db: SQL, scope: IssueScope, actor: A
     if (blocker.id === issue.id || blocker.type === 'epic' || blocker.type === 'subtask') throw invalid()
     blockers.push(blocker)
   }
+  const before = new Set(await listBlockerIds(db, issue.id))
+  const changed = before.size !== blockers.length || blockers.some((blocker) => !before.has(blocker.id))
   await db.begin(async (tx) => {
     await deleteBlockersOf(tx, issue.id)
     for (const blocker of blockers) {
       if (await blocksReach(tx, issue.id, blocker.id)) throw new AppError('ISSUE_INPUT_INVALID', { details: { cycle: blocker.key } })
       await insertLinkRow(tx, { id: randomUUID(), fromId: blocker.id, toId: issue.id, kind: 'blocks', createdBy: actor.userId })
     }
+    if (changed) await clearTicketApproval(tx, issue.id)
     await logEvent(tx, scope, actor, issue.id, 'issue.dependencies_set', { dependsOn: blockers.map((blocker) => blocker.key) })
   })
   return listBlockerIds(db, issue.id)

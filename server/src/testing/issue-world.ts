@@ -4,10 +4,10 @@ import { expect } from 'bun:test'
 import { insertMembership } from '@/repositories/memberships.repository'
 import { openTestDatabase, seedUser, seedWorkspace } from '@/testing/database'
 
-export type Person = 'pm' | 'lead' | 'dev' | 'qa' | 'plain' | 'viewer' | 'outsider'
+export type Person = 'pm' | 'lead' | 'dev' | 'qa' | 'ux' | 'fe' | 'plain' | 'viewer' | 'outsider'
 
 // A workspace with two projects and one member per role, for the issue service tests.
-// The PM, tech lead, backend, and QA members hold their role in the first project only.
+// The PM, tech lead, backend, QA, UI/UX and frontend members hold their role in the first project only.
 export async function openIssueWorld() {
   const db = await openTestDatabase()
   const ownerId = (await seedUser(db)).id
@@ -32,6 +32,8 @@ export async function openIssueWorld() {
   people.lead = await addMember('editor', 'tech_lead')
   people.dev = await addMember('editor', 'backend')
   people.qa = await addMember('editor', 'qa')
+  people.ux = await addMember('editor', 'ui_ux')
+  people.fe = await addMember('editor', 'frontend')
   people.plain = await addMember('editor', null)
   people.viewer = await addMember('viewer', 'pm')
   people.outsider = (await seedUser(db)).id

@@ -63,36 +63,67 @@ describe('tech lead playbook', () => {
 })
 
 describe('the team standard in the playbooks', () => {
-  test('every agent learns the order of approvals, Given / When / Then, and that grilling stays local', () => {
-    for (const role of ['pm', 'tech_lead', 'backend', 'qa'] as const) {
+  test('every agent learns the epic hub order, Given / When / Then, and that grilling stays local', () => {
+    for (const role of ['pm', 'tech_lead', 'ui_ux', 'backend', 'frontend', 'qa'] as const) {
       const guide = guideFor([role])
-      expect(guide).toContain('spec approved by the PM, then design approved by the tech lead')
+      expect(guide).toContain('spec and its acceptance criteria approved by the PM')
+      expect(guide).toContain('UI design')
       expect(guide).toContain('Given / When / Then')
       expect(guide).toContain('Never upload a grilling transcript')
     }
   })
 
-  test('the PM playbook leads with the standard flow and names every spec section', () => {
+  test('the PM playbook leads with the standard flow, names every spec section, approves the UI design and drafts tickets', () => {
     const guide = guideFor(['pm'])
     expect(guide.indexOf('## The standard flow')).toBeLessThan(guide.indexOf('## The older BRD and PRD flow'))
     for (const section of ['problem', 'goals', 'users', 'decisions', 'businessRules', 'flows', 'nonFunctional', 'impact', 'dependencies', 'outOfScope', 'openQuestions']) expect(guide).toContain(`- ${section}:`)
     expect(guide).toContain('acceptance_criterion_strike')
+    expect(guide).toContain('ticket_draft')
+    expect(guide).toContain('Only the PM approves the UI design')
     expect(guide).not.toContain('Create tasks with planning_draft_task')
   })
 
-  test('the tech lead playbook holds the ticket rules and all nine Definition of Ready items', () => {
+  test('the tech lead playbook holds the ticket rules and all eleven Definition of Ready items', () => {
     const guide = guideFor(['tech_lead'])
     expect(guide).toContain('One ticket is one mergeable pull request in one repo')
-    for (const item of ['1. Goal, scope', '2. Parent criteria', '3. Spec, design', '4. Dependencies', '5. Design notes', '6. Code areas', '7. Required tests', '8. Size S or M', '9. No blocking']) expect(guide).toContain(item)
+    for (const item of ['1. Goal, scope', '2. Parent criteria', '3. Spec, design', '4. Dependencies', '5. Design notes', '6. Skills', '7. Required tests', '8. Size S or M', '9. No blocking', '10. Test cases', '11. Approved by a tech lead']) expect(guide).toContain(item)
+    expect(guide).toContain('Leave repo, codeFollow and codeTouch to the engineer')
     expect(guide).toContain('Set assigneeId only after a person confirms it')
   })
 
-  test('engineers read their ticket and add sub-tasks, QA writes a test case per criterion', () => {
+  test('the PM and tech lead approve through their tools, only when their person tells them to', () => {
+    for (const role of ['pm', 'tech_lead'] as const) {
+      const guide = guideFor([role])
+      expect(guide).toContain('only when the person you work for tells you to')
+      expect(guide).toContain('epic_document_approve')
+      expect(guide).not.toContain('Only a person approves, in the web app')
+    }
+    for (const tool of ['epic_ui_design_approve', 'issue_publish', 'epic_document_discard']) expect(guideFor(['pm'])).toContain(tool)
+    for (const tool of ['ticket_approve', 'ticket_readiness_override', 'issue_publish']) expect(guideFor(['tech_lead'])).toContain(tool)
+  })
+
+  test('the PM and tech lead run sprints, the backlog, WIP limits and releases through their tools', () => {
+    for (const role of ['pm', 'tech_lead'] as const) {
+      const guide = guideFor([role])
+      for (const tool of ['sprint_create', 'sprint_start', 'sprint_close', 'backlog_rank', 'wip_limit_set', 'release_notes_generate', 'issue_activity_read']) expect(guide).toContain(tool)
+      expect(guide).toContain('only when the person you work for tells you to')
+    }
+    expect(guideFor(['pm'])).toContain('project_settings_update')
+    expect(guideFor(['pm'])).toContain('project_member_disciplines_set')
+    for (const tool of ['member_add', 'invite_create', 'notifications_mark_all_read', 'planning_comment_resolve']) expect(guideFor(['pm'])).toContain(tool)
+    expect(guideFor(['tech_lead'])).toContain('invite_create')
+    for (const tool of ['sessions_list', 'me_name_set', 'app_project_link', 'workspace_dbdesign_create']) expect(guideFor(['pm'])).toContain(tool)
+  })
+
+  test('engineers read their ticket, name where the work goes, and add sub-tasks; UI/UX attaches to the epic; QA labels test cases', () => {
     for (const role of ['backend', 'frontend', 'ui_ux', 'qa'] as const) {
       expect(guideFor([role])).toContain('ticket_read')
       expect(guideFor([role])).toContain('subtask_add')
     }
+    for (const role of ['backend', 'frontend'] as const) expect(guideFor([role])).toContain('ticket_plan_save')
+    expect(guideFor(['ui_ux'])).toContain('epic_ui_design_attach')
     expect(guideFor(['qa'])).toContain('criterion_test_case_write')
+    expect(guideFor(['qa'])).toContain('negative')
   })
 })
 

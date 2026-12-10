@@ -25,7 +25,8 @@ export async function handleDesktopApprove(ctx: AppContext, request: Request, me
     if (typeof body.publicKey === 'string') {
       checkDesktopKey(body.publicKey)
       const device = typeof body.deviceName === 'string' ? body.deviceName.trim().slice(0, 120) : ''
-      const token = await createSession(ctx.db, user.id, 'desktop', device || 'Desktop app')
+      const cli = body.client === 'cli'
+      const token = await createSession(ctx.db, user.id, cli ? 'cli' : 'desktop', device || (cli ? 'Command line' : 'Desktop app'))
       return created({ box: sealForDesktop(body.publicKey, token) })
     }
     const now = Date.now()

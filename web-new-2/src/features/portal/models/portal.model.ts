@@ -450,7 +450,7 @@ export interface AcceptanceCriterion {
   designMapping: DesignMappingEntry[]
   coverage: AcceptanceCriterionCoverage
   issues: Array<{ id: string; key: string; type: string; title: string; flagged: boolean }>
-  testCases: Array<{ id: string; code: string; title: string; flagged: boolean }>
+  testCases: Array<{ id: string; code: string; title: string; kind: 'positive' | 'negative' | null; flagged: boolean }>
 }
 
 export interface EpicAcceptanceCriteria {
@@ -508,6 +508,25 @@ export interface Readiness {
   failing: Array<{ item: number; rule: string; reason: string }>
   override: ReadinessOverride | null
   startable: boolean
+  // Startable, and the engineer named the repo and code areas.
+  canStart: boolean
+  startMissing: Array<'repo' | 'codeFollow' | 'codeTouch'>
+}
+
+export interface EpicUiDesign {
+  id: string
+  title: string
+  url: string
+  note: string
+  createdBy: string
+  viaKey: string | null
+}
+
+export interface EpicUiDesigns {
+  designs: EpicUiDesign[]
+  approvedAt: string | null
+  approvedBy: string | null
+  stale: boolean
 }
 
 export interface Ticket {

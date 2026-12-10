@@ -25,7 +25,7 @@ import {
   listEpicDocumentRows,
   updatePlanningDocumentStatus,
 } from '@/repositories/planning-documents.repository'
-import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
+import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
 
 export interface EpicDocument {
@@ -186,16 +186,14 @@ export async function reviseEpicDocument(
   return toDocument((await findEpicDocument(db, epic.id, documentId)) as EpicDocumentRow)
 }
 
-// Only a person approves, never an agent key. The PM approves the spec, the tech lead the design and the contract.
+// The PM approves the spec, the tech lead the design and the contract, in the web app or through their agent key.
 // A document built on an old version of its source, or whose source is no longer approved, waits.
 export async function approveEpicDocument(db: SQL, scope: IssueScope, actor: Actor, epicRef: string, documentId: string): Promise<EpicDocument> {
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   return moveStatus(db, scope, actor, epicRef, documentId, 'approved')
 }
 
 // A draft that should not go on is discarded, which makes room for a new one of the same kind.
 export async function discardEpicDocument(db: SQL, scope: IssueScope, actor: Actor, epicRef: string, documentId: string): Promise<EpicDocument> {
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   return moveStatus(db, scope, actor, epicRef, documentId, 'discarded')
 }
 

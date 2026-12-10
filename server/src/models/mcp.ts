@@ -67,6 +67,59 @@ export const MCP_TOOLS = [
   'release_assign_issues',
   'release_publish',
   'release_delete',
+  'epic_ui_design_attach',
+  'epic_ui_designs_read',
+  'epic_document_approve',
+  'epic_document_discard',
+  'epic_ui_design_approve',
+  'ticket_approve',
+  'ticket_readiness_override',
+  'ticket_readiness_override_clear',
+  'issue_publish',
+  'release_reopen',
+  'release_archive',
+  'release_notes_generate',
+  'issue_activity_read',
+  'sprint_create',
+  'sprint_update',
+  'sprint_add_item',
+  'sprint_remove_item',
+  'sprint_start',
+  'sprint_close',
+  'wip_limit_set',
+  'backlog_rank',
+  'project_settings_update',
+  'project_member_disciplines_set',
+  'notifications_mark_all_read',
+  'planning_comment_resolve',
+  'member_add',
+  'member_role_set',
+  'member_remove',
+  'invite_create',
+  'invite_cancel',
+  'admin_users_list',
+  'admin_user_set_app_admin',
+  'admin_user_roles_set',
+  'admin_user_invite',
+  'admin_user_invite_cancel',
+  'admin_user_invites_list',
+  'admin_roles_list',
+  'admin_role_create',
+  'admin_role_delete',
+  'admin_workspaces_list',
+  'admin_mcp_keys_list',
+  'admin_mcp_key_revoke',
+  'sessions_list',
+  'session_revoke',
+  'me_name_set',
+  'apps_list',
+  'app_projects_available',
+  'app_project_link',
+  'app_project_unlink',
+  'workspace_dbdesign_create',
+  'workspace_dbdesign_trash',
+  'workspace_dbdesign_restore',
+  'ticket_plan_save',
 ] as const
 export type McpTool = (typeof MCP_TOOLS)[number]
 
@@ -113,6 +166,18 @@ export const PLANNING_TOOLS: readonly McpTool[] = ['planning_list', 'planning_dr
 
 const memberTools: McpTool[] = [
   'workspaces_list',
+  'sessions_list',
+  'session_revoke',
+  'me_name_set',
+  'apps_list',
+  'app_projects_available',
+  'app_project_link',
+  'app_project_unlink',
+  'workspace_dbdesign_create',
+  'workspace_dbdesign_trash',
+  'workspace_dbdesign_restore',
+  'notifications_mark_all_read',
+  'planning_comment_resolve',
   'story_read',
   'planning_guide',
   'api_requests_search',
@@ -148,6 +213,8 @@ const memberTools: McpTool[] = [
   'checklist_delete',
   'releases_list',
   'release_read',
+  'epic_ui_designs_read',
+  'ticket_plan_save',
 ]
 
 // Documents the role may read: the PM and tech lead read all of them, backend the BRD and approved PRDs.
@@ -156,15 +223,16 @@ const documentTools: McpTool[] = ['documents_list', 'documents_read']
 const artifactTools: McpTool[] = ['story_attach_design', 'story_link_api_contract', 'story_link_data_model', 'story_write_test_case']
 const storyDetailTools: McpTool[] = ['story_write_details']
 
-// The team standard: the PM writes the spec and its acceptance criteria, the tech lead writes the design and contract
-// and splits the epic into tickets, QA writes a test case per criterion. Splitting work into tasks is no longer the PM's.
-const pmStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
-const techLeadStandardTools: McpTool[] = ['epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
+// The team standard: the PM writes the spec and its acceptance criteria and approves the UI design, UI/UX attaches the
+// screens, the tech lead writes the design and contract, QA writes the test cases, the PM or the tech lead drafts the
+// tickets, and the tech lead approves them. Approvals work through the key as in the web app.
+const pmStandardTools: McpTool[] = ['project_settings_update', 'project_member_disciplines_set', 'sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'epic_ui_design_approve', 'issue_publish', 'epic_ui_design_attach', 'ticket_draft', 'ticket_update', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
+const techLeadStandardTools: McpTool[] = ['sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
 
 export const roleTools: Record<McpKeyRole, McpTool[]> = {
   pm: [...memberTools, ...PLANNING_TOOLS.filter((tool) => tool !== 'planning_draft_task'), 'planning_upload_brd', ...documentTools, ...artifactTools, ...storyDetailTools, ...pmStandardTools],
   tech_lead: [...memberTools, 'api_folder_create', 'planning_list', 'planning_draft_task', 'planning_comment', ...documentTools, ...artifactTools, ...storyDetailTools, ...techLeadStandardTools],
-  ui_ux: [...memberTools, 'story_attach_design'],
+  ui_ux: [...memberTools, 'story_attach_design', 'epic_ui_design_attach'],
   backend: [...memberTools, ...documentTools, 'story_link_api_contract', 'story_link_data_model', 'api_folder_create'],
   frontend: memberTools,
   mobile: memberTools,
@@ -206,6 +274,8 @@ export interface McpKeyRow {
 // Each call is checked again against the roles in the workspace it names.
 export interface McpPrincipal {
   keyId: string
+  // A command line session stands in for a key. Its keyId is the session id.
+  kind?: 'key' | 'session'
   userId: string
   roles: McpKeyRole[]
   tools: McpTool[]

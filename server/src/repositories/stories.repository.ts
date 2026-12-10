@@ -34,6 +34,11 @@ export async function setDesignApproval(db: SQL, storyId: string, userId: string
   return rows.length > 0
 }
 
+// The UI design of an epic is approved again after a new screen or a newer spec, so this update is unconditional.
+export async function setEpicUiDesignApproval(db: SQL, epicId: string, userId: string | null): Promise<void> {
+  await db`UPDATE issues SET design_approved_by = ${userId}, design_approved_at = CASE WHEN ${userId}::text IS NULL THEN NULL ELSE now() END, updated_at = now() WHERE id = ${epicId}`
+}
+
 export async function listDodItems(db: SQL, storyId: string): Promise<Array<{ id: string; text: string; role: WorkRole; done: boolean }>> {
   return db`SELECT id, text, role, done FROM story_dod_items WHERE story_id = ${storyId} ORDER BY position, created_at`
 }
@@ -70,12 +75,12 @@ export async function insertContractLink(db: SQL, input: { id: string; storyId: 
 }
 
 export async function listTestCases(db: SQL, storyId: string) {
-  return db`SELECT t.id, t.number, t.title, t.precondition, t.steps, t.expected, u.email AS "createdBy", k.name AS "viaKey" FROM story_test_cases t JOIN users u ON u.id = t.created_by LEFT JOIN mcp_keys k ON k.id = t.api_key_id WHERE t.story_id = ${storyId} ORDER BY t.number`
+  return db`SELECT t.id, t.number, t.title, t.kind, t.precondition, t.steps, t.expected, u.email AS "createdBy", k.name AS "viaKey" FROM story_test_cases t JOIN users u ON u.id = t.created_by LEFT JOIN mcp_keys k ON k.id = t.api_key_id WHERE t.story_id = ${storyId} ORDER BY t.number`
 }
 
 // Numbers are per story (TC-1, TC-2). The insert takes the next number inside one statement.
-export async function insertTestCase(db: SQL, input: { id: string; storyId: string; title: string; precondition: string; steps: string[]; expected: string[]; createdBy: string; apiKeyId: string | null; acId?: string | null }): Promise<number> {
-  const [row] = await db`INSERT INTO story_test_cases (id, story_id, number, title, precondition, steps, expected, created_by, api_key_id, ac_id) VALUES (${input.id}, ${input.storyId}, (SELECT coalesce(max(number), 0) + 1 FROM story_test_cases WHERE story_id = ${input.storyId}), ${input.title}, ${input.precondition}, ARRAY(SELECT jsonb_array_elements_text((${JSON.stringify(input.steps)}::text)::jsonb)), ARRAY(SELECT jsonb_array_elements_text((${JSON.stringify(input.expected)}::text)::jsonb)), ${input.createdBy}, ${input.apiKeyId}, ${input.acId ?? null}) RETURNING number`
+export async function insertTestCase(db: SQL, input: { id: string; storyId: string; title: string; precondition: string; steps: string[]; expected: string[]; createdBy: string; apiKeyId: string | null; acId?: string | null; kind?: 'positive' | 'negative' | null }): Promise<number> {
+  const [row] = await db`INSERT INTO story_test_cases (id, story_id, number, title, precondition, steps, expected, created_by, api_key_id, ac_id, kind) VALUES (${input.id}, ${input.storyId}, (SELECT coalesce(max(number), 0) + 1 FROM story_test_cases WHERE story_id = ${input.storyId}), ${input.title}, ${input.precondition}, ARRAY(SELECT jsonb_array_elements_text((${JSON.stringify(input.steps)}::text)::jsonb)), ARRAY(SELECT jsonb_array_elements_text((${JSON.stringify(input.expected)}::text)::jsonb)), ${input.createdBy}, ${input.apiKeyId}, ${input.acId ?? null}, ${input.kind ?? null}) RETURNING number`
   return row.number
 }
 

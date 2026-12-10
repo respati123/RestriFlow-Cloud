@@ -5,7 +5,7 @@ import { type CursorKeys, cursorValues, encodeCursor, pageOf } from '@/lib/pagin
 import { findIssue, listBacklogPage, listSprintIssues, markPublished, neighbourRank, renumberRanks, updateIssueFields } from '@/repositories/issues.repository'
 import { findProjectSettings } from '@/repositories/project-settings.repository'
 import { listSprintRows, type SprintRow } from '@/repositories/sprints.repository'
-import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
+import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { resolveProjectRoles } from '@/services/project-roles'
 
 export interface Placement {
@@ -14,11 +14,10 @@ export interface Placement {
   beforeId?: string | null
 }
 
-// Moves a backlog item. The PM and the tech lead order the backlog. An AI agent key never does.
+// Moves a backlog item. The PM and the tech lead order the backlog, through the web app or their agent key.
 export async function rankIssue(db: SQL, scope: IssueScope, actor: Actor, ref: string, placement: Placement): Promise<IssueRow> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, ref)
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   if (!roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
 
   const afterId = placement.afterId ?? null
@@ -57,7 +56,6 @@ async function rankOf(tx: SQL, scope: IssueScope, id: string): Promise<number> {
 export async function publishIssue(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<IssueRow> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, ref)
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   if (!roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
   if (!issue.publishedAt) {
     await db.begin(async (tx) => {

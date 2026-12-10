@@ -30,6 +30,7 @@ import {
 import { findIssue } from '@/repositories/issues.repository'
 import { listEpicDocumentRows } from '@/repositories/planning-documents.repository'
 import { insertTestCase } from '@/repositories/stories.repository'
+import { clearTicketApproval } from '@/repositories/ticket-details.repository'
 import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
 
@@ -51,7 +52,7 @@ export interface AcceptanceCriterion {
   coverage: Coverage
   // The tasks, bugs and test cases that point at it. When the criterion is struck, every one of them is flagged.
   issues: Array<{ id: string; key: string; type: string; title: string; flagged: boolean }>
-  testCases: Array<{ id: string; code: string; title: string; flagged: boolean }>
+  testCases: Array<{ id: string; code: string; title: string; kind: 'positive' | 'negative' | null; flagged: boolean }>
 }
 
 export interface EpicAcceptanceCriteria {
@@ -114,7 +115,7 @@ async function assemble(db: SQL, epic: IssueRow): Promise<EpicAcceptanceCriteria
       designMapping: row.designMapping,
       coverage: coverageOf(row.designMapping, linked.length, cases.length),
       issues: linked.map((issue) => ({ id: issue.issueId, key: issue.key, type: issue.type, title: issue.title, flagged: struck })),
-      testCases: cases.map((testCase) => ({ id: testCase.id, code: `TC-${testCase.number}`, title: testCase.title, flagged: struck })),
+      testCases: cases.map((testCase) => ({ id: testCase.id, code: `TC-${testCase.number}`, title: testCase.title, kind: testCase.kind, flagged: struck })),
     }
   })
   const struck = criteria.filter((criterion) => criterion.status === 'struck')
@@ -200,7 +201,7 @@ export async function addCriterionTestCase(
   actor: Actor,
   epicRef: string,
   number: unknown,
-  input: { title?: unknown; precondition?: unknown; steps?: unknown; expected?: unknown },
+  input: { title?: unknown; precondition?: unknown; steps?: unknown; expected?: unknown; kind?: unknown },
 ): Promise<AcceptanceCriterion> {
   const { epic, roles } = await loadEpic(db, scope, actor, epicRef)
   if (!roles.isApprover && !roles.disciplines.includes('qa')) throw new AppError('ROLE_NOT_ALLOWED')
@@ -209,6 +210,8 @@ export async function addCriterionTestCase(
   const title = typeof input.title === 'string' ? input.title.trim() : ''
   const precondition = input.precondition === undefined ? '' : input.precondition
   const lines = (value: unknown) => Array.isArray(value) && value.length > 0 && value.length <= 30 && value.every((line) => typeof line === 'string' && line.trim() !== '' && line.length <= 1000)
+  const kind = input.kind ?? null
+  if (kind !== null && kind !== 'positive' && kind !== 'negative') throw invalid()
   if (title === '' || title.length > 180 || typeof precondition !== 'string' || precondition.length > 2000 || !lines(input.steps) || !lines(input.expected)) throw invalid()
   await db.begin(async (tx) => {
     await insertTestCase(tx, {
@@ -221,6 +224,7 @@ export async function addCriterionTestCase(
       createdBy: actor.userId,
       apiKeyId: actor.apiKeyId ?? null,
       acId: row.id,
+      kind,
     })
     await logEvent(tx, scope, actor, epic.id, 'acceptance_criterion.test_case_added', { number: row.number })
   })
@@ -231,7 +235,7 @@ export async function addCriterionTestCase(
 export async function setIssueCriteria(db: SQL, scope: IssueScope, actor: Actor, issueRef: string, numbers: unknown): Promise<AcceptanceCriterion[]> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, issueRef)
-  if (!roles.isTechLead) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isTechLead && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
   if ((issue.type !== 'task' && issue.type !== 'bug') || !issue.parentId) throw invalid()
   const epic = await findIssue(db, scope.projectId, issue.parentId)
   if (epic?.type !== 'epic') throw invalid()
@@ -239,8 +243,12 @@ export async function setIssueCriteria(db: SQL, scope: IssueScope, actor: Actor,
   const rows = await listAcceptanceCriteria(db, epic.id)
   const chosen = [...new Set(numbers as number[])].map((number) => rows.find((row) => row.number === number))
   if (chosen.some((row) => !row || row.status !== 'active')) throw invalid()
+  const before = new Set((await listIssueCriteria(db, issue.id)).map((row) => row.id))
+  const changed = before.size !== chosen.length || chosen.some((row) => !before.has((row as AcceptanceCriterionRow).id))
   await db.begin(async (tx) => {
     await replaceIssueCriteria(tx, issue.id, chosen.map((row) => (row as AcceptanceCriterionRow).id), actor.userId)
+    // Other criteria change what the ticket delivers, so the tech lead approves it again.
+    if (changed) await clearTicketApproval(tx, issue.id)
     await logEvent(tx, scope, actor, issue.id, 'issue.acceptance_criteria_set', { numbers: chosen.map((row) => (row as AcceptanceCriterionRow).number) })
   })
   return listCriteriaOfIssue(db, scope, actor, issue.id)

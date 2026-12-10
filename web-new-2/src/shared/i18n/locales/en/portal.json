@@ -732,7 +732,9 @@
     },
     "docOwner": {
       "pm": "PM",
-      "tech_lead": "Tech lead"
+      "tech_lead": "Tech lead",
+      "ui_ux": "UI/UX",
+      "qa": "QA"
     },
     "docSection": {
       "apiSurface": "API surface",
@@ -799,7 +801,8 @@
       "criteria": "Criteria",
       "design": "Design",
       "spec": "Spec",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "ui": "UI design"
     },
     "epicsFilter": {
       "all": "All",
@@ -958,7 +961,12 @@
       "label": "Next step",
       "openOnBoard": "Open on board",
       "ready_for_board": "All {{count}} tickets are startable by AI agents and ready for sprint execution.",
-      "split_tickets": "Contract is approved. Tech lead splits this epic into role-specific tickets."
+      "split_tickets": "Contract is approved. Tech lead splits this epic into role-specific tickets.",
+      "attach_ui_design": "UI/UX builds the screens in Stitchkit and attaches them, so frontend and mobile tickets have a design to follow.",
+      "approve_ui_design": "PM reviews and approves the attached screens (the UI design).",
+      "write_test_cases_one": "QA writes a test case for {{count}} criterion without one, with at least one negative case.",
+      "write_test_cases_other": "QA writes test cases for {{count}} criteria without one, with at least one negative case.",
+      "write_test_cases_zero": "Every criterion has a test case. QA adds at least one negative case."
     },
     "noActiveSprintDescription": "Start a planned sprint from the backlog to work on the active board.",
     "noActiveSprintTitle": "No active sprint",
@@ -989,7 +997,11 @@
       "teamOwner": "Tech lead → Team",
       "ticketsNone": "No tickets",
       "ticketsReadyCount": "{{ready}}/{{total}} ready",
-      "ticketsStep": "Tickets & AI ready"
+      "ticketsStep": "Tickets & AI ready",
+      "uiOwner": "UI/UX → PM approves",
+      "testCasesStep": "Test cases",
+      "testCasesCount": "{{covered}}/{{total}} AC",
+      "testCasesNoNegative": "QA · no negative case yet"
     },
     "pointsLabel": "Story points",
     "pointsShort": "{{count}} pts",
@@ -1315,7 +1327,35 @@
     "wipDescription": "Set optional work-in-progress limits per board column. Leave empty for unlimited.",
     "wipTitle": "Board WIP limits",
     "wipUnlimited": "Unlimited",
-    "showArchivedSprints": "Show archived sprints ({{count}})"
+    "showArchivedSprints": "Show archived sprints ({{count}})",
+    "uiDesign": {
+      "title": "UI design",
+      "hint": "UI/UX attaches the Stitchkit screens once the spec is approved. Only the PM approves them. Frontend and mobile tickets wait for this approval.",
+      "empty": "No screens attached yet.",
+      "approve": "Approve UI design",
+      "open": "Open {{title}}",
+      "openShort": "Open",
+      "fieldTitle": "Screen title",
+      "fieldUrl": "Screen link",
+      "fieldNote": "Note (screens, devices)",
+      "attach": "Attach screen",
+      "waitingSpec": "Screens can be attached once the spec is approved."
+    },
+    "ticketPlan": {
+      "title": "Where the work goes",
+      "missing": "Fill these in before starting work. The engineer who takes the ticket decides them.",
+      "repo": "Repo",
+      "codeFollow": "Code to follow",
+      "codeTouch": "Code to touch",
+      "save": "Save plan"
+    },
+    "approveTicket": "Approve ticket",
+    "testCasesLabel": "Test cases",
+    "testCaseKind": {
+      "positive": "Positive",
+      "negative": "Negative",
+      "unknown": "Unlabeled"
+    }
   },
   "toast": {
     "addedToSprint": "Added to the sprint.",
@@ -1364,7 +1404,11 @@
     "wipLimitSaved": "WIP limit saved.",
     "workspaceCreated": "Workspace created.",
     "workspaceDeleted": "Workspace deleted.",
-    "workspaceRenamed": "Workspace renamed."
+    "workspaceRenamed": "Workspace renamed.",
+    "uiDesignAttached": "Screen attached",
+    "uiDesignApproved": "UI design approved",
+    "ticketApproved": "Ticket approved",
+    "ticketPlanSaved": "Plan saved"
   },
   "dbdesign": {
     "title": "DB Design",

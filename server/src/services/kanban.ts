@@ -3,7 +3,7 @@ import { AppError } from '@/lib/errors/app-error'
 import { cumulativeFlow, cycleTimeDays, type FlowEvent, summarize, throughputPerDay, workItemAges } from '@/models/flow-metrics'
 import { STORY_STATUSES, WORK_STATUSES } from '@/models/issue'
 import { deleteWipLimit, listFlowEvents, listFlowItems, listWipLimitRows, upsertWipLimit } from '@/repositories/kanban.repository'
-import { type Actor, isAgent, type IssueScope } from '@/services/issues'
+import { type Actor, type IssueScope } from '@/services/issues'
 import { resolveProjectRoles } from '@/services/project-roles'
 
 const DAY = 86_400_000
@@ -25,7 +25,6 @@ export async function listWipLimits(db: SQL, scope: IssueScope, actor: Actor): P
 export async function setWipLimit(db: SQL, scope: IssueScope, actor: Actor, status: string, limit: number | null): Promise<Array<{ status: string; limit: number }>> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   if (!roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   if (!LIMITED_STATUSES.has(status)) throw new AppError('PROJECT_INPUT_INVALID')
   if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > MAX_WIP_LIMIT)) throw new AppError('PROJECT_INPUT_INVALID')
   if (limit === null) await deleteWipLimit(db, scope.projectId, status)

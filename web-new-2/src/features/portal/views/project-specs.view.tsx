@@ -14,13 +14,14 @@ import { Separator } from '@/components/ui/separator'
 import { toneChip } from '@/components/ui/tone'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
 import type { EpicTicket, MemberOption } from '../models/portal.model'
-import { type GateVisualState, gateStateForDocument, summarizeEpicGates } from '../utils/epic-workflow.utils'
+import { type GateVisualState, gateStateForDocument, summarizeEpicGates, uiGateState } from '../utils/epic-workflow.utils'
 import { computeEpicProgress } from '../utils/project-issues.utils'
 import type { EpicDetailTab } from '../utils/project-url.utils'
 import { EpicContextRail } from './epic-context-rail.view'
 import { EpicCriteriaView } from './epic-criteria.view'
 import { EpicDocumentsView } from './epic-documents.view'
 import { EpicTicketsView } from './epic-tickets.view'
+import { EpicUiDesignView } from './epic-ui-design.view'
 import { EmptyView, ErrorView, RowsSkeleton } from './state.view'
 import { TicketContractDialog } from './ticket-contract-dialog.view'
 
@@ -253,6 +254,7 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
   }> = [
     { key: 'spec', label: t('projects.epicTabs.spec'), gate: gateStateForDocument('spec', docsData) },
     { key: 'criteria', label: t('projects.epicTabs.criteria'), count: activeCriteriaCount },
+    { key: 'ui', label: t('projects.epicTabs.ui'), gate: uiGateState(vm.epicWorkspace.uiDesigns.data) },
     { key: 'design', label: t('projects.epicTabs.design'), gate: gateStateForDocument('design', docsData) },
     { key: 'contract', label: t('projects.epicTabs.contract'), gate: gateStateForDocument('contract', docsData) },
     { key: 'tickets', label: t('projects.epicTabs.tickets'), count: ticketsList.length },
@@ -359,6 +361,8 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
           )}
 
           {vm.epicDetailTab === 'criteria' && <EpicCriteriaView vm={vm.epicWorkspace} isPm={vm.isPm} isTechLead={vm.isTechLead} />}
+
+          {vm.epicDetailTab === 'ui' && <EpicUiDesignView vm={vm.epicWorkspace} isPm={vm.isPm} isUiUx={vm.isUiUx} />}
 
           {vm.epicDetailTab === 'design' && (
             <EpicDocumentsView vm={vm.epicWorkspace} activeKind="design" isPm={vm.isPm} isTechLead={vm.isTechLead} />

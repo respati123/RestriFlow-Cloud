@@ -10,7 +10,7 @@ import {
   updateProjectRow,
 } from '@/repositories/project-settings.repository'
 import { hasActiveSprint } from '@/repositories/sprints.repository'
-import { type Actor, isAgent, type IssueScope } from '@/services/issues'
+import { type Actor, type IssueScope } from '@/services/issues'
 import { resolveProjectRoles } from '@/services/project-roles'
 
 export interface ProjectSettingsInput {
@@ -25,7 +25,6 @@ const invalid = () => new AppError('PROJECT_INPUT_INVALID')
 export async function updateProjectSettings(db: SQL, scope: IssueScope, actor: Actor, patch: ProjectSettingsInput): Promise<ProjectSettings> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   if (!roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   const current = (await findProjectSettings(db, scope.projectId)) as ProjectSettings
 
   if (patch.key !== undefined && !isProjectKey(patch.key)) throw invalid()

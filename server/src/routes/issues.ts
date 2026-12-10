@@ -21,6 +21,8 @@ import {
   linkAddBody,
   rankBody,
   readinessOverrideBody,
+  ticketPlanBody,
+  epicUiDesignBody,
   ticketBody,
   ticketDependenciesBody,
   updateIssueBody,
@@ -49,7 +51,8 @@ import {
 } from '@/services/acceptance-criteria'
 import { approveEpicDocument, createEpicDocument, discardEpicDocument, getEpicDocument, listEpicDocuments, reviseEpicDocument } from '@/services/epic-documents'
 import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
-import { clearReadinessOverride, getReadiness, getTicket, listEpicTickets, saveTicket, setReadinessOverride, setTicketDependencies } from '@/services/tickets'
+import { approveEpicUiDesign, attachEpicUiDesign, listEpicUiDesigns } from '@/services/epic-ui-designs'
+import { approveTicket, clearReadinessOverride, getReadiness, getTicket, listEpicTickets, saveTicket, saveTicketPlan, setReadinessOverride, setTicketDependencies } from '@/services/tickets'
 
 async function bodyAs<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
   return parseInput(schema, await bodyOf(request), 'ISSUE_INPUT_INVALID')
@@ -105,7 +108,17 @@ export async function handleIssueRoutes(
     throw new AppError('ROUTE_NOT_FOUND')
   }
   // The ticket fields of a task, its readiness, tech-lead override, and dependencies.
-  const ticket = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/(ticket|readiness|readiness-override|dependencies)$/)
+  // The UI design of an epic: Stitchkit screens from UI/UX, approved by the PM.
+  const uiDesigns = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/ui-designs(\/approval)?$/)
+  if (uiDesigns) {
+    const scope = { workspaceId, projectId: uiDesigns[1] }
+    const actor = { userId: user.id }
+    if (!uiDesigns[3] && method === 'GET') return ok(await listEpicUiDesigns(ctx.db, scope, actor, uiDesigns[2]))
+    if (!uiDesigns[3] && method === 'POST') return created(await attachEpicUiDesign(ctx.db, scope, actor, uiDesigns[2], await bodyAs(request, epicUiDesignBody)))
+    if (uiDesigns[3] && method === 'POST') return ok(await approveEpicUiDesign(ctx.db, scope, actor, uiDesigns[2]))
+    throw new AppError('ROUTE_NOT_FOUND')
+  }
+  const ticket = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/(ticket|readiness|readiness-override|dependencies|ticket-approval|ticket-plan)$/)
   if (ticket) {
     const scope = { workspaceId, projectId: ticket[1] }
     const actor = { userId: user.id }
@@ -119,6 +132,8 @@ export async function handleIssueRoutes(
     if (ticket[3] === 'readiness-override' && method === 'DELETE') {
       return ok({ ticket: await clearReadinessOverride(ctx.db, scope, actor, ticket[2]) })
     }
+    if (ticket[3] === 'ticket-approval' && method === 'POST') return ok({ ticket: await approveTicket(ctx.db, scope, actor, ticket[2]) })
+    if (ticket[3] === 'ticket-plan' && method === 'PUT') return ok({ ticket: await saveTicketPlan(ctx.db, scope, actor, ticket[2], await bodyAs(request, ticketPlanBody)) })
     if (ticket[3] === 'dependencies' && method === 'PUT') {
       const body = await bodyAs(request, ticketDependenciesBody)
       return ok({ dependsOn: await setTicketDependencies(ctx.db, scope, actor, ticket[2], body.refs) })

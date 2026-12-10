@@ -135,15 +135,17 @@ export function mergeDetails(current: TicketDetails, input: Record<string, unkno
 
 // The Definition of Ready of the team standard, item by item.
 export const READINESS_ITEMS = {
-  1: 'Goal, scope, out of scope, role and repo are filled in',
+  1: 'Goal, scope, out of scope and role are filled in',
   2: 'Parent acceptance criteria are linked and active, and restated as ticket checks',
-  3: 'Spec approved by the PM, design approved by the tech lead, contract approved when the ticket uses an API',
+  3: 'Spec approved by the PM, design approved by the tech lead, UI design approved for frontend and mobile, contract approved when the ticket uses an API',
   4: 'Dependencies point to existing tickets without a cycle',
   5: 'The design section holds the decisions this ticket needs',
-  6: 'Code areas name an example to follow and the expected areas, and the engineering skills are listed',
+  6: 'The engineering skills are listed',
   7: 'Required tests are listed, with at least one unhappy path',
   8: 'The estimate is S or M',
   9: 'No open question blocks the ticket',
+  10: 'Every linked acceptance criterion has a test case, and at least one test case is negative',
+  11: 'A tech lead approved the ticket',
 } as const
 export type ReadinessItem = keyof typeof READINESS_ITEMS
 
@@ -156,6 +158,11 @@ export interface ReadinessFacts {
   designApproved: boolean
   designStale: boolean
   contractApproved: boolean
+  uiDesignApproved: boolean
+  uiDesignStale: boolean
+  criteriaWithoutTestCase: number
+  negativeTestCases: number
+  approved: boolean
   hasDependencyCycle: boolean
 }
 
@@ -169,21 +176,39 @@ export function readinessMisses(facts: ReadinessFacts): Array<{ item: ReadinessI
     ['goal', d.goal],
     ['scope', d.scope],
     ['outOfScope', d.outOfScope],
-    ['repo', d.repo],
   ].filter(([, value]) => value === '')
   if (blank.length > 0 || facts.role === null) miss(1, [facts.role === null ? 'role' : null, ...blank.map(([name]) => name)].filter(Boolean).join(', ') + ' missing')
   if (facts.linkedCriteria === 0) miss(2, 'no parent acceptance criterion linked')
   else if (facts.struckCriteria > 0) miss(2, `${facts.struckCriteria} linked criterion struck`)
   else if (d.ticketAcs.length === 0) miss(2, 'no ticket checks')
+  const needsUiDesign = facts.role === 'frontend' || facts.role === 'mobile'
   if (!facts.specApproved) miss(3, 'spec not approved')
   else if (!facts.designApproved || facts.designStale) miss(3, facts.designStale ? 'design built on an old spec' : 'design not approved')
+  else if (needsUiDesign && (!facts.uiDesignApproved || facts.uiDesignStale)) miss(3, facts.uiDesignStale ? 'UI design built on an old spec' : 'UI design not approved')
   else if (d.usesApi && !facts.contractApproved) miss(3, 'contract not approved')
   if (facts.hasDependencyCycle) miss(4, 'dependency cycle')
   if (d.designNotes === '') miss(5, 'design notes missing')
-  if (d.codeFollow === '' || d.codeTouch === '' || d.skills.length === 0) miss(6, [d.codeFollow === '' ? 'example to follow' : null, d.codeTouch === '' ? 'expected areas' : null, d.skills.length === 0 ? 'skills' : null].filter(Boolean).join(', ') + ' missing')
+  if (d.skills.length === 0) miss(6, 'skills missing')
   if (d.requiredTests.length === 0) miss(7, 'no required tests')
   else if (!d.requiredTests.some((test) => test.unhappy)) miss(7, 'no unhappy path')
   if (d.size !== 'S' && d.size !== 'M') miss(8, d.size === 'L' ? 'size L, split the ticket' : 'no estimate')
   if (d.openQuestions !== '') miss(9, 'open question blocks the ticket')
+  if (facts.linkedCriteria > 0 && facts.criteriaWithoutTestCase > 0) miss(10, `${facts.criteriaWithoutTestCase} linked criteria without a test case`)
+  else if (facts.linkedCriteria > 0 && facts.negativeTestCases === 0) miss(10, 'no negative test case')
+  if (!facts.approved) miss(11, 'not approved by a tech lead')
   return misses
+}
+
+// The engineer who takes the ticket names the repo and the code areas before work starts. They know the codebase.
+export const START_FIELDS = ['repo', 'codeFollow', 'codeTouch'] as const
+
+export function startMisses(details: TicketDetails): Array<(typeof START_FIELDS)[number]> {
+  return START_FIELDS.filter((field) => details[field].trim() === '')
+}
+
+// A change to what the ticket delivers takes away the tech lead's approval. The engineer's start fields do not.
+export function needsReapproval(before: TicketDetails, after: TicketDetails, roleBefore: string | null, roleAfter: string | null): boolean {
+  if (roleBefore !== roleAfter) return true
+  const strip = (details: TicketDetails) => JSON.stringify({ ...details, repo: '', codeFollow: '', codeTouch: '' })
+  return strip(before) !== strip(after)
 }

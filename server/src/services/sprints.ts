@@ -19,7 +19,7 @@ import {
   startSprintRow,
   updateSprintFields,
 } from '@/repositories/sprints.repository'
-import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
+import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { readinessOf } from '@/services/tickets'
 import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
 
@@ -34,12 +34,11 @@ export interface SprintInput {
 
 const badSprint = () => new AppError('SPRINT_INPUT_INVALID')
 
-// Sprints are planned and run by the PM and the tech lead. An AI agent key never touches them.
+// Sprints are planned and run by the PM and the tech lead, through the web app or their agent key.
 // A project that works in Kanban mode has no sprints, so every change to one is refused there.
 async function manager(db: SQL, scope: IssueScope, actor: Actor): Promise<ProjectRoles> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   if (!roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
   if ((await findProjectSettings(db, scope.projectId))?.mode === 'kanban') throw new AppError('SPRINT_NOT_AVAILABLE')
   return roles
 }

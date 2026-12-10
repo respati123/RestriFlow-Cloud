@@ -112,6 +112,7 @@ export const en = {
   SPRINT_RUNNING: 'A sprint is running. Close it before the project goes to Kanban.',
   SPRINT_ITEM_NOT_READY: 'Only a Ready story with points, or a task or bug with points, can enter a sprint. A PM can override this with a reason.',
   TICKET_NOT_READY: 'This ticket is not ready to start. Ask a tech lead to complete the missing readiness items or set a readiness override.',
+  TICKET_PLAN_MISSING: 'Name the repo and the code areas of this ticket with ticket_plan_save before you start it.',
   PROJECT_KEY_TAKEN: 'Another project in this workspace already uses that key, now or before.',
   SPRINT_NOT_AVAILABLE: 'Sprints are only used in Scrum mode. This project works in Kanban mode.',
   EPIC_DOCUMENT_INCOMPLETE: 'This document is missing sections. Fill in every section listed in the details.',

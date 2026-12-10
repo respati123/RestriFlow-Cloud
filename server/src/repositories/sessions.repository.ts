@@ -1,7 +1,7 @@
 import type { SQL } from 'bun'
 import type { AuthUser } from '@/models/workspace'
 
-export type SessionClient = 'web' | 'desktop'
+export type SessionClient = 'web' | 'desktop' | 'cli'
 
 export interface SessionRecord {
   id: string
@@ -16,6 +16,23 @@ export async function insertSession(
   session: { id: string; tokenHash: string; userId: string; expiresAt: Date; client: SessionClient; device: string },
 ): Promise<void> {
   await db`INSERT INTO sessions (id, token_hash, user_id, expires_at, client, device) VALUES (${session.id}, ${session.tokenHash}, ${session.userId}, ${session.expiresAt}, ${session.client}, ${session.device})`
+}
+
+// A command line session as MCP sees it: the user, and the playbook read that a key keeps on its own row.
+export interface CliSessionAuth {
+  sessionId: string
+  userId: string
+  guideVersion: string | null
+  guideReadAt: Date | null
+}
+
+export async function findCliSession(db: SQL, tokenHash: string): Promise<CliSessionAuth | undefined> {
+  const [row] = await db`SELECT id AS "sessionId", user_id AS "userId", guide_version AS "guideVersion", guide_read_at AS "guideReadAt" FROM sessions WHERE token_hash = ${tokenHash} AND client = 'cli' AND expires_at > now()`
+  return row
+}
+
+export async function markSessionGuideRead(db: SQL, sessionId: string, version: string): Promise<void> {
+  await db`UPDATE sessions SET guide_version = ${version}, guide_read_at = now() WHERE id = ${sessionId}`
 }
 
 // Only live sessions count. An expired row is treated the same as a missing one.

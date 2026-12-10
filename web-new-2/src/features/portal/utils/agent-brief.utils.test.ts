@@ -63,6 +63,8 @@ const makeTicket = (startable: boolean): Ticket => ({
   readiness: {
     ready: startable,
     startable,
+    canStart: startable,
+    startMissing: [],
     override: null,
     failing: startable ? [] : [{ item: 3, rule: 'Contract approved', reason: 'contract not approved' }],
   },

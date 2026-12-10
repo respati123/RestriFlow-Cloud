@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AcceptanceCriterion, EpicDocument, EpicDocuments, EpicTicket } from '../models/portal.model'
+import type { AcceptanceCriterion, EpicDocument, EpicDocuments, EpicTicket, EpicUiDesigns } from '../models/portal.model'
 import { computeEpicNextStep, isPopulatedSection, summarizeEpicGates } from './epic-workflow.utils'
 
 function makeDoc(kind: 'spec' | 'design' | 'contract', status: 'draft' | 'approved' = 'approved', stale = false): EpicDocument {
@@ -37,10 +37,20 @@ function makeCriterion(status: 'active' | 'struck' = 'active'): AcceptanceCriter
     struckReason: null,
     struckAt: null,
     designMapping: [],
-    coverage: { inDesign: false, inTask: false, hasTestCase: false },
+    coverage: { inDesign: false, inTask: false, hasTestCase: true },
     issues: [],
-    testCases: [],
+    testCases: [
+      { id: 'tc-1', code: 'TC-1', title: 'Valid login', kind: 'positive', flagged: false },
+      { id: 'tc-2', code: 'TC-2', title: 'Wrong password', kind: 'negative', flagged: false },
+    ],
   }
+}
+
+const approvedUi: EpicUiDesigns = {
+  designs: [{ id: 'd-1', title: 'Sign in', url: 'https://stitch.example/s/1', note: '', createdBy: 'ux@example.com', viaKey: null }],
+  approvedAt: '2026-11-28T00:00:00Z',
+  approvedBy: 'u-1',
+  stale: false,
 }
 
 function makeTicket(startable: boolean): EpicTicket {
@@ -90,6 +100,8 @@ function makeTicket(startable: boolean): EpicTicket {
       failing: startable ? [] : [{ item: 1, rule: 'Goal', reason: 'Missing goal' }],
       override: null,
       startable,
+      canStart: startable,
+      startMissing: [],
     },
     dependsOn: [],
   }
@@ -178,6 +190,78 @@ describe('computeEpicNextStep', () => {
         isTechLead: false,
       }),
     ).toEqual({ stage: 'board', kind: 'ready_for_board', owner: 'team', canAct: true, count: 2 })
+  })
+})
+
+describe('computeEpicNextStep: UI design and test cases', () => {
+  const allApproved: EpicDocuments = {
+    ...emptyDocs,
+    documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
+  }
+
+  it('asks UI/UX for screens, then the PM to approve them, before tickets', () => {
+    const noScreens = { ...approvedUi, designs: [], approvedAt: null, approvedBy: null }
+    expect(
+      computeEpicNextStep({
+        documents: allApproved,
+        criteria: [makeCriterion()],
+        tickets: [],
+        uiDesigns: noScreens,
+        isPm: false,
+        isTechLead: true,
+        isUiUx: true,
+      }),
+    ).toEqual({ stage: 'ui', kind: 'attach_ui_design', owner: 'ui_ux', canAct: true })
+    expect(
+      computeEpicNextStep({
+        documents: allApproved,
+        criteria: [makeCriterion()],
+        tickets: [],
+        uiDesigns: { ...approvedUi, stale: true },
+        isPm: true,
+        isTechLead: false,
+      }),
+    ).toEqual({ stage: 'ui', kind: 'approve_ui_design', owner: 'pm', canAct: true })
+  })
+
+  it('skips the UI design when every ticket is backend work', () => {
+    const noScreens = { ...approvedUi, designs: [], approvedAt: null, approvedBy: null }
+    expect(
+      computeEpicNextStep({
+        documents: allApproved,
+        criteria: [makeCriterion()],
+        tickets: [makeTicket(true)],
+        uiDesigns: noScreens,
+        isPm: false,
+        isTechLead: false,
+      }),
+    ).toEqual({ stage: 'board', kind: 'ready_for_board', owner: 'team', canAct: true, count: 1 })
+  })
+
+  it('asks QA for a test case per criterion and at least one negative', () => {
+    const bare = { ...makeCriterion(), testCases: [] }
+    expect(
+      computeEpicNextStep({
+        documents: allApproved,
+        criteria: [bare, makeCriterion()],
+        tickets: [],
+        uiDesigns: approvedUi,
+        isPm: false,
+        isTechLead: false,
+        isQa: true,
+      }),
+    ).toEqual({ stage: 'criteria', kind: 'write_test_cases', owner: 'qa', canAct: true, count: 1 })
+    const positiveOnly = { ...makeCriterion(), testCases: [makeCriterion().testCases[0]] }
+    expect(
+      computeEpicNextStep({
+        documents: allApproved,
+        criteria: [positiveOnly],
+        tickets: [],
+        uiDesigns: approvedUi,
+        isPm: false,
+        isTechLead: false,
+      }),
+    ).toEqual({ stage: 'criteria', kind: 'write_test_cases', owner: 'qa', canAct: false, count: 0 })
   })
 })
 

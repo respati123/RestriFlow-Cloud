@@ -6,6 +6,8 @@ import type { AppsClient } from '@/services/apps-client'
 import { appRolesOf, workspaceAppAllowed } from '@/services/app-access'
 import { appActorOf } from '@/services/app-integrations'
 import { findMcpKeyAuth, markGuideRead, touchMcpKey } from '@/repositories/mcp-keys.repository'
+import { findCliSession, markSessionGuideRead } from '@/repositories/sessions.repository'
+import { tokenHash } from '@/services/auth'
 import { listUserDisciplines } from '@/repositories/planning-audience.repository'
 import { GUIDE_VERSION, guideFor } from '@/services/mcp-guides'
 import { findRole, listUserWorkspaces, listWorkspaceTeam } from '@/repositories/memberships.repository'
@@ -31,12 +33,21 @@ import { addPlanningComment, listPlanningComments, createPlanningDocument, creat
 // The key only proves who is calling. The tools come from the member's roles: the union over every workspace here,
 // for tools/list and the playbook, and the roles of the named workspace again on every call.
 export async function authenticateMcpKey(db: SQL, value: string | undefined): Promise<McpPrincipal> {
+  if (value && !value.startsWith('apm_')) return authenticateCliSession(db, value)
   if (!value?.startsWith('apm_')) throw new AppError('MCP_KEY_INVALID')
   const key = await findMcpKeyAuth(db, mcpKeyHash(value))
   if (!key) throw new AppError('MCP_KEY_INVALID')
   await touchMcpKey(db, key.keyId)
   const allRoles = [...new Set((await listUserRolesByWorkspace(db, key.userId)).flatMap((workspace) => workspace.roles))]
   return { ...key, roles: allRoles.filter(isMcpRole), tools: toolsForRoles(allRoles) }
+}
+
+// The command line signs in through the browser and then sends its session token, with the same tools as a key.
+async function authenticateCliSession(db: SQL, token: string): Promise<McpPrincipal> {
+  const session = await findCliSession(db, tokenHash(token))
+  if (!session) throw new AppError('MCP_KEY_INVALID')
+  const allRoles = [...new Set((await listUserRolesByWorkspace(db, session.userId)).flatMap((workspace) => workspace.roles))]
+  return { keyId: session.sessionId, kind: 'session', userId: session.userId, roles: allRoles.filter(isMcpRole), tools: toolsForRoles(allRoles), guideVersion: session.guideVersion, guideReadAt: session.guideReadAt }
 }
 
 const GUIDE_FRESH_MS = 12 * 60 * 60 * 1000
@@ -47,7 +58,8 @@ export function guideIsFresh(principal: McpPrincipal, now = Date.now()): boolean
 }
 
 export async function readMcpGuide(db: SQL, principal: McpPrincipal) {
-  await markGuideRead(db, principal.keyId, GUIDE_VERSION)
+  if (principal.kind === 'session') await markSessionGuideRead(db, principal.keyId, GUIDE_VERSION)
+  else await markGuideRead(db, principal.keyId, GUIDE_VERSION)
   return { version: GUIDE_VERSION, roles: principal.roles, guide: guideFor(principal.roles) }
 }
 
@@ -55,7 +67,7 @@ function filled(value: unknown): boolean {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-function requireTool(principal: McpPrincipal, tool: McpTool) {
+export function requireTool(principal: McpPrincipal, tool: McpTool) {
   if (!principal.tools.includes(tool)) throw new AppError('MCP_PERMISSION_DENIED')
 }
 
@@ -349,7 +361,8 @@ export async function updateMcpSubtaskStatus(db: SQL, principal: McpPrincipal, w
   const scope = await issueScope(db, id)
   const subtask = await getIssue(db, scope, asAgent(principal), issueRef(subtaskId))
   if (subtask.type !== 'subtask' || typeof status !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
-  // An agent cannot start a sub-task (leave todo) while its parent ticket is neither Ready nor overridden by a human tech lead.
+  // An agent cannot start a sub-task (leave todo) while its parent ticket is neither Ready nor overridden by a human tech
+  // lead, or while the engineer has not named the repo and the code areas.
   if (subtask.status === 'todo' && status !== 'todo' && subtask.parentId) {
     const parent = await findIssue(db, scope.projectId, subtask.parentId)
     if (parent?.isTicket) {
@@ -357,6 +370,7 @@ export async function updateMcpSubtaskStatus(db: SQL, principal: McpPrincipal, w
       if (!readiness.startable) {
         throw new AppError('TICKET_NOT_READY', { details: { issue: parent.key, failing: readiness.failing } })
       }
+      if (!readiness.canStart) throw new AppError('TICKET_PLAN_MISSING', { details: { issue: parent.key, startMissing: readiness.startMissing } })
     }
   }
   return updateIssue(db, scope, asAgent(principal), subtask.id, { status })

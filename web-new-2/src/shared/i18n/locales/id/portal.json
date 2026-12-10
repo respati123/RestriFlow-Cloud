@@ -732,7 +732,9 @@
     },
     "docOwner": {
       "pm": "PM",
-      "tech_lead": "Tech lead"
+      "tech_lead": "Tech lead",
+      "ui_ux": "UI/UX",
+      "qa": "QA"
     },
     "docSection": {
       "apiSurface": "Permukaan API",
@@ -799,7 +801,8 @@
       "criteria": "Kriteria",
       "design": "Desain",
       "spec": "Spec",
-      "tickets": "Tiket"
+      "tickets": "Tiket",
+      "ui": "Desain UI"
     },
     "epicsFilter": {
       "all": "Semua",
@@ -958,7 +961,12 @@
       "label": "Langkah berikutnya",
       "openOnBoard": "Buka di papan",
       "ready_for_board": "Semua {{count}} tiket sudah siap dijalankan AI agent dan masuk sprint.",
-      "split_tickets": "Kontrak sudah disetujui. Tech lead memecah epic ini menjadi tiket per peran."
+      "split_tickets": "Kontrak sudah disetujui. Tech lead memecah epic ini menjadi tiket per peran.",
+      "attach_ui_design": "UI/UX membuat layar di Stitchkit lalu melampirkannya, agar ticket frontend dan mobile punya desain acuan.",
+      "approve_ui_design": "PM meninjau dan menyetujui layar yang dilampirkan (desain UI).",
+      "write_test_cases_one": "QA menulis test case untuk {{count}} kriteria yang belum punya, minimal satu kasus negatif.",
+      "write_test_cases_other": "QA menulis test case untuk {{count}} kriteria yang belum punya, minimal satu kasus negatif.",
+      "write_test_cases_zero": "Semua kriteria sudah punya test case. QA menambahkan minimal satu kasus negatif."
     },
     "noActiveSprintDescription": "Mulai sprint terencana dari backlog untuk bekerja di papan aktif.",
     "noActiveSprintTitle": "Belum ada sprint aktif",
@@ -989,7 +997,11 @@
       "teamOwner": "Tech lead → Tim",
       "ticketsNone": "Belum ada tiket",
       "ticketsReadyCount": "{{ready}}/{{total}} siap",
-      "ticketsStep": "Tiket & siap AI"
+      "ticketsStep": "Tiket & siap AI",
+      "uiOwner": "UI/UX → disetujui PM",
+      "testCasesStep": "Test case",
+      "testCasesCount": "{{covered}}/{{total}} AC",
+      "testCasesNoNegative": "QA · belum ada kasus negatif"
     },
     "pointsLabel": "Story points",
     "pointsShort": "{{count}} poin",
@@ -1315,7 +1327,35 @@
     "wipDescription": "Atur batas work-in-progress opsional untuk setiap kolom papan. Kosongkan untuk tanpa batas.",
     "wipTitle": "Batas WIP papan",
     "wipUnlimited": "Tanpa batas",
-    "showArchivedSprints": "Tampilkan sprint arsip ({{count}})"
+    "showArchivedSprints": "Tampilkan sprint arsip ({{count}})",
+    "uiDesign": {
+      "title": "Desain UI",
+      "hint": "UI/UX melampirkan layar Stitchkit setelah spec disetujui. Hanya PM yang menyetujuinya. Ticket frontend dan mobile menunggu persetujuan ini.",
+      "empty": "Belum ada layar yang dilampirkan.",
+      "approve": "Setujui desain UI",
+      "open": "Buka {{title}}",
+      "openShort": "Buka",
+      "fieldTitle": "Judul layar",
+      "fieldUrl": "Tautan layar",
+      "fieldNote": "Catatan (layar, perangkat)",
+      "attach": "Lampirkan layar",
+      "waitingSpec": "Layar bisa dilampirkan setelah spec disetujui."
+    },
+    "ticketPlan": {
+      "title": "Lokasi pekerjaan",
+      "missing": "Isi dulu sebelum mulai mengerjakan. Engineer yang mengambil ticket yang menentukannya.",
+      "repo": "Repo",
+      "codeFollow": "Kode yang dicontoh",
+      "codeTouch": "Kode yang diubah",
+      "save": "Simpan rencana"
+    },
+    "approveTicket": "Setujui ticket",
+    "testCasesLabel": "Test case",
+    "testCaseKind": {
+      "positive": "Positif",
+      "negative": "Negatif",
+      "unknown": "Tanpa label"
+    }
   },
   "toast": {
     "addedToSprint": "Ditambahkan ke sprint.",
@@ -1364,7 +1404,11 @@
     "wipLimitSaved": "Batas WIP disimpan.",
     "workspaceCreated": "Workspace dibuat.",
     "workspaceDeleted": "Workspace dihapus.",
-    "workspaceRenamed": "Nama workspace diubah."
+    "workspaceRenamed": "Nama workspace diubah.",
+    "uiDesignAttached": "Layar dilampirkan",
+    "uiDesignApproved": "Desain UI disetujui",
+    "ticketApproved": "Ticket disetujui",
+    "ticketPlanSaved": "Rencana disimpan"
   },
   "dbdesign": {
     "title": "DB Design",
