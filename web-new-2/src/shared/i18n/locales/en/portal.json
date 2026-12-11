@@ -164,7 +164,8 @@
     "settings": "Manage workspace details.",
     "team": "Manage workspace members and invitations.",
     "uiStitchkit": "Design workspace connections are coming to this app.",
-    "mcpCatalog": "The tools an AI agent can call through MCP, for RestriFlow and DBDesign."
+    "mcpCatalog": "The tools an AI agent can call through MCP, for RestriFlow and DBDesign.",
+    "databaseDocs": "What every table and column is for, with indexes, checks, and relations. Written by AI agents through MCP."
   },
   "desktop": {
     "approve": "Approve",
@@ -347,7 +348,8 @@
     "soon": "Soon",
     "team": "Team",
     "uiStitchkit": "UI · Stitchkit",
-    "mcpCatalog": "MCP tools"
+    "mcpCatalog": "MCP tools",
+    "databaseDocs": "Database documentation"
   },
   "notif": {
     "actorFallback": "Someone",
@@ -1477,7 +1479,9 @@
         "empty": "Enter a table name.",
         "long": "Use at most 63 characters.",
         "duplicate": "Another table already uses this name."
-      }
+      },
+      "indexes": "Indexes",
+      "checks": "Checks"
     },
     "relations": {
       "title": "Relations",
@@ -1528,6 +1532,36 @@
       "trashTitle": "Move the “{{name}}” DBDesign to the trash?",
       "trashDescription": "Every database inside goes to the trash and cannot be edited until it is restored. No data is deleted.",
       "trashConfirm": "Move to trash"
+    },
+    "docs": {
+      "database": "Database",
+      "search": "Search tables or columns",
+      "tables": "Tables",
+      "noMatch": "No table or column matches.",
+      "noTables": "No tables yet",
+      "noTablesHint": "Ask your AI agent to document the migrations in your repository through MCP.",
+      "noDbdesign": "No DBDesign yet",
+      "noDbdesignHint": "Create it under Database · DBDesign, then ask your AI agent to fill it through MCP.",
+      "updated": "Last updated {{date}}",
+      "missing": "Without a description: {{tables}} tables, {{columns}} columns",
+      "noDescription": "No description yet",
+      "columns": "Columns",
+      "name": "Name",
+      "type": "Type",
+      "nullable": "Nullable",
+      "default": "Default",
+      "keys": "Keys",
+      "description": "Description",
+      "yes": "Yes",
+      "no": "No",
+      "indexes": "Indexes",
+      "noIndexes": "No indexes.",
+      "checks": "Checks",
+      "noChecks": "No checks.",
+      "references": "References",
+      "noReferences": "This table references no other table.",
+      "referencedBy": "Referenced by",
+      "noReferencedBy": "No table references this one."
     }
   },
   "mcpCatalog": {

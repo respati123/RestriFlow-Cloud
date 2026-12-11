@@ -164,7 +164,8 @@
     "settings": "Kelola detail workspace.",
     "team": "Kelola anggota dan undangan workspace.",
     "uiStitchkit": "Koneksi desain workspace akan segera hadir di aplikasi ini.",
-    "mcpCatalog": "Tool yang bisa dipanggil agen AI lewat MCP, untuk RestriFlow dan DBDesign."
+    "mcpCatalog": "Tool yang bisa dipanggil agen AI lewat MCP, untuk RestriFlow dan DBDesign.",
+    "databaseDocs": "Fungsi setiap tabel dan kolom, beserta index, check, dan relasinya. Diisi oleh AI agent lewat MCP."
   },
   "desktop": {
     "approve": "Setujui",
@@ -347,7 +348,8 @@
     "soon": "Segera",
     "team": "Tim",
     "uiStitchkit": "UI · Stitchkit",
-    "mcpCatalog": "Tool MCP"
+    "mcpCatalog": "Tool MCP",
+    "databaseDocs": "Dokumentasi database"
   },
   "notif": {
     "actorFallback": "Seseorang",
@@ -1477,7 +1479,9 @@
         "empty": "Isi nama tabel.",
         "long": "Gunakan maksimal 63 karakter.",
         "duplicate": "Tabel lain sudah memakai nama ini."
-      }
+      },
+      "indexes": "Index",
+      "checks": "Check"
     },
     "relations": {
       "title": "Relasi",
@@ -1528,6 +1532,36 @@
       "trashTitle": "Pindahkan DBDesign “{{name}}” ke Sampah?",
       "trashDescription": "Semua database di dalamnya ikut ke Sampah dan tidak bisa diedit sampai dipulihkan. Tidak ada data yang dihapus.",
       "trashConfirm": "Pindahkan ke Sampah"
+    },
+    "docs": {
+      "database": "Database",
+      "search": "Cari tabel atau kolom",
+      "tables": "Tabel",
+      "noMatch": "Tidak ada tabel atau kolom yang cocok.",
+      "noTables": "Belum ada tabel",
+      "noTablesHint": "Minta AI agent mendokumentasikan migration di repo Anda lewat MCP.",
+      "noDbdesign": "Belum ada DBDesign",
+      "noDbdesignHint": "Buat dulu di Database · DBDesign, lalu minta AI agent mengisinya lewat MCP.",
+      "updated": "Terakhir diperbarui {{date}}",
+      "missing": "Belum ada penjelasan: {{tables}} tabel, {{columns}} kolom",
+      "noDescription": "Belum ada penjelasan",
+      "columns": "Kolom",
+      "name": "Nama",
+      "type": "Tipe",
+      "nullable": "Nullable",
+      "default": "Default",
+      "keys": "Key",
+      "description": "Fungsi",
+      "yes": "Ya",
+      "no": "Tidak",
+      "indexes": "Index",
+      "noIndexes": "Tidak ada index.",
+      "checks": "Check",
+      "noChecks": "Tidak ada check.",
+      "references": "Mengacu ke",
+      "noReferences": "Tabel ini tidak mengacu ke tabel lain.",
+      "referencedBy": "Diacu oleh",
+      "noReferencedBy": "Tidak ada tabel yang mengacu ke sini."
     }
   },
   "mcpCatalog": {
