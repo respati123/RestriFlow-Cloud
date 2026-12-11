@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +26,9 @@ import { EmptyView, ErrorView, LoadingView } from './state.view'
 import { SummaryCard } from './summary-card.view'
 import { WorkspaceSettingsView } from './workspace-settings.view'
 import { WorkspaceTeamView } from './workspace-team.view'
+
+// In dev the page also offers test datasets (?data=worst). A production build drops the import.
+const DatabaseDocs = import.meta.env.DEV ? lazy(() => import('@/features/dbdesign/dev/database-docs.playground')) : DatabaseDocsView
 
 function summarizeTree(nodes: ApiNode[]) {
   let folders = 0
@@ -119,7 +123,9 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
       {vm.tab === 'collections' && <CollectionsView vm={vm} />}
 
       {vm.tab === 'design-docs' && (
-        <DatabaseDocsView key={vm.workspaceId} workspaceId={vm.workspaceId} tableId={vm.docsTableId} onSelectTable={vm.setDocsTable} />
+        <Suspense>
+          <DatabaseDocs key={vm.workspaceId} workspaceId={vm.workspaceId} tableId={vm.docsTableId} onSelectTable={vm.setDocsTable} />
+        </Suspense>
       )}
 
       {vm.tab === 'team' && <WorkspaceTeamView vm={vm} />}
