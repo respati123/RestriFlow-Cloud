@@ -18,7 +18,7 @@ export async function insertSession(
   await db`INSERT INTO sessions (id, token_hash, user_id, expires_at, client, device) VALUES (${session.id}, ${session.tokenHash}, ${session.userId}, ${session.expiresAt}, ${session.client}, ${session.device})`
 }
 
-// A command line session as MCP sees it: the user, and the playbook read that a key keeps on its own row.
+// A command line or desktop session as MCP sees it (the two share one stored sign-in): the user, and the playbook read that a key keeps on its own row.
 export interface CliSessionAuth {
   sessionId: string
   userId: string
@@ -27,7 +27,7 @@ export interface CliSessionAuth {
 }
 
 export async function findCliSession(db: SQL, tokenHash: string): Promise<CliSessionAuth | undefined> {
-  const [row] = await db`SELECT id AS "sessionId", user_id AS "userId", guide_version AS "guideVersion", guide_read_at AS "guideReadAt" FROM sessions WHERE token_hash = ${tokenHash} AND client = 'cli' AND expires_at > now()`
+  const [row] = await db`SELECT id AS "sessionId", user_id AS "userId", guide_version AS "guideVersion", guide_read_at AS "guideReadAt" FROM sessions WHERE token_hash = ${tokenHash} AND client IN ('cli', 'desktop') AND expires_at > now()`
   return row
 }
 

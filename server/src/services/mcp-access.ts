@@ -42,7 +42,7 @@ export async function authenticateMcpKey(db: SQL, value: string | undefined): Pr
   return { ...key, roles: allRoles.filter(isMcpRole), tools: toolsForRoles(allRoles) }
 }
 
-// The command line signs in through the browser and then sends its session token, with the same tools as a key.
+// The command line sends its session token, or the one the desktop app signed in with, with the same tools as a key.
 async function authenticateCliSession(db: SQL, token: string): Promise<McpPrincipal> {
   const session = await findCliSession(db, tokenHash(token))
   if (!session) throw new AppError('MCP_KEY_INVALID')
