@@ -1,6 +1,6 @@
-# API Documentation (cloud)
+# RestriFlow Cloud
 
-Cloud side of API Documentation. It has two apps that run independently:
+Cloud side of RestriFlow. It has two apps that run independently:
 
 - `web-new-2/`: the browser portal (React, Vite).
 - `server/`: the API (Bun, PostgreSQL), including the sync logic in `server/shared/`.

@@ -23,7 +23,7 @@ services:
         condition: any
 
   api:
-    image: ghcr.io/respati123/api-documentation-cloud-api:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
+    image: ghcr.io/respati123/restriflow-cloud-api:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
     environment:
       APP_VERSION: ${IMAGE_TAG}
       CONFIG_HASH: ${CONFIG_HASH:-none}
@@ -73,7 +73,7 @@ services:
         delay: 5s
 
   web:
-    image: ghcr.io/respati123/api-documentation-cloud-web:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
+    image: ghcr.io/respati123/restriflow-cloud-web:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
     # Inbound access from eth0 to CLOUD_WEB_PORT is blocked on the VPS via DOCKER-USER so only localhost/Cloudflare Tunnel reaches it.
     ports:
       - "${CLOUD_WEB_PORT:?set CLOUD_WEB_PORT in PRODUCTION_ENV}:80"

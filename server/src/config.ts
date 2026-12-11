@@ -20,7 +20,7 @@ const envSchema = z.object({
   SMTP_SECURE: z.enum(['true', 'false']).default('false'),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
-  SMTP_FROM: z.string().default('API Documentation <no-reply@example.test>'),
+  SMTP_FROM: z.string().default('RestriFlow <no-reply@example.test>'),
   OIDC_SIGNING_KEY_B64: z.string().optional(),
   OIDC_SIGNING_KEY_ID: z.string().optional(),
   DBDESIGN_URL: z.url().optional(),

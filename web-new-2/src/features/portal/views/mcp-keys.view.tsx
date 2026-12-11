@@ -30,10 +30,10 @@ export function MyMcpKeysView({ vm }: { vm: McpKeysViewModel }) {
   const keys = vm.keys
   const endpoint = `${window.location.origin}/api/mcp`
   const claudeCommand = keys.createdSecret
-    ? `claude mcp add --transport http --scope user api-documentation-cloud ${endpoint} --header "Authorization: Bearer ${keys.createdSecret.secret}"`
+    ? `claude mcp add --transport http --scope user restriflow-cloud ${endpoint} --header "Authorization: Bearer ${keys.createdSecret.secret}"`
     : ''
   const codexConfig = keys.createdSecret
-    ? `[mcp_servers.api-documentation-cloud]\nurl = "${endpoint}"\n\n[mcp_servers.api-documentation-cloud.http_headers]\nAuthorization = "Bearer ${keys.createdSecret.secret}"`
+    ? `[mcp_servers.restriflow-cloud]\nurl = "${endpoint}"\n\n[mcp_servers.restriflow-cloud.http_headers]\nAuthorization = "Bearer ${keys.createdSecret.secret}"`
     : ''
   const setupPrompt = keys.createdSecret ? mcpSetupPrompt(endpoint, keys.createdSecret.secret) : ''
 

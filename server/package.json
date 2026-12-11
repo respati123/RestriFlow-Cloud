@@ -1,5 +1,5 @@
 {
-  "name": "api-documentation-cloud-server",
+  "name": "restriflow-cloud-server",
   "private": true,
   "type": "module",
   "dependencies": {

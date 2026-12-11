@@ -870,7 +870,7 @@ async function authenticate(ctx: AppContext, request: Request, id: RpcRequest['i
     return await authenticateMcpKey(ctx.db, bearerToken(request))
   } catch (error) {
     if (!(error instanceof AppError)) throw error
-    return errorResponse(id, RPC.unauthorized, error.message, { status: error.status, data: { code: error.code }, headers: { 'WWW-Authenticate': 'Bearer realm="api-documentation", error="invalid_token"' } })
+    return errorResponse(id, RPC.unauthorized, error.message, { status: error.status, data: { code: error.code }, headers: { 'WWW-Authenticate': 'Bearer realm="restriflow", error="invalid_token"' } })
   }
 }
 
@@ -1058,7 +1058,7 @@ async function callAppTool(ctx: AppContext, principal: McpPrincipal, name: strin
 function passThroughSchema(jsonSchema: Record<string, unknown>): StandardSchemaWithJSON<unknown> {
   const standard = {
     version: 1,
-    vendor: 'api-documentation',
+    vendor: 'restriflow',
     validate: (value: unknown) => ({ value }),
     jsonSchema: { input: () => jsonSchema, output: () => jsonSchema },
   }

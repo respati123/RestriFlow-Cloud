@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-This folder holds the cloud side of API Documentation. It is split into two independent apps. Read the guide for the app you are changing.
+This folder holds the cloud side of RestriFlow. It is split into two independent apps. Read the guide for the app you are changing.
 
 | Folder | What it is | Guide |
 |---|---|---|
