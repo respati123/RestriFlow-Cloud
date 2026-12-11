@@ -2,7 +2,19 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-12-10.6'
+export const GUIDE_VERSION = '2026-12-11.1'
+
+// Database documentation lives in the workspace DBDesign, which any member with edit rights can write.
+const databaseDocs = `## Database documentation
+
+The workspace DBDesign is also its database documentation (Design > Database documentation). When you create or change tables with dbdesign_diagram_apply, these are mandatory:
+
+- Write a description of what every table and every column is for. Check missingDescriptions in the answer and leave it at zero for what you wrote.
+- Take the structure from the migration files in the repository, applied in order to their final state. Never invent it. The portal does not connect to any database.
+- Copy types, defaults, ON DELETE rules, indexes, and checks as the migrations have them. Write deleted_at as an ordinary column and leave softDelete false.
+- To update, read first (dbdesign_project_get with summary, then tableNames), match by name, and keep the existing ids: stories point at table ids. A table or column renamed by a migration keeps its id.
+- Before removing a table or column, show the user the list and wait for their approval.
+- Send many changes at once with operations (up to 200), tables before the relations between them.`
 
 const shared = `## Rules for every agent
 
@@ -40,7 +52,9 @@ const shared = `## Rules for every agent
 - Before you comment on a document, epic, story, or task, read its thread with discussion_read. Answer an existing comment by passing its id as parentId instead of starting a new thread.
 - To ask a specific person, write @handle in the comment. Find handles and roles with team_members_list, and pick the person by role: the PM for scope, the tech lead for technical decisions, the assignee for a task.
 - Mention only the people who must act, usually one or two. Everyone mentioned gets a notification.
-- The result lists mentioned handles and unknownMentions. If a handle matched no one, check team_members_list and send a short follow-up instead of guessing.`
+- The result lists mentioned handles and unknownMentions. If a handle matched no one, check team_members_list and send a short follow-up instead of guessing.
+
+${databaseDocs}`
 
 const productFlowPlaybook = `## Product flows (Flowchart & Sequence diagram)
 
