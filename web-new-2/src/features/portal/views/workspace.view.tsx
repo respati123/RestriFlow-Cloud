@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toneChip } from '@/components/ui/tone'
+import { DatabaseDocsView } from '@/features/dbdesign/views/database-docs.view'
 import { DbdesignSection } from '@/features/dbdesign/views/dbdesign-section.view'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { ApiNode, Commit } from '../models/portal.model'
@@ -116,6 +117,10 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
       )}
 
       {vm.tab === 'collections' && <CollectionsView vm={vm} />}
+
+      {vm.tab === 'design-docs' && (
+        <DatabaseDocsView key={vm.workspaceId} workspaceId={vm.workspaceId} tableId={vm.docsTableId} onSelectTable={vm.setDocsTable} />
+      )}
 
       {vm.tab === 'team' && <WorkspaceTeamView vm={vm} />}
       {vm.tab === 'mcp-key' && <MyMcpKeysView vm={vm.mcpKeys} />}

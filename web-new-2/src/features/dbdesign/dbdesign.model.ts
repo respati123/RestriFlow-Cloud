@@ -29,7 +29,7 @@ export const COLUMN_TYPES: Record<Dialect, string[]> = {
   sqlite: ['integer', 'real', 'text', 'blob', 'numeric'],
 }
 
-export const ON_DELETE_OPTIONS = ['NO ACTION', 'CASCADE', 'SET NULL'] as const
+export const ON_DELETE_OPTIONS = ['NO ACTION', 'CASCADE', 'SET NULL', 'RESTRICT', 'SET DEFAULT'] as const
 export type OnDelete = (typeof ON_DELETE_OPTIONS)[number]
 
 export interface Point {
@@ -46,6 +46,24 @@ export interface Column {
   unique: boolean
   autoIncrement: boolean
   defaultValue: string
+  description?: string
+}
+
+// Written by an agent through MCP; the portal only reads them. An index has columns or an expression.
+export interface Index {
+  id: string
+  name: string
+  columnIds: string[]
+  expression?: string
+  unique: boolean
+  method?: string
+  where?: string
+}
+
+export interface Check {
+  id: string
+  name: string
+  expression: string
 }
 
 export interface Table {
@@ -54,6 +72,9 @@ export interface Table {
   position: Point
   softDelete: boolean
   columns: Column[]
+  description?: string
+  indexes?: Index[]
+  checks?: Check[]
 }
 
 export interface Relation {
@@ -82,6 +103,7 @@ export interface DatabaseInfo {
 // A database inside the workspace DBDesign. One with deletedAt is in the trash and can be restored.
 export interface Database extends Diagram, DatabaseInfo {
   deletedAt: string | null
+  schemaUpdatedAt?: string
 }
 
 // What the DBDesign server stores for a project: every database of the workspace.

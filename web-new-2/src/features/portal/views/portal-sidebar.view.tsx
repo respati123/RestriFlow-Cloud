@@ -13,6 +13,7 @@ import {
   Palette,
   Plus,
   Settings,
+  TableProperties,
   UserCog,
   UserRound,
   Users,
@@ -242,6 +243,12 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                       label: t('nav.databaseDbdesign'),
                       icon: Database,
                       testId: 'workspace-design-database-nav',
+                    },
+                    {
+                      section: 'design-docs',
+                      label: t('nav.databaseDocs'),
+                      icon: TableProperties,
+                      testId: 'workspace-design-docs-nav',
                     },
                   ]}
                   onSelect={selectSection}

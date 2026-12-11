@@ -8,6 +8,7 @@ export type WorkspaceSection =
   | 'history'
   | 'design-ui'
   | 'design-database'
+  | 'design-docs'
   | 'projects'
   | 'team'
   | 'settings'

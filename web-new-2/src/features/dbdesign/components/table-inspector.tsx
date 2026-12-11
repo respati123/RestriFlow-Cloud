@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/c
 import { Input } from '@/components/ui/input'
 import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { indexesFor, indexTarget } from '../dbdesign.docs'
 import {
   COLUMN_TYPES,
   type Column,
@@ -75,7 +76,8 @@ export function TableInspector({
     if (tableNameProblem(next.name, tables, table.name)) return
     if (next.name === table.name && next.softDelete === table.softDelete && JSON.stringify(next.columns) === JSON.stringify(table.columns))
       return
-    onSave({ ...table, ...next })
+    const indexes = indexesFor(table, next.columns)
+    onSave({ ...table, ...next, ...(indexes && { indexes }) })
   }
 
   // Changes a column in the form only; the field saves it on blur.
@@ -154,6 +156,8 @@ export function TableInspector({
 
       <FieldDescription className="text-xs/4">{t('dbdesign.inspector.autoSave')}</FieldDescription>
 
+      <TableNotes table={table} />
+
       <FieldGroup className="gap-2">
         <ProjectRow className="items-center justify-between">
           <FieldTitle className="text-sm font-medium">{t('dbdesign.inspector.columns')}</FieldTitle>
@@ -207,6 +211,8 @@ export function TableInspector({
                         />
                       </Field>
 
+                      {column.description && <FieldDescription className="text-xs/4">{column.description}</FieldDescription>}
+
                       <Field className="gap-1.5">
                         <FieldLabel className="text-xs font-normal">{t('dbdesign.inspector.type')}</FieldLabel>
                         <Select value={column.type} onValueChange={(value) => changeColumn(column.id, { type: value })} disabled={readOnly}>
@@ -214,7 +220,8 @@ export function TableInspector({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {COLUMN_TYPES[dialect].map((type) => (
+                            {/* A type an agent took from a migration is not in the list, and must still show. */}
+                            {[...new Set([...COLUMN_TYPES[dialect], column.type])].map((type) => (
                               <SelectItem key={type} value={type} className="font-mono text-xs">
                                 {type}
                               </SelectItem>
@@ -318,6 +325,41 @@ export function TableInspector({
         onAdd={onAddRelation}
         onRemove={onRemoveRelation}
       />
+    </FieldGroup>
+  )
+}
+
+// What the table is for, with its indexes and checks. Agents write these through MCP, so they are read-only here.
+function TableNotes({ table }: { table: Table }) {
+  const { t } = useTranslation()
+  const lists = [
+    {
+      title: t('dbdesign.inspector.indexes'),
+      rows: (table.indexes ?? []).map((index) => ({
+        id: index.id,
+        text: `${index.name}${index.unique ? ' · unique' : ''} (${indexTarget(index, table)})${index.where ? ` where ${index.where}` : ''}`,
+      })),
+    },
+    {
+      title: t('dbdesign.inspector.checks'),
+      rows: (table.checks ?? []).map((check) => ({ id: check.id, text: `${check.name}: ${check.expression}` })),
+    },
+  ].filter((list) => list.rows.length > 0)
+  if (!table.description && !lists.length) return null
+
+  return (
+    <FieldGroup className="gap-3">
+      {table.description && <FieldDescription>{table.description}</FieldDescription>}
+      {lists.map((list) => (
+        <ProjectStack key={list.title} className="gap-1">
+          <FieldTitle className="text-sm font-medium">{list.title}</FieldTitle>
+          {list.rows.map((row) => (
+            <FieldDescription key={row.id} className="font-mono text-xs break-all">
+              {row.text}
+            </FieldDescription>
+          ))}
+        </ProjectStack>
+      ))}
     </FieldGroup>
   )
 }

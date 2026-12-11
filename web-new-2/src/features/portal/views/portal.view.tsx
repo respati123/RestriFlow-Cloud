@@ -26,6 +26,7 @@ function sectionCopy(t: TFunction): Record<WorkspaceSection, { title: string; de
     history: { title: t('nav.history'), description: t('desc.history') },
     'design-ui': { title: t('nav.uiStitchkit'), description: t('desc.uiStitchkit') },
     'design-database': { title: t('nav.databaseDbdesign'), description: t('desc.databaseDbdesign') },
+    'design-docs': { title: t('nav.databaseDocs'), description: t('desc.databaseDocs') },
     projects: { title: t('nav.project'), description: t('desc.project') },
     team: { title: t('nav.team'), description: t('desc.team') },
     settings: { title: t('nav.settings'), description: t('desc.settings') },
@@ -82,7 +83,7 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
   const sectionGroup =
     vm.tab === 'collections' || vm.tab === 'history'
       ? t('group.api')
-      : vm.tab === 'design-ui' || vm.tab === 'design-database'
+      : vm.tab === 'design-ui' || vm.tab === 'design-database' || vm.tab === 'design-docs'
         ? t('group.design')
         : globalSection
           ? vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'

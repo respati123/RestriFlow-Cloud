@@ -8,6 +8,7 @@ import type { ApiNode, WorkspaceSection } from '../models/portal.model'
 // /w/:id/api/history[?branch=:id]   history, with an optional collection branch
 // /w/:id/design/ui                  UI · Stitchkit
 // /w/:id/design/database[/:project] Database · DBDesign, with an optional open diagram
+// /w/:id/design/docs[/:table]      database documentation, with an optional selected table
 // /w/:id/projects, /team, /settings
 // /settings/mcp                     My MCP keys
 // /admin/mcp                        MCP key administration
@@ -21,11 +22,19 @@ export type WorkspacePage = Exclude<WorkspaceSection, AccountSection>
 export type PortalRoute =
   | { page: 'directory' }
   | { page: 'account'; section: AccountSection }
-  | { page: 'workspace'; workspaceId: string; tab: WorkspacePage; requestId?: string; branchId?: string; designProjectId?: string }
+  | {
+      page: 'workspace'
+      workspaceId: string
+      tab: WorkspacePage
+      requestId?: string
+      branchId?: string
+      designProjectId?: string
+      tableId?: string
+    }
 
 // Links saved before the API section existed still open the matching section.
 const LEGACY_TABS: Record<string, WorkspacePage> = { docs: 'collections', activity: 'history' }
-const DESIGN_TABS: Record<string, WorkspacePage> = { ui: 'design-ui', database: 'design-database' }
+const DESIGN_TABS: Record<string, WorkspacePage> = { ui: 'design-ui', database: 'design-database', docs: 'design-docs' }
 const PAGE_TABS: Record<string, WorkspacePage> = { projects: 'projects', team: 'team', settings: 'settings' }
 
 export function readRoute(pathname: string, search = ''): PortalRoute {
@@ -62,6 +71,9 @@ export function routeUrl(route: PortalRoute): string {
   if (route.tab === 'design-database') {
     return route.designProjectId ? `${base}/design/database/${encodeURIComponent(route.designProjectId)}` : `${base}/design/database`
   }
+  if (route.tab === 'design-docs') {
+    return route.tableId ? `${base}/design/docs/${encodeURIComponent(route.tableId)}` : `${base}/design/docs`
+  }
   return `${base}/${route.tab}`
 }
 
@@ -80,6 +92,7 @@ function readWorkspaceRoute(id: string, rest: string[], search: string): PortalR
   }
   if (rest[0] === 'design') {
     const tab = DESIGN_TABS[rest[1] ?? ''] ?? 'design-ui'
+    if (tab === 'design-docs' && rest[2]) return { page: 'workspace', workspaceId, tab, tableId: rest[2] }
     return tab === 'design-database' && rest[2]
       ? { page: 'workspace', workspaceId, tab, designProjectId: rest[2] }
       : { page: 'workspace', workspaceId, tab }
