@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from 'node:crypto'
 import type { SQL } from 'bun'
+import { createSession } from '@/services/auth'
 import { databaseEnabled, openTestDatabase } from '@/testing/database'
 import { createTestHttp, type TestAccount } from '@/testing/http'
 
@@ -43,7 +44,7 @@ describe.skipIf(!databaseEnabled)('the command line sign-in and MCP access', () 
     expect(names).toContain('planning_list')
     expect(names).toContain('member_add')
 
-    const refused = await http.mcp(owner.token, 'tools/list', {})
+    const refused = await http.mcp(await createSession(db, owner.user.id, 'web', 'browser'), 'tools/list', {})
     expect(refused.status).toBe(401)
   })
 
@@ -54,6 +55,11 @@ describe.skipIf(!databaseEnabled)('the command line sign-in and MCP access', () 
     await http.mcp(token, 'tools/call', { name: 'planning_guide', arguments: { workspaceId } })
     const later = await http.mcp(token, 'tools/call', { name: 'issue_comment', arguments: { workspaceId } })
     expect(JSON.stringify(later.json)).not.toContain('MCP_GUIDE_REQUIRED')
+  })
+
+  // The desktop app and the command line share one stored sign-in, so a desktop session reaches MCP too.
+  test('a desktop session token lists MCP tools', async () => {
+    expect((await http.mcp(owner.token, 'tools/list', {})).status).toBe(200)
   })
 
   // Signs in as the command line would: approve with a key of its own, and keep the session token it gets back.
