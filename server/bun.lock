@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "api-documentation-cloud-server",
+      "name": "restriflow-cloud-server",
       "dependencies": {
         "@modelcontextprotocol/server": "^2.4.0",
         "jose": "6.2.13",

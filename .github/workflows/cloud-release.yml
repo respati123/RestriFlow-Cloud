@@ -64,7 +64,7 @@ jobs:
           --health-cmd "pg_isready -U apidocs -d apidocs"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/api-documentation-cloud-api
+      IMAGE: ghcr.io/${{ github.repository_owner }}/restriflow-cloud-api
       TAG: ${{ github.ref_name }}
       SHA: ${{ github.sha }}
     steps:
@@ -124,7 +124,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/api-documentation-cloud-web
+      IMAGE: ghcr.io/${{ github.repository_owner }}/restriflow-cloud-web
       TAG: ${{ github.ref_name }}
       SHA: ${{ github.sha }}
     steps:

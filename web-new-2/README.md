@@ -1,6 +1,6 @@
 # web-new-2
 
-Independent React + Vite MVP for the API Documentation cloud server. Components are generated from the official shadcn/ui registry. Feature views compose those components without native HTML tags; native markup lives inside generated UI components and the required Vite HTML entry.
+Independent React + Vite MVP for the RestriFlow cloud server. Components are generated from the official shadcn/ui registry. Feature views compose those components without native HTML tags; native markup lives inside generated UI components and the required Vite HTML entry.
 
 ```sh
 bun install

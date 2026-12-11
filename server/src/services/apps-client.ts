@@ -12,7 +12,7 @@ export type RpcAnswer = { result?: unknown; error?: { code: number; message: str
 // call, the tool) in headers. Stitchkit is still called the 2025 way until its server is checked against the new revision.
 const MODERN_MCP_APPS: ReadonlySet<AppName> = new Set<AppName>(['dbdesign'])
 const MODERN_REVISION = '2026-07-28'
-const CLIENT_INFO = { name: 'api-documentation-portal', version: '1.0.0' }
+const CLIENT_INFO = { name: 'restriflow-portal', version: '1.0.0' }
 const NAMED_METHODS: ReadonlySet<string> = new Set(['tools/call', 'resources/read', 'prompts/get'])
 
 function mcpRequest(app: AppName, method: string, params: unknown): { headers: Record<string, string>; params: unknown } {

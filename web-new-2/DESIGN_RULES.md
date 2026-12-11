@@ -6,7 +6,7 @@ Read this file before changing any UI in `web-new-2`. Every line is a decision. 
 
 - Gradients, glows, blur, glass, or decorative background patterns.
 - Literal hex colors outside the token blocks in `src/index.css`. A raw hex in a component is a tell and breaks the token set.
-- All caps, eyebrow labels, or Title Case headings. Use sentence case. Product names and API values keep their spelling (`API Documentation`, `DBDesign`, `GET`, `POST`).
+- All caps, eyebrow labels, or Title Case headings. Use sentence case. Product names and API values keep their spelling (`RestriFlow`, `DBDesign`, `GET`, `POST`).
 - Font weights other than `font-normal` (400) and `font-medium` (500). No `semibold` or `bold`.
 - Font sizes outside the type scale below.
 - Icons inside rounded boxes, circles, or pills. An icon sits on the surface or inside a functional control: a button, a password toggle, a copy button.
@@ -93,7 +93,7 @@ Focus. The 3px focus ring at 50% opacity stays. It is a keyboard focus indicator
 Layout.
 
 - Verify at 390px and 1440px. No horizontal page scroll at 390px.
-- Below `sm`, the breadcrumb hides the product crumb (`API documentation`), the section group crumb (`API`, `Design`, `Account`), and their separators. The workspace crumb and the current section stay.
+- Below `sm`, the breadcrumb hides the product crumb (`RestriFlow`), the section group crumb (`API`, `Design`, `Account`), and their separators. The workspace crumb and the current section stay.
 - Tab lists scroll sideways inside their own box instead of wrapping onto a second row.
 - Summary grids: 1 column, then 2 columns from 390px, then 4 columns from `xl`.
 

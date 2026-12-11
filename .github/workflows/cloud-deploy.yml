@@ -75,7 +75,7 @@ jobs:
       - name: Verify both images exist in GHCR
         run: |
           for name in api web; do
-            ref="ghcr.io/${OWNER}/api-documentation-cloud-${name}:${IMAGE_TAG}"
+            ref="ghcr.io/${OWNER}/restriflow-cloud-${name}:${IMAGE_TAG}"
             if ! docker manifest inspect "$ref" >/dev/null 2>&1; then
               echo "Image not found in GHCR: $ref"
               echo "Push the tag ${IMAGE_TAG} first, and wait for its build to finish."
