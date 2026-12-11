@@ -608,6 +608,12 @@ function RelationTable({ links, onSelectTable }: { links: Link[]; onSelectTable:
   const [all, setAll] = useState(false)
   const columns: Array<DataColumn<Link>> = [
     {
+      key: 'column',
+      header: t('dbdesign.docs.thisColumn'),
+      className: 'hidden [&:is(td)]:align-top sm:table-cell sm:w-1/4',
+      cell: (link) => <ProjectText className="font-mono text-xs/4 wrap-anywhere text-muted-foreground">{link.column}</ProjectText>,
+    },
+    {
       key: 'target',
       header: t('dbdesign.docs.relatedTable'),
       className: 'sm:w-1/2 [&:is(td)]:align-top',
@@ -620,12 +626,6 @@ function RelationTable({ links, onSelectTable }: { links: Link[]; onSelectTable:
           </ProjectText>
         </ProjectStack>
       ),
-    },
-    {
-      key: 'column',
-      header: t('dbdesign.docs.thisColumn'),
-      className: 'hidden [&:is(td)]:align-top sm:table-cell sm:w-1/4',
-      cell: (link) => <ProjectText className="font-mono text-xs/4 wrap-anywhere text-muted-foreground">{link.column}</ProjectText>,
     },
     {
       key: 'onDelete',
