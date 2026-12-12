@@ -43,33 +43,18 @@ export function RelatedTablesPanel({
       [referencedBy, 'left'],
       [references, 'right'],
     ] as const) {
-      // A bus per side: one short stub per table, one vertical trunk, and one line per column into the middle box.
       const trunk = side === 'left' ? x(midRect.left) - BUS : x(midRect.right) + BUS
       const edge = side === 'left' ? x(midRect.left) : x(midRect.right)
-      const tableIds = [...new Set(links.map((link) => link.tableId))]
-      const ys: number[] = []
-      for (const tableId of tableIds) {
-        const chip = chipRefs.current.get(tableId)
-        if (!chip) continue
-        const rect = chip.getBoundingClientRect()
-        const cy = y(rect.top + rect.height / 2)
-        const start = side === 'left' ? x(rect.right) : x(rect.left)
-        ys.push(cy)
-        next.push({ key: `stub:${side}:${tableId}`, d: `M${start},${cy} H${trunk}`, tables: [tableId] })
-      }
-      if (ys.length === 0) continue
-      next.push({ key: `bus:${side}`, d: `M${trunk},${Math.min(...ys)} V${Math.max(...ys)}`, tables: tableIds })
-      for (const column of new Set(links.map((link) => link.column))) {
-        const row = rowRefs.current.get(column)
-        if (!row) continue
-        const rect = row.getBoundingClientRect()
-        const ry = y(rect.top + rect.height / 2)
-        next.push({
-          key: `col:${side}:${column}`,
-          d: `M${trunk},${ry} H${edge}`,
-          tables: links.filter((link) => link.column === column).map((link) => link.tableId),
-        })
-      }
+      const chips = [...new Set(links.map((link) => link.tableId))].flatMap((tableId) => {
+        const rect = chipRefs.current.get(tableId)?.getBoundingClientRect()
+        return rect ? [{ tableId, x: x(side === 'left' ? rect.right : rect.left), y: y(rect.top + rect.height / 2) }] : []
+      })
+      const rows = [...new Set(links.map((link) => link.column))].flatMap((column) => {
+        const rect = rowRefs.current.get(column)?.getBoundingClientRect()
+        const tables = links.filter((link) => link.column === column).map((link) => link.tableId)
+        return rect ? [{ column, y: y(rect.top + rect.height / 2), tables }] : []
+      })
+      next.push(...busLines(side, chips, rows, trunk, edge))
     }
     setLines(next)
   }, [references, referencedBy])
@@ -91,9 +76,12 @@ export function RelatedTablesPanel({
               {t('dbdesign.editor.related.references')} · {tableCount(references)}
             </ProjectText>
           </ProjectRow>
-          <ProjectRow className="items-start gap-4">
+          <ProjectRow className="items-start gap-6">
             <Side links={referencedBy} align="end" chipRefs={chipRefs} setHover={setHover} onOpen={onOpen} />
-            <ProjectStack ref={midRef} className="w-[124px] shrink-0 gap-1 rounded-lg border border-primary bg-primary/15 p-2">
+            <ProjectStack
+              ref={midRef}
+              className="w-max max-w-[200px] min-w-[124px] shrink-0 gap-1 rounded-lg border border-primary bg-primary/15 p-2"
+            >
               <ProjectText title={name} className="font-mono text-xs font-semibold wrap-anywhere">
                 {name}
               </ProjectText>
@@ -124,10 +112,28 @@ export function RelatedTablesPanel({
   )
 }
 
-// Gap between the chips and the middle box, where the bus runs.
-const BUS = 8
+// Distance from the middle box to the bus. The row gap between the chips and the box is twice this.
+const BUS = 12
 
 type Geo = { key: string; d: string; tables: string[] }
+
+// One side's bus: a stub from each table chip to a vertical trunk, and a line from the trunk into each column row. The trunk
+// spans the chips and the rows together, so a row above or below every chip still connects.
+export function busLines(
+  side: 'left' | 'right',
+  chips: { tableId: string; x: number; y: number }[],
+  rows: { column: string; y: number; tables: string[] }[],
+  trunk: number,
+  edge: number,
+): Geo[] {
+  if (chips.length === 0) return []
+  const ys = [...chips, ...rows].map((point) => point.y)
+  return [
+    ...chips.map((chip) => ({ key: `stub:${side}:${chip.tableId}`, d: `M${chip.x},${chip.y} H${trunk}`, tables: [chip.tableId] })),
+    { key: `bus:${side}`, d: `M${trunk},${Math.min(...ys)} V${Math.max(...ys)}`, tables: chips.map((chip) => chip.tableId) },
+    ...rows.map((row) => ({ key: `col:${side}:${row.column}`, d: `M${trunk},${row.y} H${edge}`, tables: row.tables })),
+  ]
+}
 
 const tableCount = (links: Link[]) => new Set(links.map((link) => link.tableId)).size
 
