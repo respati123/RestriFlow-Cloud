@@ -42,7 +42,9 @@ export function EntityCard({
     >
       <div className="flex h-12 min-w-0 items-center justify-between gap-2 border-b border-border px-3">
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm/5 font-medium text-foreground">{title}</span>
+          <span title={title} className="truncate text-sm/5 font-medium text-foreground">
+            {title}
+          </span>
           {detail && <span className="truncate font-mono text-xs/4 text-muted-foreground">{detail}</span>}
         </div>
         {headerAction}
@@ -51,7 +53,9 @@ export function EntityCard({
         {rows.length === 0 && emptyLabel && <span className="px-3 py-1.5 text-xs/4 text-muted-foreground">{emptyLabel}</span>}
         {rows.map((row) => (
           <div key={row.id} data-row-id={row.id} className="flex h-7 min-w-0 items-center gap-2 px-3">
-            <span className="min-w-0 flex-1 truncate font-mono text-xs/4 text-foreground">{row.name}</span>
+            <span title={row.name} className="min-w-0 flex-1 truncate font-mono text-xs/4 text-foreground">
+              {row.name}
+            </span>
             {row.detail && <span className="shrink-0 font-mono text-xs/4 text-muted-foreground">{row.detail}</span>}
             {row.badges?.map((badge) => (
               <Badge key={badge} variant="outline" className="h-5 shrink-0 px-1.5 text-[10px] font-medium">

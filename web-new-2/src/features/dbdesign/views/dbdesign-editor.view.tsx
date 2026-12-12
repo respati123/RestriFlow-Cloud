@@ -14,8 +14,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { DatabaseDialog } from '../components/database-dialog'
 import { DbdesignPill } from '../components/dbdesign-pill'
+import { RelatedTablesPanel } from '../components/related-tables-panel'
 import { TableInspector } from '../components/table-inspector'
 import { autoLayout } from '../dbdesign.arrange'
+import { linksOf } from '../dbdesign.docs'
 import { diffOperations, EMPTY_HISTORY, type History, recordHistory, redoHistory, undoHistory } from '../dbdesign.history'
 import { DRAG_SEARCH_STEPS, junctionTableIds, type RelationRoute, routeRelations } from '../dbdesign.layout'
 import {
@@ -38,6 +40,8 @@ type TableNode = CanvasNode & { table: Table }
 
 // The inspector floats beside the selected table. It scrolls inside this height.
 const INSPECTOR = { width: 320, height: 440 }
+
+const RELATED = { width: 464, height: 240 }
 
 type DatabaseDialogState = { mode: 'add' } | { mode: 'edit'; database: Database } | null
 
@@ -64,6 +68,8 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const [dragged, setDragged] = useState<Record<string, Point>>({})
   // Bumped to frame the whole diagram again, such as after an automatic layout.
   const [fitKey, setFitKey] = useState(0)
+  // Bumped to move the view to a table: picked from the search or from the related tables panel.
+  const [reveal, setReveal] = useState<{ id: string; seq: number } | null>(null)
   // Lines are drawn for the selected table only, unless every relation is switched on.
   const [showAllRelations, setShowAllRelations] = useState(false)
 
@@ -117,6 +123,12 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
     setSelectedId(null)
     setHistory(EMPTY_HISTORY)
     setDragged({})
+  }
+
+  function focusTable(id: string) {
+    setSelectedId(id)
+    setEditingId(null)
+    setReveal((current) => ({ id, seq: (current?.seq ?? 0) + 1 }))
   }
 
   function saveDatabase(name: string, dialect: Database['dialect']) {
@@ -275,6 +287,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
             send({ type: 'table.move', id, position: { x, y } }, () => setDragged((current) => without(current, id)))
           }}
           fitKey={fitKey}
+          reveal={reveal}
           topLeft={
             project.data && (
               <DbdesignPill
@@ -287,7 +300,10 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                 tablesOpen={tablesOpen}
                 onTablesOpenChange={setTablesOpen}
                 onSelectDatabase={showDatabase}
-                onSelectTable={setSelectedId}
+                onSelectTable={(id) => {
+                  setTablesOpen(false)
+                  focusTable(id)
+                }}
                 onAdd={() => setDatabaseDialog({ mode: 'add' })}
                 onEdit={(database) => setDatabaseDialog({ mode: 'edit', database })}
                 onDelete={setPendingDatabaseDelete}
@@ -407,7 +423,14 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                     </ProjectStack>
                   ),
                 }
-              : undefined
+              : selected
+                ? {
+                    nodeId: selected.id,
+                    width: RELATED.width,
+                    height: RELATED.height,
+                    content: <RelatedTablesPanel name={selected.name} {...linksOf(diagram, selected.id)} onOpen={focusTable} />,
+                  }
+                : undefined
           }
           renderNode={(node, selectedNode) => (
             <EntityCard

@@ -1455,7 +1455,13 @@
       "searchTables": "Search tables",
       "noMatch": "No table matches.",
       "searchHintBefore": "Press",
-      "searchHintAfter": "to search tables"
+      "searchHintAfter": "to search tables",
+      "related": {
+        "none": "No relations",
+        "references": "References",
+        "referencedBy": "Referenced by",
+        "hint": "Click a table to move there"
+      }
     },
     "inspector": {
       "name": "Table name",

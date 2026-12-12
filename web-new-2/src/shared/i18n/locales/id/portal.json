@@ -1455,7 +1455,13 @@
       "searchTables": "Cari tabel",
       "noMatch": "Tidak ada tabel yang cocok.",
       "searchHintBefore": "Tekan",
-      "searchHintAfter": "untuk mencari tabel"
+      "searchHintAfter": "untuk mencari tabel",
+      "related": {
+        "none": "Tidak ada relasi",
+        "references": "Merujuk ke",
+        "referencedBy": "Dirujuk oleh",
+        "hint": "Klik tabel untuk pindah"
+      }
     },
     "inspector": {
       "name": "Nama tabel",
