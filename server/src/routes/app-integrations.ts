@@ -22,6 +22,7 @@ const EDITOR_CALLS: Record<string, { method: 'GET' | 'POST'; part: EditorPart }>
   'GET apps/dbdesign/project': { method: 'GET', part: '' },
   'GET apps/dbdesign/sql': { method: 'GET', part: '/sql' },
   'POST apps/dbdesign/operations': { method: 'POST', part: '/operations' },
+  'POST apps/dbdesign/layout': { method: 'POST', part: '/layout' },
   'GET apps/dbdesign/history': { method: 'GET', part: '/history' },
 }
 
