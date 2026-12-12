@@ -145,6 +145,12 @@ export interface HistoryChange {
   after?: unknown
 }
 
+// A relation line the server routed with its automatic layout, from the source table to the target.
+export interface LayoutRoute {
+  id: string
+  points: Point[]
+}
+
 export interface HistoryEntry {
   version: number
   via: 'editor' | 'mcp'

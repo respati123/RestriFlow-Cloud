@@ -16,16 +16,16 @@ import { DatabaseDialog } from '../components/database-dialog'
 import { DbdesignPill } from '../components/dbdesign-pill'
 import { RelatedTablesPanel } from '../components/related-tables-panel'
 import { TableInspector } from '../components/table-inspector'
-import { autoLayout } from '../dbdesign.arrange'
 import { linksOf } from '../dbdesign.docs'
 import { diffOperations, EMPTY_HISTORY, type History, recordHistory, redoHistory, undoHistory } from '../dbdesign.history'
-import { DRAG_SEARCH_STEPS, junctionTableIds, type RelationRoute, routeRelations } from '../dbdesign.layout'
+import { DRAG_SEARCH_STEPS, junctionTableIds, routeRelations } from '../dbdesign.layout'
 import {
   activeDatabases,
   type Database,
   DIALECT_LABELS,
   type Diagram,
   databaseNameProblem,
+  type LayoutRoute,
   newId,
   newTable,
   type Operation,
@@ -34,7 +34,13 @@ import {
   type Table,
   tableHeight,
 } from '../dbdesign.model'
-import { useApplyDbdesignOperation, useDbdesignProject, useDbdesignSql, useTrashWorkspaceDbdesign } from '../dbdesign.queries'
+import {
+  useApplyDbdesignOperation,
+  useArrangeDbdesign,
+  useDbdesignProject,
+  useDbdesignSql,
+  useTrashWorkspaceDbdesign,
+} from '../dbdesign.queries'
 
 type TableNode = CanvasNode & { table: Table }
 
@@ -52,6 +58,15 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const { t } = useTranslation()
   const project = useDbdesignProject(workspaceId, true)
   const apply = useApplyDbdesignOperation(workspaceId)
+  // Routes are reused from one render to the next: a drag routes only the lines it touches, with a capped search, and the drop routes the rest in full.
+  const routeCache = useRef<LayoutRoute[]>([])
+  // The server's lines go straight into the route cache, so the new layout is drawn without searching for them again.
+  const arrange = useArrangeDbdesign(workspaceId, (routes) => {
+    routeCache.current = routes
+  })
+  const writing = apply.isPending || arrange.isPending
+  // The save state follows whichever write was sent last.
+  const lastWrite = arrange.submittedAt > apply.submittedAt ? arrange : apply
   const trash = useTrashWorkspaceDbdesign(workspaceId)
   const [databaseId, setDatabaseId] = useState<string | null>(null)
   const [databaseDialog, setDatabaseDialog] = useState<DatabaseDialogState>(null)
@@ -81,8 +96,6 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const sql = useDbdesignSql(workspaceId, diagram?.id ?? null, sqlOpen)
   const shown = useMemo(() => (diagram ? withPositions(diagram, dragged) : null), [diagram, dragged])
   const selected = diagram?.tables.find((table) => table.id === selectedId) ?? null
-  // Routes are reused from one render to the next: a drag routes only the lines it touches, with a capped search, and the drop routes the rest in full.
-  const routeCache = useRef<RelationRoute[]>([])
   const selectedRelations = useMemo(
     () =>
       shown && selectedId
@@ -101,8 +114,10 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
   const routes = useMemo(() => {
     if (!shown) return []
     const visible = showAllRelations ? undefined : new Set(selectedRelations.map((relation) => relation.id))
-    routeCache.current = routeRelations(shown, routeCache.current, Object.keys(dragged).length > 0 ? DRAG_SEARCH_STEPS : undefined, visible)
-    return routeCache.current
+    const next = routeRelations(shown, routeCache.current, Object.keys(dragged).length > 0 ? DRAG_SEARCH_STEPS : undefined, visible)
+    // Lines that are hidden keep their last route; it is checked again before it is reused.
+    routeCache.current = visible ? [...next, ...routeCache.current.filter((route) => !visible.has(route.id))] : next
+    return next
   }, [shown, dragged, showAllRelations, selectedRelations])
   const junctions = useMemo(() => (diagram ? junctionTableIds(diagram) : new Set<string>()), [diagram])
   // Viewers read the diagram; every change is refused on the server, so the editor never offers one.
@@ -155,23 +170,21 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
     setPendingDatabaseDelete(null)
   }
 
-  // Arranges the tables by their foreign keys, as one undoable change sent as one operation.
+  // The server arranges the tables by their foreign keys and saves them as one change, which undo can take back.
   function autoArrange() {
-    if (readOnly || !diagram || apply.isPending) return
-    const positions = autoLayout(diagram)
-    const moves = diagram.tables.flatMap((table) => {
-      const position = positions.get(table.id)
-      return position && (position.x !== table.position.x || position.y !== table.position.y) ? [{ id: table.id, position }] : []
+    if (readOnly || !diagram || writing) return
+    const before = diagram
+    arrange.mutate(before.id, {
+      onSuccess: () => {
+        setHistory((current) => recordHistory(current, before))
+        setFitKey((key) => key + 1)
+      },
     })
-    if (moves.length === 0) return
-    setHistory((current) => recordHistory(current, diagram))
-    setFitKey((key) => key + 1)
-    apply.mutate({ type: 'table.moveMany', moves })
   }
 
   // Undo and redo send the operations that bring back the earlier diagram. They are not recorded, so they never undo themselves.
   async function step(direction: 'undo' | 'redo') {
-    if (!diagram || apply.isPending) return
+    if (!diagram || writing) return
     const result = direction === 'undo' ? undoHistory(history, diagram) : redoHistory(history, diagram)
     if (!result) return
     setHistory(result.history)
@@ -224,12 +237,12 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
 
   const saveState = readOnly
     ? t('dbdesign.editor.readOnly')
-    : apply.isPending
+    : writing
       ? t('dbdesign.editor.saving')
-      : apply.error
+      : lastWrite.error
         ? t('dbdesign.editor.saveFailed')
         : t('dbdesign.editor.saved')
-  const conflict = apply.error instanceof ApiError && apply.error.status === 409
+  const conflict = lastWrite.error instanceof ApiError && lastWrite.error.status === 409
 
   return (
     // tabIndex lets a click inside the editor focus it, so its key handler gets the shortcuts.
@@ -240,10 +253,10 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
           <AlertDescription>{project.error.message}</AlertDescription>
         </Alert>
       )}
-      {apply.error && (
+      {lastWrite.error && (
         <Alert variant="destructive">
           <AlertTitle>{conflict ? t('dbdesign.editor.conflict') : t('dbdesign.editor.saveFailed')}</AlertTitle>
-          <AlertDescription className="whitespace-pre-line">{apply.error.message}</AlertDescription>
+          <AlertDescription className="whitespace-pre-line">{lastWrite.error.message}</AlertDescription>
         </Alert>
       )}
       {project.isPending && <Skeleton className="flex-1" />}
@@ -296,7 +309,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                 trashed={trashedDatabases}
                 current={diagram}
                 selectedTableId={selectedId}
-                pending={apply.isPending}
+                pending={writing}
                 tablesOpen={tablesOpen}
                 onTablesOpenChange={setTablesOpen}
                 onSelectDatabase={showDatabase}
@@ -322,7 +335,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                 variant="ghost"
                 size="icon"
                 className="size-8"
-                disabled={!diagram || history.past.length === 0 || apply.isPending}
+                disabled={!diagram || history.past.length === 0 || writing}
                 aria-label={t('dbdesign.editor.undo')}
                 title={t('dbdesign.editor.undo')}
                 onClick={() => void step('undo')}
@@ -334,7 +347,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                 variant="ghost"
                 size="icon"
                 className="size-8"
-                disabled={!diagram || history.future.length === 0 || apply.isPending}
+                disabled={!diagram || history.future.length === 0 || writing}
                 aria-label={t('dbdesign.editor.redo')}
                 title={t('dbdesign.editor.redo')}
                 onClick={() => void step('redo')}
@@ -356,7 +369,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!diagram || apply.isPending || readOnly}
+                disabled={!diagram || writing || readOnly}
                 onClick={() => void autoArrange()}
               >
                 <LayoutGrid aria-hidden="true" />
@@ -410,7 +423,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
                         tables={diagram.tables}
                         dialect={diagram.dialect}
                         relations={diagram.relations}
-                        pending={apply.isPending}
+                        pending={writing}
                         readOnly={readOnly}
                         onSave={(table) => send({ type: 'table.upsert', table })}
                         onDelete={() => {
@@ -492,7 +505,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
           const problem = databaseNameProblem(name, allDatabases, databaseDialog?.mode === 'edit' ? databaseDialog.database.id : undefined)
           return problem ? t(`dbdesign.databases.problem.${problem}`) : null
         }}
-        pending={apply.isPending}
+        pending={writing}
         error={databaseDialog ? apply.error : null}
         onSubmit={saveDatabase}
       />

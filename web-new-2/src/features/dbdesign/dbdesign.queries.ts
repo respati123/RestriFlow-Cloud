@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
 import { dbdesignApi } from './dbdesign.api'
-import type { Dialect, Operation, ProjectDetail } from './dbdesign.model'
+import type { Dialect, LayoutRoute, Operation, ProjectDetail } from './dbdesign.model'
 
 export const dbdesignKeys = {
   summary: (workspaceId: string) => ['dbdesign', 'summary', workspaceId] as const,
@@ -49,16 +49,21 @@ export function useTrashWorkspaceDbdesign(workspaceId: string) {
 
 // Changes to the DBDesign run one at a time, in order, so each one is checked against the version the last one produced.
 // A conflict means another editor changed it first; the editor reloads it instead of guessing.
-export function useApplyDbdesignOperation(workspaceId: string) {
+function useDiagramWrite<T, A extends { diagram: ProjectDetail['diagram_json']; version: number }>(
+  workspaceId: string,
+  send: (version: number, input: T) => Promise<A>,
+  onAnswer?: (answer: A) => void,
+) {
   const queryClient = useQueryClient()
   return useMutation({
     scope: { id: `dbdesign-${workspaceId}` },
-    mutationFn: async (operation: Operation) => {
+    mutationFn: async (input: T) => {
       const current = queryClient.getQueryData<ProjectDetail>(dbdesignKeys.project(workspaceId))
       if (!current) throw new Error('Diagram belum dimuat.')
-      return dbdesignApi.apply(workspaceId, current.version, operation)
+      return send(current.version, input)
     },
     onSuccess: (answer) => {
+      onAnswer?.(answer)
       queryClient.setQueryData<ProjectDetail>(dbdesignKeys.project(workspaceId), (current) =>
         current ? { ...current, diagram_json: answer.diagram, version: answer.version } : current,
       )
@@ -68,6 +73,19 @@ export function useApplyDbdesignOperation(workspaceId: string) {
         void queryClient.invalidateQueries({ queryKey: dbdesignKeys.project(workspaceId) })
     },
   })
+}
+
+export function useApplyDbdesignOperation(workspaceId: string) {
+  return useDiagramWrite(workspaceId, (version, operation: Operation) => dbdesignApi.apply(workspaceId, version, operation))
+}
+
+// The server arranges one database. Its relation lines reach `onRoutes` before the new diagram is shown, so they are drawn as they are.
+export function useArrangeDbdesign(workspaceId: string, onRoutes: (routes: LayoutRoute[]) => void) {
+  return useDiagramWrite(
+    workspaceId,
+    (version, databaseId: string) => dbdesignApi.layout(workspaceId, version, databaseId),
+    (answer) => onRoutes(answer.routes),
+  )
 }
 
 // The version is part of the key, so a change saved from here or by anyone else reads the history again.
