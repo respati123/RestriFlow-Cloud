@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, History } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -15,6 +15,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { HistorySheet, type HistoryTarget } from '../components/history-sheet'
 import { columnKeys, indexTarget, type Link, linksOf, missingDescriptions, searchTables } from '../dbdesign.docs'
 import { activeDatabases, type Column, type Database, type Table as DbTable } from '../dbdesign.model'
 import { useDbdesignProject, useWorkspaceDbdesign } from '../dbdesign.queries'
@@ -39,7 +40,7 @@ function revealInList(item: HTMLElement | null) {
   if (row.top < box.top || row.bottom > box.bottom) viewport.scrollTop += row.top - box.top - (box.height - row.height) / 2
 }
 
-// The workspace DBDesign read as documentation. Agents write it through MCP; nothing here edits it.
+// The workspace DBDesign read as documentation. Agents write it through MCP; here an editor can only put a value back from its history.
 export function DatabaseDocsView({
   workspaceId,
   tableId,
@@ -177,6 +178,9 @@ export function DatabaseDocsView({
               key={selected.id}
               database={database}
               table={selected}
+              workspaceId={workspaceId}
+              version={project.data?.version}
+              canEdit={project.data?.role === 'owner' || project.data?.role === 'editor'}
               query={query}
               onlyGaps={onlyGaps}
               onSelectTable={onSelectTable}
@@ -243,12 +247,18 @@ const LONG_DESCRIPTION = 160
 function TableDocs({
   database,
   table,
+  workspaceId,
+  version,
+  canEdit,
   query,
   onlyGaps,
   onSelectTable,
 }: {
   database: Database
   table: DbTable
+  workspaceId: string
+  version: number | undefined
+  canEdit: boolean
   query: string
   onlyGaps: boolean
   onSelectTable: (id: string) => void
@@ -270,6 +280,7 @@ function TableDocs({
     () => (needle ? table.columns.find((column) => column.name.toLowerCase().includes(needle)) : undefined)?.id,
   )
   const [expanded, setExpanded] = useState(false)
+  const [historyOf, setHistoryOf] = useState<HistoryTarget | null>(null)
   // A drag to copy a description ends in a click; it should not close the row under it.
   const toggle = (id: string) => {
     if (window.getSelection()?.toString()) return
@@ -352,6 +363,24 @@ function TableDocs({
         />
       ),
     },
+    {
+      key: 'history',
+      header: <ProjectText className="sr-only">{t('dbdesign.history.title')}</ProjectText>,
+      className: 'w-10 [&:is(td)]:align-top',
+      cell: (column) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground"
+          aria-label={t('dbdesign.history.openColumn', { name: column.name })}
+          title={t('dbdesign.history.openColumn', { name: column.name })}
+          onClick={() => setHistoryOf({ columnId: column.id })}
+        >
+          <History aria-hidden="true" />
+        </Button>
+      ),
+    },
   ]
 
   const absent = (items: string[]) =>
@@ -365,9 +394,14 @@ function TableDocs({
   return (
     <Tabs defaultValue="columns" className="min-h-0 min-w-0 gap-0">
       <ProjectStack className="gap-1 px-5 pt-4">
-        <FieldTitle role="heading" aria-level={2} className="font-mono text-lg/7 font-medium wrap-anywhere">
-          {table.name}
-        </FieldTitle>
+        <ProjectRow className="items-start justify-between gap-3">
+          <FieldTitle role="heading" aria-level={2} className="font-mono text-lg/7 font-medium wrap-anywhere">
+            {table.name}
+          </FieldTitle>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setHistoryOf({})}>
+            {t('dbdesign.history.openTable')}
+          </Button>
+        </ProjectRow>
         {/* A long description scrolls in its own box, so the columns below keep their room. */}
         <ScrollArea className="max-w-prose" viewportClassName="max-h-48 [&>div]:block!">
           <Description text={table.description} className={cn('text-sm/6 text-muted-foreground', !expanded && 'line-clamp-3')} />
@@ -472,6 +506,15 @@ function TableDocs({
           )}
         </ScrollArea>
       </TabsContent>
+      <HistorySheet
+        workspaceId={workspaceId}
+        databaseId={database.id}
+        table={table}
+        target={historyOf}
+        version={version}
+        canEdit={canEdit}
+        onClose={() => setHistoryOf(null)}
+      />
     </Tabs>
   )
 }

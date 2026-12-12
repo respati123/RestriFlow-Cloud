@@ -174,7 +174,7 @@ export function DbdesignPill({
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="w-72 p-1.5 data-[state=closed]:animate-none data-[state=open]:animate-none"
+            className="w-96 p-1.5 data-[state=closed]:animate-none data-[state=open]:animate-none"
             data-testid="dbdesign-tables-menu"
           >
             <ProjectStack className="gap-1.5">
@@ -206,6 +206,7 @@ export function DbdesignPill({
                       variant={table.id === selectedTableId ? 'secondary' : 'ghost'}
                       size="sm"
                       className="h-7 justify-between gap-2 px-2 text-xs"
+                      title={table.name}
                       onClick={() => onSelectTable(table.id)}
                     >
                       <ProjectText className="min-w-0 truncate font-mono">{table.name}</ProjectText>

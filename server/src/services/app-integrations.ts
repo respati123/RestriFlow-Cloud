@@ -163,11 +163,25 @@ export async function trashWorkspaceDbdesign(ctx: AppContext, workspaceId: strin
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // The editor's calls for the workspace DBDesign. DBDesign decides what the member may do (viewers cannot change anything).
-export async function forwardWorkspaceDbdesign(ctx: AppContext, workspaceId: string, userId: string, call: { method: 'GET' | 'POST'; part: '' | '/sql' | '/operations'; databaseId?: string | null; body?: string }) {
+export type EditorPart = '' | '/sql' | '/operations' | '/history'
+
+// Only the ids each call reads are passed on, and only when they are UUIDs.
+const FORWARDED_IDS: Record<EditorPart, string[]> = { '': [], '/operations': [], '/sql': ['databaseId'], '/history': ['tableId', 'columnId'] }
+function forwardedQuery(part: EditorPart, search?: URLSearchParams) {
+  const kept = new URLSearchParams()
+  for (const name of FORWARDED_IDS[part]) {
+    const value = search?.get(name)
+    if (value && UUID.test(value)) kept.set(name, value)
+  }
+  const query = kept.toString()
+  return query ? `?${query}` : ''
+}
+
+export async function forwardWorkspaceDbdesign(ctx: AppContext, workspaceId: string, userId: string, call: { method: 'GET' | 'POST'; part: EditorPart; search?: URLSearchParams; body?: string }) {
   await requireWorkspaceApp(ctx.db, userId, workspaceId, 'dbdesign', call.method === 'POST')
   const link = await workspaceDbdesignLink(ctx, workspaceId)
   if (!link) throw new AppError('APP_LINK_NOT_FOUND')
-  const query = call.part === '/sql' && call.databaseId && UUID.test(call.databaseId) ? `?databaseId=${call.databaseId}` : ''
+  const query = forwardedQuery(call.part, call.search)
   return ctx.apps.forward('dbdesign', await appActorOf(ctx.db, userId), call.method, `/api/projects/${encodeURIComponent(link.appProjectId)}${call.part}${query}`, call.body)
 }
 

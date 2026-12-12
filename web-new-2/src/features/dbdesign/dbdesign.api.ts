@@ -1,5 +1,5 @@
 import { data, request } from '@/lib/api'
-import type { Dialect, Operation, ProjectDetail, WorkspaceDbdesign } from './dbdesign.model'
+import type { Dialect, HistoryEntry, Operation, ProjectDetail, WorkspaceDbdesign } from './dbdesign.model'
 
 const base = (workspaceId: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/apps/dbdesign`
 
@@ -19,6 +19,11 @@ export const dbdesignApi = {
 
   sql: async (workspaceId: string, databaseId: string): Promise<string> =>
     (await request<{ sql: string }>(`${base(workspaceId)}/sql?databaseId=${encodeURIComponent(databaseId)}`)).sql,
+
+  history: async (workspaceId: string, tableId: string, columnId?: string): Promise<HistoryEntry[]> => {
+    const query = new URLSearchParams({ tableId, ...(columnId ? { columnId } : {}) })
+    return (await request<{ entries: HistoryEntry[] }>(`${base(workspaceId)}/history?${query}`)).entries
+  },
 
   apply: (workspaceId: string, expectedVersion: number, operation: Operation) =>
     request<{ diagram: ProjectDetail['diagram_json']; version: number }>(`${base(workspaceId)}/operations`, 'POST', {

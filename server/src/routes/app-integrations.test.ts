@@ -48,7 +48,7 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
       if (kind === 'dbdesign' && url.pathname === '/api/projects/trash') {
         return Response.json({ projects: [...seen.trashed].map((id) => ({ id, name: 'Gudang' })) })
       }
-      const d3 = url.pathname.match(/^\/api\/projects\/d3(\/restore|\/operations|\/sql)?$/)
+      const d3 = url.pathname.match(/^\/api\/projects\/d3(\/restore|\/operations|\/sql|\/history)?$/)
       if (kind === 'dbdesign' && d3) {
         const part = d3[1] ?? ''
         const role = roleFor(seen.subject)
@@ -68,6 +68,7 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
           return Response.json({ diagram: { format: 2, databases: [] }, version: 2 })
         }
         if (part === '/sql') return Response.json({ sql: 'CREATE TABLE `events` ();' })
+        if (part === '/history') return Response.json({ entries: [] })
         return Response.json({ project: { id: 'd3', name: 'Gudang', role, version: 1, diagram_json: { format: 2, databases: [
           { id: 'db1', name: 'main', dialect: 'postgresql', deletedAt: null, tables: [{ id: 't1', name: 'orders' }] },
           { id: 'db2', name: 'analytics', dialect: 'mysql', deletedAt: null, tables: [{ id: 't2', name: 'events' }] },
@@ -240,6 +241,13 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect(dbdesign.seen.requests.at(-1)).toBe(`GET /api/projects/d3/sql?databaseId=${databaseId}`)
     await http.call('GET', dbdesignPath(workspaceId, '/sql?databaseId=../../x'), { token: member.token })
     expect(dbdesign.seen.requests.at(-1)).toBe('GET /api/projects/d3/sql')
+
+    const tableId = randomUUID()
+    const columnId = randomUUID()
+    expect((await http.call('GET', dbdesignPath(workspaceId, `/history?tableId=${tableId}&columnId=${columnId}`), { token: member.token })).status).toBe(200)
+    expect(dbdesign.seen.requests.at(-1)).toBe(`GET /api/projects/d3/history?tableId=${tableId}&columnId=${columnId}`)
+    await http.call('GET', dbdesignPath(workspaceId, `/history?tableId=${tableId}&columnId=x&other=1`), { token: member.token })
+    expect(dbdesign.seen.requests.at(-1)).toBe(`GET /api/projects/d3/history?tableId=${tableId}`)
   })
 
   test('a workspace viewer reads the DBDesign and cannot change it; an editor of any discipline can', async () => {

@@ -13,14 +13,16 @@ import {
   listLinkedStitchkitScreens,
   listWorkspaceApps,
   trashWorkspaceDbdesign,
+  type EditorPart,
   unlinkAppProject,
 } from '@/services/app-integrations'
 
 // The editor reads DBDesign's own response shape, so these answers pass through unchanged, as in the account-level proxy.
-const EDITOR_CALLS: Record<string, { method: 'GET' | 'POST'; part: '' | '/sql' | '/operations' }> = {
+const EDITOR_CALLS: Record<string, { method: 'GET' | 'POST'; part: EditorPart }> = {
   'GET apps/dbdesign/project': { method: 'GET', part: '' },
   'GET apps/dbdesign/sql': { method: 'GET', part: '/sql' },
   'POST apps/dbdesign/operations': { method: 'POST', part: '/operations' },
+  'GET apps/dbdesign/history': { method: 'GET', part: '/history' },
 }
 
 function passThrough(answer: Response): Response {
@@ -43,8 +45,8 @@ export async function handleAppRoutes(ctx: AppContext, request: Request, method:
   const editorCall = EDITOR_CALLS[`${method} ${action}`]
   if (editorCall) {
     const body = editorCall.method === 'POST' ? await request.text() : undefined
-    const databaseId = new URL(request.url).searchParams.get('databaseId')
-    return passThrough(await forwardWorkspaceDbdesign(ctx, workspaceId, user.id, { ...editorCall, databaseId, body }))
+    const search = new URL(request.url).searchParams
+    return passThrough(await forwardWorkspaceDbdesign(ctx, workspaceId, user.id, { ...editorCall, search, body }))
   }
   const linksMatch = action.match(/^apps\/([\w-]+)\/links$/)
   if (linksMatch && method === 'POST') return created({ link: await linkAppProject(ctx, workspaceId, user.id, appNameOf(linksMatch[1]), await bodyOf(request)) })

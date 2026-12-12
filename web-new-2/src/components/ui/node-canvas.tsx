@@ -48,6 +48,9 @@ const FIT_PADDING = 48
 // Width kept clear on the left for a top-left panel, so the first frame does not hide the nodes under it.
 const CORNER_INSET = 240
 const ANCHOR_GAP = 16
+// A revealed node is shown at least this large, so a diagram zoomed far out does not leave it a speck.
+const REVEAL_ZOOM = 0.8
+const GLIDE_MS = 240
 
 // Zoom buttons are large enough to hit easily on a canvas with many nodes.
 const ZOOM_BUTTON = 'size-11 [&_svg]:size-5'
@@ -107,6 +110,7 @@ export function NodeCanvas<N extends CanvasNode>({
   onDragNode,
   onMoveNode,
   fitKey = 0,
+  reveal = null,
   anchor,
   topLeft,
   topRight,
@@ -124,6 +128,8 @@ export function NodeCanvas<N extends CanvasNode>({
   onDragNode?: (id: string, x: number, y: number) => void
   onMoveNode?: (id: string, x: number, y: number) => void
   fitKey?: number
+  // Centers the node in the visible area. Bump `seq` to reveal the same node again.
+  reveal?: { id: string; seq: number } | null
   anchor?: CanvasAnchor
   // Floating panels in the corners. They stay where they are while the canvas pans and zooms.
   topLeft?: ReactNode
@@ -135,6 +141,8 @@ export function NodeCanvas<N extends CanvasNode>({
   const [view, setView] = useState<View>({ x: FIT_PADDING, y: FIT_PADDING, zoom: 1 })
   const [gesture, setGesture] = useState<Gesture | null>(null)
   const [screen, setScreen] = useState({ width: 0, height: 0 })
+  // The view glides only while it jumps to a revealed node; panning and zooming follow the pointer directly.
+  const [gliding, setGliding] = useState(false)
   const surface = useRef<HTMLDivElement>(null)
 
   // Zooms by `factor` around a point in surface pixels, so the content under the pointer stays under it.
@@ -179,6 +187,24 @@ export function NodeCanvas<N extends CanvasNode>({
     if (fitKey > 0) fitView()
   }, [fitKey])
 
+  // Centers the revealed node, keeping the zoom unless it is too far out to read.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run only when the caller asks for a reveal
+  useEffect(() => {
+    const node = reveal ? nodes.find((item) => item.id === reveal.id) : undefined
+    const box = surface.current?.getBoundingClientRect()
+    if (!node || !box) return
+    const inset = topLeft ? CORNER_INSET : 0
+    const zoom = clampZoom(Math.max(view.zoom, REVEAL_ZOOM))
+    setGliding(true)
+    setView({
+      zoom,
+      x: inset + (box.width - inset) / 2 - (node.x + node.width / 2) * zoom,
+      y: box.height / 2 - (node.y + node.height / 2) * zoom,
+    })
+    const timer = setTimeout(() => setGliding(false), GLIDE_MS)
+    return () => clearTimeout(timer)
+  }, [reveal])
+
   // Tracks the canvas size, which the anchored panel needs to stay on screen.
   useEffect(() => {
     const element = surface.current
@@ -208,6 +234,7 @@ export function NodeCanvas<N extends CanvasNode>({
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>, node?: N) {
     if (event.button !== 0 || (event.target as HTMLElement).closest(INTERACTIVE)) return
+    setGliding(false)
     event.currentTarget.setPointerCapture(event.pointerId)
     if (node) {
       setGesture({
@@ -260,6 +287,8 @@ export function NodeCanvas<N extends CanvasNode>({
 
   const anchored = anchor ? nodes.find((node) => node.id === anchor.nodeId) : undefined
   const anchorAt = anchor && anchored && screen.width > 0 ? placeBesideNode(anchored, nodes, view, screen, anchor) : null
+  // The panel sits to the right of its node or to the left; it grows from the edge that touches the node.
+  const anchorFromLeft = anchored && anchorAt ? anchorAt.x >= anchored.x + anchored.width : false
 
   return (
     <div
@@ -277,7 +306,10 @@ export function NodeCanvas<N extends CanvasNode>({
       )}
     >
       <div
-        className="absolute top-0 left-0 origin-top-left"
+        className={cn(
+          'absolute top-0 left-0 origin-top-left',
+          gliding && 'transition-transform duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+        )}
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
       >
         <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 overflow-visible" width={1} height={1}>
@@ -329,11 +361,18 @@ export function NodeCanvas<N extends CanvasNode>({
         })}
         {anchor && anchorAt && (
           <div
+            key={anchor.nodeId}
             data-no-drag
             data-canvas-scroll
             {...PANEL_POINTER_EVENTS}
-            className="absolute z-20 select-text overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
-            style={{ left: anchorAt.x, top: anchorAt.y, width: anchor.width, maxHeight: anchor.height }}
+            className="canvas-anchor absolute z-20 select-text overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+            style={{
+              left: anchorAt.x,
+              top: anchorAt.y,
+              width: anchor.width,
+              maxHeight: Math.max(anchor.height, (screen.height * 0.6) / view.zoom),
+              transformOrigin: `${anchorFromLeft ? 'left' : 'right'} top`,
+            }}
           >
             {anchor.content}
           </div>
