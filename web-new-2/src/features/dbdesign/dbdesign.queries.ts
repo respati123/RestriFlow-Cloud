@@ -7,6 +7,8 @@ export const dbdesignKeys = {
   summary: (workspaceId: string) => ['dbdesign', 'summary', workspaceId] as const,
   project: (workspaceId: string) => ['dbdesign', 'project', workspaceId] as const,
   sql: (workspaceId: string, databaseId: string) => ['dbdesign', 'sql', workspaceId, databaseId] as const,
+  history: (workspaceId: string, tableId: string, columnId: string | undefined, version: number | undefined) =>
+    ['dbdesign', 'history', workspaceId, tableId, columnId ?? '', version] as const,
 }
 
 export function useWorkspaceDbdesign(workspaceId: string) {
@@ -65,6 +67,24 @@ export function useApplyDbdesignOperation(workspaceId: string) {
       if (error instanceof ApiError && error.status === 409)
         void queryClient.invalidateQueries({ queryKey: dbdesignKeys.project(workspaceId) })
     },
+  })
+}
+
+// The version is part of the key, so a change saved from here or by anyone else reads the history again.
+export function useDbdesignHistory(
+  workspaceId: string,
+  tableId: string,
+  columnId: string | undefined,
+  version: number | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: dbdesignKeys.history(workspaceId, tableId, columnId, version),
+    queryFn: () => dbdesignApi.history(workspaceId, tableId, columnId),
+    enabled,
+    // Keeps the list on screen while a new version loads, but never shows one column's history under another.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === tableId && previousQuery.queryKey[4] === (columnId ?? '') ? previous : undefined,
   })
 }
 

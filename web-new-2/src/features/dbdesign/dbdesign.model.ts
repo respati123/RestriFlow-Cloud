@@ -132,6 +132,27 @@ export interface WorkspaceDbdesign {
   databases: Array<{ id: string; name: string; dialect: Dialect; tableCount: number; deletedAt: string | null }>
 }
 
+// One saved version that changed a table, as the DBDesign server records it. `author` is the member's email, or null when
+// the account is gone. `via` is 'mcp' when an agent wrote it through the MCP tools.
+export interface HistoryChange {
+  kind: 'added' | 'removed' | 'changed'
+  tableId: string
+  tableName: string
+  columnId?: string
+  columnName?: string
+  field: string
+  before?: unknown
+  after?: unknown
+}
+
+export interface HistoryEntry {
+  version: number
+  via: 'editor' | 'mcp'
+  createdAt: string
+  author: string | null
+  changes: HistoryChange[]
+}
+
 export type Operation =
   | { type: 'dialect.set'; databaseId?: string; dialect: Dialect }
   | { type: 'database.upsert'; database: DatabaseInfo }

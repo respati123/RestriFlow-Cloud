@@ -1591,6 +1591,39 @@
       "definition": "Definisi",
       "kind": "Jenis",
       "thisColumn": "Kolom ini"
+    },
+    "history": {
+      "title": "Riwayat",
+      "openTable": "Riwayat tabel",
+      "openColumn": "Riwayat kolom {{name}}",
+      "empty": "Belum ada perubahan yang tercatat. Riwayat dicatat sejak fitur ini aktif; menggeser tabel di diagram tidak dicatat.",
+      "viaMcp": "lewat MCP",
+      "deletedAccount": "Akun sudah dihapus",
+      "restore": "Kembalikan nilai sebelumnya",
+      "restored": "Nilai sebelumnya sudah dikembalikan dan tercatat sebagai versi baru.",
+      "restoreFailed": "Gagal mengembalikan: {{message}}",
+      "emptyValue": "(kosong)",
+      "kind": {
+        "added": "Tambah",
+        "removed": "Hapus",
+        "changed": "Ubah"
+      },
+      "fields": {
+        "table": "tabel",
+        "column": "kolom",
+        "relation": "relasi",
+        "name": "nama",
+        "type": "tipe",
+        "description": "penjelasan",
+        "nullable": "boleh kosong",
+        "defaultValue": "default",
+        "primaryKey": "primary key",
+        "unique": "unik",
+        "autoIncrement": "nomor otomatis",
+        "softDelete": "soft delete",
+        "indexes": "index",
+        "checks": "check"
+      }
     }
   },
   "mcpCatalog": {

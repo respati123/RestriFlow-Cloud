@@ -1591,6 +1591,39 @@
       "definition": "Definition",
       "kind": "Kind",
       "thisColumn": "This column"
+    },
+    "history": {
+      "title": "History",
+      "openTable": "Table history",
+      "openColumn": "History of column {{name}}",
+      "empty": "No changes recorded yet. History is recorded from the day this feature went live; moving tables on the diagram is not recorded.",
+      "viaMcp": "via MCP",
+      "deletedAccount": "Deleted account",
+      "restore": "Restore previous value",
+      "restored": "The previous value is back and was saved as a new version.",
+      "restoreFailed": "Could not restore: {{message}}",
+      "emptyValue": "(empty)",
+      "kind": {
+        "added": "Added",
+        "removed": "Removed",
+        "changed": "Changed"
+      },
+      "fields": {
+        "table": "table",
+        "column": "column",
+        "relation": "relation",
+        "name": "name",
+        "type": "type",
+        "description": "description",
+        "nullable": "nullable",
+        "defaultValue": "default",
+        "primaryKey": "primary key",
+        "unique": "unique",
+        "autoIncrement": "auto increment",
+        "softDelete": "soft delete",
+        "indexes": "index",
+        "checks": "check"
+      }
     }
   },
   "mcpCatalog": {
