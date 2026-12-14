@@ -22,6 +22,8 @@ describe('portal routes', () => {
     expect(routeUrl({ page: 'account', section: 'admin-mcp-keys' })).toBe('/admin/mcp')
     expect(routeUrl({ page: 'account', section: 'admin-users' })).toBe('/admin/users')
     expect(routeUrl({ page: 'account', section: 'admin-workspaces' })).toBe('/admin/workspaces')
+    expect(routeUrl({ page: 'account', section: 'admin-skills' })).toBe('/admin/skills')
+    expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'skills' })).toBe('/w/w-1/skills')
   })
 
   it('keeps the selected request and the history branch in the URL', () => {
@@ -45,6 +47,8 @@ describe('portal routes', () => {
       { page: 'account', section: 'admin-mcp-keys' },
       { page: 'account', section: 'admin-users' },
       { page: 'account', section: 'admin-workspaces' },
+      { page: 'account', section: 'admin-skills' },
+      { page: 'workspace', workspaceId: WS, tab: 'skills' },
     ]
     for (const route of routes) {
       const url = routeUrl(route)

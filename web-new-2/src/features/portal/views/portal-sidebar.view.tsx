@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   Palette,
   Plus,
+  ScrollText,
   Settings,
   TableProperties,
   UserCog,
@@ -82,7 +83,8 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
     vm.tab === 'mcp-catalog' ||
     vm.tab === 'admin-mcp-keys' ||
     vm.tab === 'admin-users' ||
-    vm.tab === 'admin-workspaces'
+    vm.tab === 'admin-workspaces' ||
+    vm.tab === 'admin-skills'
   const selectWorkspace = (id: string) => {
     vm.openWorkspace(id)
     if (isMobile) toggleSidebar()
@@ -264,6 +266,14 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                   testId="workspace-projects-nav"
                 />
                 <WorkspaceSectionItem
+                  section="skills"
+                  label={t('nav.skills')}
+                  icon={ScrollText}
+                  active={vm.tab === 'skills'}
+                  onSelect={selectSection}
+                  testId="workspace-skills-nav"
+                />
+                <WorkspaceSectionItem
                   section="team"
                   label={t('nav.team')}
                   icon={Users}
@@ -304,6 +314,14 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                 active={vm.tab === 'admin-workspaces'}
                 onSelect={selectSection}
                 testId="admin-workspaces-nav"
+              />
+              <WorkspaceSectionItem
+                section="admin-skills"
+                label={t('nav.adminSkills')}
+                icon={ScrollText}
+                active={vm.tab === 'admin-skills'}
+                onSelect={selectSection}
+                testId="admin-skills-nav"
               />
             </SidebarMenu>
           </SidebarGroup>
