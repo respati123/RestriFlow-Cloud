@@ -120,6 +120,12 @@ export const MCP_TOOLS = [
   'workspace_dbdesign_trash',
   'workspace_dbdesign_restore',
   'ticket_plan_save',
+  'kit_items_list',
+  'kit_bundle',
+  'kit_stack_read',
+  'kit_item_save',
+  'kit_item_delete',
+  'kit_version_check',
 ] as const
 export type McpTool = (typeof MCP_TOOLS)[number]
 
@@ -155,6 +161,10 @@ export const MCP_READ_TOOLS: readonly McpTool[] = [
   'velocity_report',
   'releases_list',
   'release_read',
+  'kit_items_list',
+  'kit_bundle',
+  'kit_stack_read',
+  'kit_version_check',
 ]
 
 export function isReadTool(tool: McpTool): boolean {

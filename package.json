@@ -11,6 +11,7 @@
     "api:start": "bun --cwd server --env-file=../.env src/index.ts",
     "api:seed-admin": "bun --cwd server --env-file=../.env src/scripts/seed-admin.ts",
     "api:oidc-client": "bun --cwd server --env-file=../.env src/scripts/oidc-client.ts",
+    "api:kit-push": "bun --cwd server --env-file=../.env src/scripts/kit-push.ts",
     "api:typecheck": "cd server && bun run typecheck",
     "api:test": "bun test server",
     "cloud:test": "cd web-new-2 && bun run test",

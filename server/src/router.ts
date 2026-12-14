@@ -33,6 +33,7 @@ import { audienceFromAction, planningAudience } from '@/services/planning-audien
 import { handleAdminWorkspaceRoutes } from '@/routes/admin-workspaces'
 import { handleMcpCatalogRoutes } from '@/routes/mcp-catalog'
 import { handleAdminUserRoutes } from '@/routes/admin-users'
+import { handleAdminKitRoutes, handleWorkspaceKitRoutes } from '@/routes/kit-items'
 import { handleMcpKeyRoutes } from '@/routes/mcp-keys'
 import { handleNotificationRoutes } from '@/routes/notifications'
 import { handlePlanningRoutes } from '@/routes/planning'
@@ -79,6 +80,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (mcpCatalogResponse) return mcpCatalogResponse
   const adminUserResponse = await handleAdminUserRoutes(ctx, request, url, method, path, user)
   if (adminUserResponse) return adminUserResponse
+  const adminKitResponse = await handleAdminKitRoutes(ctx, request, url, method, path, user)
+  if (adminKitResponse) return adminKitResponse
   const notificationResponse = await handleNotificationRoutes(ctx, url, method, path, user)
   if (notificationResponse) return notificationResponse
   const ticketResponse = await handleSyncTicket(ctx, method, path, user)
@@ -124,6 +127,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (branchResponse) return branchResponse
   const variablesResponse = await handleWorkspaceVariables(ctx, request, method, workspaceId, action, user)
   if (variablesResponse) return variablesResponse
+  const kitResponse = await handleWorkspaceKitRoutes(ctx, request, url, method, workspaceId, action, user)
+  if (kitResponse) return kitResponse
   const appResponse = await handleAppRoutes(ctx, request, method, workspaceId, action, user)
   if (appResponse) return appResponse
 

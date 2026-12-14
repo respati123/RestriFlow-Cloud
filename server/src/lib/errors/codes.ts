@@ -122,6 +122,9 @@ export const errorDefinitions = {
   RELEASE_INPUT_INVALID: { status: 400 },
   RELEASE_NAME_TAKEN: { status: 409 },
   RELEASE_NOT_EDITABLE: { status: 409 },
+  KIT_NOT_FOUND: { status: 404 },
+  KIT_INPUT_INVALID: { status: 400 },
+  KIT_LIMIT_REACHED: { status: 409 },
   INTERNAL_ERROR: { status: 500 },
 } satisfies Record<string, { status: number }>
 

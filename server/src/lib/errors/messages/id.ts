@@ -125,5 +125,8 @@ export const id = {
   RELEASE_INPUT_INVALID: 'Detail release tidak valid.',
   RELEASE_NAME_TAKEN: 'Nama release tersebut sudah dipakai di project ini.',
   RELEASE_NOT_EDITABLE: 'Cakupan issue pada release tidak dapat diubah setelah dirilis.',
+  KIT_NOT_FOUND: 'Item kit tidak ditemukan.',
+  KIT_INPUT_INVALID: 'Item kit tidak valid. Periksa file-filenya: frontmatter SKILL.md harus sama dengan nama folder, path harus berupa file Markdown relatif, dan workflow hanya boleh memakai skill dari role-nya.',
+  KIT_LIMIT_REACHED: 'Jumlah item kit di sini sudah mencapai batas. Hapus salah satu dulu.',
   INTERNAL_ERROR: 'Terjadi kesalahan. Coba lagi.',
 } satisfies Record<ErrorCode, MessageEntry>

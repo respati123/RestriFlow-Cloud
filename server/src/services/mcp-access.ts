@@ -97,7 +97,9 @@ function via(principal: McpPrincipal, workspaceId: string): PlanningVia {
 
 export async function listMcpWorkspaces(db: SQL, principal: McpPrincipal) {
   requireTool(principal, 'workspaces_list')
-  return listUserWorkspaces(db, principal.userId)
+  const [workspaces, roleRows] = await Promise.all([listUserWorkspaces(db, principal.userId), listUserRolesByWorkspace(db, principal.userId)])
+  const rolesByWorkspace = new Map(roleRows.map((row) => [row.id, row.roles]))
+  return workspaces.map((workspace) => ({ ...workspace, projectRoles: rolesByWorkspace.get(workspace.id) ?? [] }))
 }
 
 type CommentInput = { body: unknown; parentId?: unknown }
