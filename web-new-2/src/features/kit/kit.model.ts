@@ -49,7 +49,6 @@ export function kitEntries(items: KitItem[], layout: KitLayout): Record<string, 
         entries[`${root}/rules/restriflow/${item.role}.md`] = item.files['rules.md'] ?? ''
         for (const [path, text] of Object.entries(item.files)) {
           if (path.startsWith('rules/')) entries[`${root}/rules/restriflow/${item.role}/${path.slice('rules/'.length)}`] = text
-          else if (path.startsWith('stacks/')) entries[`${root}/restriflow/${path}`] = text
         }
       }
       continue
@@ -85,11 +84,23 @@ export function installCommand(workspaceId: string, role: string, layout: KitLay
 export interface KitFileMeta {
   pending: boolean
   override: boolean
-  // The stacks merged into the file, from its `## Stack: <name>` headings.
+  // The stacks named in the file's `## Stacks` pointer or legacy `## Stack: <name>` headings.
   stacks: string[]
 }
 
-// What is true about each installed file: a draft the owner has not published, an override of the default, and the stacks merged into it.
+function pointedStacks(text: string): string[] {
+  const inline = [...text.matchAll(/^## Stack: (.+)$/gm)].map((match) => match[1])
+  const pointerMatch = text.match(/^## Stacks\n\n[^\n]+\): ([^.\n]+)\./m)
+  const pointed = pointerMatch
+    ? pointerMatch[1]
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean)
+    : []
+  return [...new Set([...inline, ...pointed])]
+}
+
+// What is true about each installed file: a draft the owner has not published, an override of the default, and the stacks named in it.
 export function kitFileMeta(items: KitItem[], layout: KitLayout = 'claude'): Record<string, KitFileMeta> {
   const entries = kitEntries(items, layout)
   const meta: Record<string, KitFileMeta> = {}
@@ -98,7 +109,7 @@ export function kitFileMeta(items: KitItem[], layout: KitLayout = 'claude'): Rec
       meta[path] = {
         pending: item.pending === true,
         override: item.source === 'override',
-        stacks: [...(entries[path] ?? '').matchAll(/^## Stack: (.+)$/gm)].map((match) => match[1]),
+        stacks: pointedStacks(entries[path] ?? ''),
       }
     }
   }

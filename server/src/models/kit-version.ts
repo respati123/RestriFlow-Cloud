@@ -6,8 +6,8 @@ export interface RoleVersion {
   hash: string
 }
 
-// What a role's install writes, as text. Who saved an item and when are left out, so saving the same text again keeps the version.
-export function bundleContent(items: KitItemRow[], role: KitRole): string {
+// What a role's install writes, plus the picked stacks' rules/references so stack edits also advance version hashes.
+export function bundleContent(items: KitItemRow[], role: KitRole, stacks: KitItemRow[] = []): string {
   const content = bundleFor(items, role).map(({ kind, name, description, uses, steps, files }) => ({
     kind,
     name,
@@ -16,7 +16,14 @@ export function bundleContent(items: KitItemRow[], role: KitRole): string {
     steps,
     files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))),
   }))
-  return JSON.stringify(content)
+  const stackContent = stacks
+    .filter((stack) => stack.kind === 'stack' && stack.appliesTo.includes(role))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ name, files }) => ({
+      name,
+      files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))),
+    }))
+  return JSON.stringify(stackContent.length > 0 ? { content, stacks: stackContent } : content)
 }
 
 export function contentHash(content: string): string {

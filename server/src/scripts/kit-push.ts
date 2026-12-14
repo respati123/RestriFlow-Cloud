@@ -9,7 +9,7 @@ import { publishAppDefaults } from '@/services/kit-publish'
 //   bun run api:kit-push
 // It refuses any database that is not on this machine, so a production URL cannot be pushed to by mistake.
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
-const DEFAULT_ROOT = new URL('../../../agent-kit/', import.meta.url).pathname
+const DEFAULT_ROOT = new URL('../../../../agent-kit/agent-kit/', import.meta.url).pathname
 
 async function folders(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])

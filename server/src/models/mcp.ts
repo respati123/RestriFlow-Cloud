@@ -225,6 +225,10 @@ const memberTools: McpTool[] = [
   'release_read',
   'epic_ui_designs_read',
   'ticket_plan_save',
+  'kit_items_list',
+  'kit_bundle',
+  'kit_stack_read',
+  'kit_version_check',
 ]
 
 // Documents the role may read: the PM and tech lead read all of them, backend the BRD and approved PRDs.
@@ -243,7 +247,7 @@ export const roleTools: Record<McpKeyRole, McpTool[]> = {
   pm: [...memberTools, ...PLANNING_TOOLS.filter((tool) => tool !== 'planning_draft_task'), 'planning_upload_brd', ...documentTools, ...artifactTools, ...storyDetailTools, ...pmStandardTools],
   tech_lead: [...memberTools, 'api_folder_create', 'planning_list', 'planning_draft_task', 'planning_comment', ...documentTools, ...artifactTools, ...storyDetailTools, ...techLeadStandardTools],
   ui_ux: [...memberTools, 'story_attach_design', 'epic_ui_design_attach'],
-  backend: [...memberTools, ...documentTools, 'story_link_api_contract', 'story_link_data_model', 'api_folder_create'],
+  backend: [...memberTools, ...documentTools, 'planning_comment', 'story_link_api_contract', 'story_link_data_model', 'api_folder_create'],
   frontend: memberTools,
   mobile: memberTools,
   qa: [...memberTools, 'story_write_test_case', 'criterion_test_case_write'],

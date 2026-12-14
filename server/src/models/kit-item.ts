@@ -195,7 +195,7 @@ export function withStackPointer(bundle: KitItemRow[], role: KitRole, stacks: Ki
     .map((stack) => stack.name)
     .sort((a, b) => a.localeCompare(b))
   if (names.length === 0) return bundle
-  const pointer = `\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (role: ${role}, name: the stack): ${names.join(', ')}. Read its other files only when the task needs them.`
+  const pointer = `\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (workspaceId, role: ${role}, name: the stack, optional path; see common.md for CLI fallback): ${names.join(', ')}. Read its other files only when the task needs them.`
   return bundle.map((item) =>
     item.kind === 'role' && item.name === role && item.files['rules.md'] !== undefined
       ? { ...item, files: { ...item.files, 'rules.md': `${item.files['rules.md']}${pointer}` } }

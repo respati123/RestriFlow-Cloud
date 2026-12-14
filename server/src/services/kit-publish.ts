@@ -45,7 +45,7 @@ async function refreshRoleVersions(db: SQL, workspaceId: string, userId: string 
     const picked = new Set(allPicks.filter((pick) => pick.role === role).map((pick) => pick.name))
     const roleStacks = stacks.filter((stack) => picked.has(stack.name) && stack.appliesTo.includes(role))
     const bundle = withStackPointer(bundleFor(items, role), role, roleStacks)
-    const hash = contentHash(bundleContent(bundle, role))
+    const hash = contentHash(bundleContent(bundle, role, roleStacks))
     const previous = await findLatestRoleVersion(db, workspaceId, role)
     const next = nextVersion(previous, hash)
     if (next.version === previous?.version) continue
@@ -57,7 +57,7 @@ async function refreshRoleVersions(db: SQL, workspaceId: string, userId: string 
 // What a workspace that has no override gets for a role from these default items, stacks included.
 function defaultRoleContent(rows: KitItemRow[], role: KitRole): string {
   const stacks = rows.filter((item) => item.kind === 'stack')
-  return bundleContent(withStackPointer(bundleFor(rows.filter((item) => item.kind !== 'stack'), role), role, stacks), role)
+  return bundleContent(withStackPointer(bundleFor(rows.filter((item) => item.kind !== 'stack'), role), role, stacks), role, stacks)
 }
 
 // No access check: the push script runs with database access, and the admin route checks before it calls this.

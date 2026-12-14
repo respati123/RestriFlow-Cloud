@@ -47,6 +47,25 @@ describe('role content and version', () => {
     expect(after).not.toBe(before)
   })
 
+  test('changing a picked stack rule or reference changes the role bundle hash', () => {
+    const stack = (files: Record<string, string>): KitItemRow => ({
+      kind: 'stack',
+      role: 'common',
+      name: 'go',
+      description: '',
+      uses: [],
+      steps: [],
+      appliesTo: ['backend'],
+      files,
+      updatedAt: new Date(0),
+      updatedBy: null,
+    })
+    const role = [persona('# P')]
+    const a = contentHash(bundleContent(role, 'backend', [stack({ 'rules.md': '# Go', 'references/STYLE.md': 'a' })]))
+    const b = contentHash(bundleContent(role, 'backend', [stack({ 'rules.md': '# Go', 'references/STYLE.md': 'b' })]))
+    expect(b).not.toBe(a)
+  })
+
   test('the version starts at 1, stays while the content is the same, and rises by one when it changes', () => {
     const first = nextVersion(undefined, 'h1')
     expect(first).toEqual({ version: 1, hash: 'h1' })

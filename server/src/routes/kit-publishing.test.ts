@@ -89,7 +89,7 @@ describe.skipIf(!databaseEnabled)('kit publishing', () => {
     await publishWorkspace()
     const after = items(await http.call('GET', ws('/kit/bundle?role=backend'), { token: editor.token }))
     expect(after.find((item) => item.name === 'backend')?.files?.['rules.md']).toBe(
-      `# BE rules\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (role: backend, name: the stack): ${stackName}. Read its other files only when the task needs them.`,
+      `# BE rules\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (workspaceId, role: backend, name: the stack, optional path; see common.md for CLI fallback): ${stackName}. Read its other files only when the task needs them.`,
     )
     expect(items(await http.call('GET', ws('/kit/bundle?role=frontend'), { token: editor.token })).some((item) => item.kind === 'stack')).toBe(false)
     // The picked stack also comes on its own, so an install can keep it out of the role's files.
