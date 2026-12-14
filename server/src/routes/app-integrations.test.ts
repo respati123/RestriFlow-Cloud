@@ -48,7 +48,7 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
       if (kind === 'dbdesign' && url.pathname === '/api/projects/trash') {
         return Response.json({ projects: [...seen.trashed].map((id) => ({ id, name: 'Gudang' })) })
       }
-      const d3 = url.pathname.match(/^\/api\/projects\/d3(\/restore|\/operations|\/sql|\/history)?$/)
+      const d3 = url.pathname.match(/^\/api\/projects\/d3(\/restore|\/operations|\/layout|\/sql|\/history)?$/)
       if (kind === 'dbdesign' && d3) {
         const part = d3[1] ?? ''
         const role = roleFor(seen.subject)
@@ -63,7 +63,7 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
           return Response.json({ ok: true })
         }
         if (!role || seen.trashed.has('d3')) return Response.json({ error: 'Proyek tidak ditemukan.' }, { status: 404 })
-        if (part === '/operations') {
+        if (part === '/operations' || part === '/layout') {
           if (role === 'viewer') return Response.json({ error: 'Anda hanya dapat membaca proyek ini.' }, { status: 403 })
           return Response.json({ diagram: { format: 2, databases: [] }, version: 2 })
         }
@@ -235,6 +235,8 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     const operation = { expectedVersion: 1, operation: { type: 'database.upsert', database: { id: randomUUID(), name: 'cache', dialect: 'sqlite', position: 1 } } }
     expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: member.token, body: operation })).status).toBe(200)
     expect(dbdesign.seen.requests.at(-1)).toBe('POST /api/projects/d3/operations')
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/layout'), { token: member.token, body: { expectedVersion: 1, databaseId: randomUUID() } })).status).toBe(200)
+    expect(dbdesign.seen.requests.at(-1)).toBe('POST /api/projects/d3/layout')
 
     const databaseId = randomUUID()
     expect((await http.call('GET', dbdesignPath(workspaceId, `/sql?databaseId=${databaseId}`), { token: member.token })).status).toBe(200)
@@ -259,6 +261,7 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect(read.status).toBe(200)
     expect((read.json as unknown as { project: { role: string } }).project.role).toBe('viewer')
     expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: viewer.token, body: {} })).json.code).toBe('APP_ACCESS_DENIED')
+    expect((await http.call('POST', dbdesignPath(workspaceId, '/layout'), { token: viewer.token, body: {} })).json.code).toBe('APP_ACCESS_DENIED')
     expect((await http.call('POST', dbdesignPath(workspaceId, '/operations'), { token: member.token, body: {} })).json.code).not.toBe('APP_ACCESS_DENIED')
   })
 

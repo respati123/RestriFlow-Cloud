@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { toneChip } from '@/components/ui/tone'
 import { DatabaseDocsView } from '@/features/dbdesign/views/database-docs.view'
 import { DbdesignSection } from '@/features/dbdesign/views/dbdesign-section.view'
+import { KitView } from '@/features/kit/views/kit.view'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { ApiNode, Commit } from '../models/portal.model'
 import { AdminUsersView } from './admin-users.view'
@@ -123,6 +124,13 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
       )}
 
       {vm.tab === 'team' && <WorkspaceTeamView vm={vm} />}
+      {vm.tab === 'skills' && vm.workspaceId && <KitView key={vm.workspaceId} scope={vm.workspaceId} />}
+      {vm.tab === 'admin-skills' &&
+        (vm.me.data?.isAdmin ? (
+          <KitView scope={null} />
+        ) : (
+          <EmptyView title={t('admin.accessRequired')} description={t('admin.accessRequiredDescription')} />
+        ))}
       {vm.tab === 'mcp-key' && <MyMcpKeysView vm={vm.mcpKeys} />}
       {vm.tab === 'mcp-catalog' && <McpCatalogView isAdmin={vm.me.data?.isAdmin === true} />}
       {vm.tab === 'admin-workspaces' &&

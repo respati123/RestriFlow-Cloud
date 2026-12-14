@@ -165,7 +165,9 @@
     "team": "Kelola anggota dan undangan workspace.",
     "uiStitchkit": "Koneksi desain workspace akan segera hadir di aplikasi ini.",
     "mcpCatalog": "Tool yang bisa dipanggil agen AI lewat MCP, untuk RestriFlow dan DBDesign.",
-    "databaseDocs": "Fungsi setiap tabel dan kolom, beserta index, check, dan relasinya. Diisi oleh AI agent lewat MCP."
+    "databaseDocs": "Fungsi setiap tabel dan kolom, beserta index, check, dan relasinya. Diisi oleh AI agent lewat MCP.",
+    "skills": "Aturan, skill, dan workflow untuk tiap role, untuk dipasang di proyek lokalmu.",
+    "adminSkills": "Kit default yang dipakai setiap workspace sebagai awal."
   },
   "desktop": {
     "approve": "Setujui",
@@ -349,7 +351,9 @@
     "team": "Tim",
     "uiStitchkit": "UI · Stitchkit",
     "mcpCatalog": "Tool MCP",
-    "databaseDocs": "Dokumentasi database"
+    "databaseDocs": "Dokumentasi database",
+    "skills": "Agent kit",
+    "adminSkills": "Agent kit"
   },
   "notif": {
     "actorFallback": "Seseorang",
@@ -1684,5 +1688,98 @@
     "notSyncedHint": "Jalankan bun run mcp:catalog di folder cloud untuk memuat tool aplikasi ini ke database.",
     "countsLine": "{{count}} tool · {{read}} baca · {{write}} ubah · {{destructive}} destruktif",
     "showOptional": "Tampilkan {{count}} parameter opsional"
+  },
+  "kit": {
+    "workspaceTitle": "Agent kit",
+    "workspaceDescription": "Aturan, skill, dan workflow untuk tiap role. Unduh satu role ke proyekmu, atau pasang dengan CLI restriflow.",
+    "adminTitle": "Agent kit default",
+    "adminDescription": "Kit yang dipakai setiap workspace sebagai awal. Owner workspace bisa meng-override item mana pun dengan nama yang sama.",
+    "roles": {
+      "pm": "PM",
+      "tech_lead": "Tech lead",
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "mobile": "Mobile",
+      "qa": "QA",
+      "ui_ux": "UI/UX",
+      "devops": "DevOps"
+    },
+    "layout": {
+      "claude": "Folder .claude",
+      "agents": "Folder .agents"
+    },
+    "download": {
+      "title": "Unduh role ini",
+      "description": "Satu zip berisi aturan, skill, dan workflow role ini, disusun untuk folder yang kamu pilih. Ekstrak di root proyekmu.",
+      "zip": "Unduh zip"
+    },
+    "workflows": {
+      "title": "Workflow",
+      "description": "Kamu memulai workflow dengan mengetik namanya. Langkahnya berjalan berurutan, dan langkah gerbang menunggu persetujuanmu.",
+      "empty": "Belum ada workflow untuk role ini.",
+      "uses": "Memakai {{skills}}"
+    },
+    "steps": {
+      "when": "Dijalankan {{when}}",
+      "gate": "Menunggu persetujuanmu",
+      "gateLabel": "Gerbang"
+    },
+    "files": {
+      "title": "Berkas",
+      "description": "Berkas yang dipasang role ini, seperti yang masuk ke proyek. Buka berkas untuk membacanya. Berkas markdown bisa ditampilkan sebagai sumber atau pratinjau.",
+      "tree": "Berkas yang dipasang role ini",
+      "openFiles": "Berkas terbuka",
+      "close": "Tutup {{name}}",
+      "view": "Tampilan",
+      "source": "Sumber",
+      "preview": "Pratinjau",
+      "none": "Belum ada berkas terbuka. Pilih satu dari pohon.",
+      "overridden": "Diganti di sini",
+      "notInstalled": "Tidak diinstall",
+      "stack": "Stack: {{name}}",
+      "expandFolder": "Buka {{name}} dan semua folder di dalamnya",
+      "collapseChildren": "Tutup {{count}} folder terbuka di bawah {{name}}",
+      "collapseChildren_one": "Tutup folder terbuka di bawah {{name}}",
+      "collapseChildren_other": "Tutup {{count}} folder terbuka di bawah {{name}}"
+    },
+    "sheet": {
+      "copy": "Salin",
+      "copied": "Tersalin"
+    },
+    "publish": {
+      "button": "Terbitkan",
+      "done": "Sudah terbit. Agent membaca versi ini saat sesi berikutnya dimulai."
+    },
+    "version": "Versi {{version}}",
+    "draft": {
+      "pending": "Belum terbit"
+    },
+    "versions": {
+      "button": "Riwayat versi",
+      "title": "Riwayat versi",
+      "description": "Setiap terbit yang mengubah role ini membuat versi baru. Instalasi bisa membaca versi yang lebih lama.",
+      "empty": "Belum ada versi.",
+      "current": "Terkini",
+      "compare": "Bandingkan",
+      "publishedAt": "Terbit {{date}}",
+      "compareTitle": "Versi {{version}} dibandingkan dengan versi terkini",
+      "legend": "- ada di versi {{version}}, + ada di versi terkini.",
+      "noChanges": "Tidak ada perbedaan."
+    },
+    "stacks": {
+      "title": "Stack",
+      "description": "Pilih satu stack yang dipakai role ini di workspace, atau tidak ada. Terbitkan agar pilihan sampai ke agent.",
+      "none": "Tanpa stack",
+      "availableDescription": "Stack yang tersedia untuk role ini di default aplikasi.",
+      "activeDescription": "Stack yang aktif untuk role ini di workspace.",
+      "empty": "Belum ada stack untuk role ini.",
+      "activeEmpty": "Belum ada stack yang aktif untuk role ini.",
+      "save": "Simpan pilihan",
+      "saved": "Tersimpan sebagai draf. Terbitkan agar sampai ke agent."
+    },
+    "notices": {
+      "title": "Default berubah",
+      "role": "Default untuk {{role}} berubah. Workspace ini tetap memakai teksnya sendiri. Bandingkan default, lalu pertahankan atau ganti teksmu."
+    }
   }
 }

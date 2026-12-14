@@ -59,6 +59,7 @@ Install dependencies with `bun install` in this folder. The lockfile is `bun.loc
 - **Config comes from env and is validated at startup.** CORS origins come from `CORS_ORIGINS` in `.env`. The process refuses to start on a bad config.
 - **Schema changes are migrations.** Add a numbered file in `migrations/`. Never edit an applied one. See `references/data.md`.
 - **Every workspace route authorizes first** with the role check in the service layer, before reading or writing data.
+- **Zero trust toward the frontend.** Treat every request as if it came from an attacker, even one sent by the portal or the desktop app. Validate every input at the route with zod: types, lengths, ranges, ids. Check the session and the role on the server for every call. A button the frontend hides or disables protects nothing. Take the user, role, workspace, and anything the server can derive or compute from the server itself, never from the request. Return only the fields the caller may see.
 - **Secrets are hashed or kept out of logs.** Passwords use argon2id. Session, invite, and reset tokens are stored as SHA-256 hashes. See `references/security.md`.
 - **Small, readable code.** Functions stay short and take few parameters. See `references/code-quality.md`.
 

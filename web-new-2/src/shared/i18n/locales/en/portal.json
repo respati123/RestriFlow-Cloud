@@ -165,7 +165,9 @@
     "team": "Manage workspace members and invitations.",
     "uiStitchkit": "Design workspace connections are coming to this app.",
     "mcpCatalog": "The tools an AI agent can call through MCP, for RestriFlow and DBDesign.",
-    "databaseDocs": "What every table and column is for, with indexes, checks, and relations. Written by AI agents through MCP."
+    "databaseDocs": "What every table and column is for, with indexes, checks, and relations. Written by AI agents through MCP.",
+    "skills": "Rules, skills and workflows for each role, to install into your local project.",
+    "adminSkills": "The default kit every workspace starts from."
   },
   "desktop": {
     "approve": "Approve",
@@ -349,7 +351,9 @@
     "team": "Team",
     "uiStitchkit": "UI · Stitchkit",
     "mcpCatalog": "MCP tools",
-    "databaseDocs": "Database documentation"
+    "databaseDocs": "Database documentation",
+    "skills": "Agent kit",
+    "adminSkills": "Agent kit"
   },
   "notif": {
     "actorFallback": "Someone",
@@ -1684,5 +1688,98 @@
     "notSyncedHint": "Run bun run mcp:catalog in the cloud folder to load this app's tools into the database.",
     "countsLine": "{{count}} tools · {{read}} read · {{write}} change · {{destructive}} destructive",
     "showOptional": "Show {{count}} optional parameters"
+  },
+  "kit": {
+    "workspaceTitle": "Agent kit",
+    "workspaceDescription": "Rules, skills and workflows for each role. Download a role into your project, or install it with the restriflow CLI.",
+    "adminTitle": "Default agent kit",
+    "adminDescription": "The kit every workspace starts from. A workspace owner can override any item under the same name.",
+    "roles": {
+      "pm": "PM",
+      "tech_lead": "Tech lead",
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "mobile": "Mobile",
+      "qa": "QA",
+      "ui_ux": "UI/UX",
+      "devops": "DevOps"
+    },
+    "layout": {
+      "claude": ".claude folder",
+      "agents": ".agents folder"
+    },
+    "download": {
+      "title": "Download this role",
+      "description": "One zip with the role's rules, skills and workflows, laid out for the folder you pick. Unzip it in your project root.",
+      "zip": "Download zip"
+    },
+    "workflows": {
+      "title": "Workflows",
+      "description": "You start a workflow by typing its name. Its steps run in order, and a gate step waits for your approval.",
+      "empty": "No workflows for this role yet.",
+      "uses": "Uses {{skills}}"
+    },
+    "steps": {
+      "when": "Runs {{when}}",
+      "gate": "Waits for your approval",
+      "gateLabel": "Gate"
+    },
+    "files": {
+      "title": "Files",
+      "description": "The files this role installs, as they land in the project. Open a file to read it. A markdown file shows its source or its preview.",
+      "tree": "Files this role installs",
+      "openFiles": "Open files",
+      "close": "Close {{name}}",
+      "view": "View",
+      "source": "Source",
+      "preview": "Preview",
+      "none": "No file open. Pick one from the tree.",
+      "overridden": "Overridden here",
+      "notInstalled": "Not installed",
+      "stack": "Stack: {{name}}",
+      "expandFolder": "Expand {{name}} and every folder under it",
+      "collapseChildren": "Collapse {{count}} open folders under {{name}}",
+      "collapseChildren_one": "Collapse the open folder under {{name}}",
+      "collapseChildren_other": "Collapse {{count}} open folders under {{name}}"
+    },
+    "sheet": {
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "publish": {
+      "button": "Publish",
+      "done": "Published. Agents read this version the next time they start a session."
+    },
+    "version": "Version {{version}}",
+    "draft": {
+      "pending": "Not published"
+    },
+    "versions": {
+      "button": "Version history",
+      "title": "Version history",
+      "description": "Each publish that changes this role makes a new version. An install can read an older one.",
+      "empty": "No versions yet.",
+      "current": "Current",
+      "compare": "Compare",
+      "publishedAt": "Published {{date}}",
+      "compareTitle": "Version {{version}} against the current version",
+      "legend": "- is in version {{version}}, + is in the current version.",
+      "noChanges": "No differences."
+    },
+    "stacks": {
+      "title": "Stacks",
+      "description": "Pick the one stack this role uses in this workspace, or none. Publish to send the pick to agents.",
+      "none": "No stack",
+      "availableDescription": "Stacks available for this role in the app defaults.",
+      "activeDescription": "Stacks active for this role in this workspace.",
+      "empty": "No stacks available for this role yet.",
+      "activeEmpty": "No stacks active for this role yet.",
+      "save": "Save picks",
+      "saved": "Saved as a draft. Publish to send it to agents."
+    },
+    "notices": {
+      "title": "Defaults changed",
+      "role": "The default for {{role}} changed. This workspace keeps its own text for it. Compare the default and keep or replace your text."
+    }
   }
 }

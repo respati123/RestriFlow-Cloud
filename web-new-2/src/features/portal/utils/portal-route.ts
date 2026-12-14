@@ -9,14 +9,18 @@ import type { ApiNode, WorkspaceSection } from '../models/portal.model'
 // /w/:id/design/ui                  UI · Stitchkit
 // /w/:id/design/database[/:project] Database · DBDesign, with an optional open diagram
 // /w/:id/design/docs[/:table]      database documentation, with an optional selected table
-// /w/:id/projects, /team, /settings
+// /w/:id/projects, /team, /settings, /skills
 // /settings/mcp                     My MCP keys
 // /admin/mcp                        MCP key administration
 // /docs/mcp                         MCP tool catalog for RestriFlow and DBDesign
 // /admin/users                      user accounts, invitations, and roles
 // /admin/workspaces                 every workspace in the app, opened read-only unless a member
+// /admin/skills                     the default agent skills of every workspace
 
-export type AccountSection = Extract<WorkspaceSection, 'mcp-key' | 'mcp-catalog' | 'admin-mcp-keys' | 'admin-users' | 'admin-workspaces'>
+export type AccountSection = Extract<
+  WorkspaceSection,
+  'mcp-key' | 'mcp-catalog' | 'admin-mcp-keys' | 'admin-users' | 'admin-workspaces' | 'admin-skills'
+>
 export type WorkspacePage = Exclude<WorkspaceSection, AccountSection>
 
 export type PortalRoute =
@@ -35,7 +39,7 @@ export type PortalRoute =
 // Links saved before the API section existed still open the matching section.
 const LEGACY_TABS: Record<string, WorkspacePage> = { docs: 'collections', activity: 'history' }
 const DESIGN_TABS: Record<string, WorkspacePage> = { ui: 'design-ui', database: 'design-database', docs: 'design-docs' }
-const PAGE_TABS: Record<string, WorkspacePage> = { projects: 'projects', team: 'team', settings: 'settings' }
+const PAGE_TABS: Record<string, WorkspacePage> = { projects: 'projects', team: 'team', settings: 'settings', skills: 'skills' }
 
 export function readRoute(pathname: string, search = ''): PortalRoute {
   const parts = pathname.split('/').filter(Boolean).map(safeDecode)
@@ -45,6 +49,7 @@ export function readRoute(pathname: string, search = ''): PortalRoute {
   if (parts[0] === 'admin' && parts[1] === 'mcp') return { page: 'account', section: 'admin-mcp-keys' }
   if (parts[0] === 'admin' && parts[1] === 'users') return { page: 'account', section: 'admin-users' }
   if (parts[0] === 'admin' && parts[1] === 'workspaces') return { page: 'account', section: 'admin-workspaces' }
+  if (parts[0] === 'admin' && parts[1] === 'skills') return { page: 'account', section: 'admin-skills' }
   if (parts[0] === 'w' && parts[1]) return readWorkspaceRoute(parts[1], parts.slice(2), search)
   return { page: 'directory' }
 }
@@ -56,6 +61,7 @@ export function routeUrl(route: PortalRoute): string {
     if (route.section === 'mcp-catalog') return '/docs/mcp'
     if (route.section === 'admin-users') return '/admin/users'
     if (route.section === 'admin-workspaces') return '/admin/workspaces'
+    if (route.section === 'admin-skills') return '/admin/skills'
     return '/admin/mcp'
   }
   const base = `/w/${encodeURIComponent(route.workspaceId)}`

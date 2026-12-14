@@ -163,10 +163,10 @@ export async function trashWorkspaceDbdesign(ctx: AppContext, workspaceId: strin
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // The editor's calls for the workspace DBDesign. DBDesign decides what the member may do (viewers cannot change anything).
-export type EditorPart = '' | '/sql' | '/operations' | '/history'
+export type EditorPart = '' | '/sql' | '/operations' | '/layout' | '/history'
 
 // Only the ids each call reads are passed on, and only when they are UUIDs.
-const FORWARDED_IDS: Record<EditorPart, string[]> = { '': [], '/operations': [], '/sql': ['databaseId'], '/history': ['tableId', 'columnId'] }
+const FORWARDED_IDS: Record<EditorPart, string[]> = { '': [], '/operations': [], '/layout': [], '/sql': ['databaseId'], '/history': ['tableId', 'columnId'] }
 function forwardedQuery(part: EditorPart, search?: URLSearchParams) {
   const kept = new URLSearchParams()
   for (const name of FORWARDED_IDS[part]) {

@@ -6,6 +6,7 @@ import { isRecord } from '@/lib/validation'
 import { PROJECT_DISCIPLINES } from '@/models/project'
 import * as people from '@/services/mcp-people'
 import * as account from '@/services/mcp-account-apps'
+import * as kit from '@/services/mcp-kit'
 import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, type McpPrincipal, type McpTool, toolsForRoles } from '@/models/mcp'
 import { findMcpReplay, releaseMcpReplay, reserveMcpReplay, saveMcpReplay } from '@/repositories/mcp-replays.repository'
 import { bearerToken } from '@/services/auth'
@@ -196,7 +197,7 @@ const REPLAYABLE = new Set<McpTool>([
   'epic_ui_design_attach',
 ])
 // story_write_details replaces the Definition of Done. Setting a status or a done flag twice changes nothing more.
-const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard'])
+const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete'])
 const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish'])
 
 type RpcRequest = { id?: string | number | null; method?: string; params?: unknown }
@@ -238,6 +239,11 @@ function outsideWorkspace(title: string, properties: Record<string, unknown>, re
 }
 
 const roleEnum = { type: 'string', enum: ['editor', 'viewer'], description: 'editor or viewer. The owner role is never given this way.' }
+const kitName = { type: 'string', maxLength: 64, description: 'The item name: the role for a role item, otherwise the folder name of a skill or workflow (a lowercase slug).' }
+const kitRole = { type: 'string', enum: ['common', 'pm', 'tech_lead', 'backend', 'frontend', 'mobile', 'qa', 'ui_ux', 'devops'] }
+const kitKind = { type: 'string', enum: ['role', 'skill', 'workflow', 'stack'] }
+const kitScope = { type: 'string', enum: ['global', 'workspace'], description: 'global for the app default, workspace for one workspace.' }
+const kitFiles = { type: 'object', additionalProperties: { type: 'string', maxLength: 100000 }, maxProperties: 40, description: 'The Markdown files of the item by relative path, such as SKILL.md, references/checklist.md, or a role\'s rules/TESTING.md. Each file is the text as it is written to disk.' }
 const pageProps = { limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: { type: 'string', description: 'The nextCursor of the previous answer.' } }
 
 const tools: Record<McpTool, ToolDefinition> = {
@@ -779,6 +785,30 @@ const tools: Record<McpTool, ToolDefinition> = {
   workspace_dbdesign_create: inWorkspace('Create the workspace DBDesign project', { name: text }, ['name'], 'Create a DBDesign project for this workspace and link it (owner only).', (_db, p, a, ctx) => account.createMcpDbdesignWorkspace(ctx, p, a.workspaceId, a.name)),
   workspace_dbdesign_trash: inWorkspace('Move the workspace DBDesign project to trash', {}, [], 'Soft delete the workspace DBDesign project (owner only). It can be restored with workspace_dbdesign_restore.', (_db, p, a, ctx) => account.setMcpDbdesignWorkspaceTrashed(ctx, p, a.workspaceId, 'workspace_dbdesign_trash')),
   workspace_dbdesign_restore: inWorkspace('Restore the workspace DBDesign project', {}, [], 'Restore the workspace DBDesign project from trash (owner only).', (_db, p, a, ctx) => account.setMcpDbdesignWorkspaceTrashed(ctx, p, a.workspaceId, 'workspace_dbdesign_restore')),
+  kit_items_list: inWorkspace('List agent kit items', { kind: kitKind, role: kitRole }, [], 'List the published kit items that apply in the workspace, without their files: rules, skills, workflows and stacks, with the app defaults replaced by the workspace\'s own items of the same name. Drafts are not listed. source says which: global, override, or workspace. Filter with kind and role.', (db, p, a) => kit.listMcpKit(db, p, a)),
+  kit_bundle: inWorkspace('Read one role\'s kit', { role: kitRole, version: { type: 'integer', minimum: 1, description: 'An older version to read, from kit_version_check. Omit for the latest.' } }, ['role'], 'Read the files that install one role: its AGENTS.md and rules.md, common\'s rules, and every skill and workflow of the role, with their files as the workspace sees them. The picked stacks come in the stacks field with their rules.md. They are not installed: read their other files, listed in more, with kit_stack_read. Only published content.', (db, p, a) => kit.bundleMcpKit(db, p, a)),
+  kit_stack_read: inWorkspace(
+    'Read a picked stack',
+    { role: kitRole, name: kitName, path: { type: 'string', description: 'A file the stack lists under more in kit_bundle, such as references/API-CONTRACTS.md. Omit for rules.md.' } },
+    ['role', 'name'],
+    'Read one stack the workspace picked for a role: its rules.md, or one of its other files by path. Only published content.',
+    (db, p, a) => kit.readMcpKitStack(db, p, a),
+  ),
+  kit_version_check: inWorkspace('Check kit versions', { installed: { type: 'object', additionalProperties: { type: 'integer', minimum: 1 }, description: 'The version installed for each role, by role name, such as {"backend": 3}.' } }, [], 'Compare the versions installed for each role with the latest published version in the workspace. Call at the start of a session and tell the person when updateAvailable is true.', (db, p, a) => kit.versionCheckMcpKit(db, p, a)),
+  kit_item_save: outsideWorkspace(
+    'Publish an agent kit item',
+    { scope: kitScope, workspaceId: { type: 'string', description: 'Workspace id from workspaces_list. Required when scope is workspace.' }, kind: { ...kitKind, description: 'role for a role\'s AGENTS.md, rules.md, and rules/ files, skill, or workflow. stack for rules.md and optional references/ files that add to the roles in appliesTo (scope global, role common).' }, role: kitRole, name: kitName, files: kitFiles, appliesTo: { type: 'array', items: kitRole, description: 'For a stack: the roles it adds its rules to.' } },
+    ['scope', 'kind', 'role', 'name', 'files'],
+    'Create or replace a kit item. scope global sets the app default (app admin only). scope workspace sets the workspace\'s own item (workspace owner only); a name that matches a default replaces it in this workspace. The SKILL.md frontmatter names the item and gives its description, steps and uses.',
+    (db, p, a) => kit.saveMcpKitItem(db, p, a),
+  ),
+  kit_item_delete: outsideWorkspace(
+    'Remove an agent kit item',
+    { scope: kitScope, workspaceId: { type: 'string', description: 'Workspace id from workspaces_list. Required when scope is workspace.' }, name: kitName },
+    ['scope', 'name'],
+    'Remove a kit item. scope global removes the app default (app admin only). scope workspace removes the workspace\'s own item (workspace owner only), and a default it replaced applies again. Confirm with the person first.',
+    (db, p, a) => kit.deleteMcpKitItem(db, p, a),
+  ),
   release_read: inWorkspace('Read a project release', { releaseId: text }, ['releaseId'], 'Read one release with its checklist items, Markdown releaseNotes, and full list of linked work issues.', (db, p, a) => readMcpRelease(db, p, a.workspaceId, a.releaseId)),
   release_save: inWorkspace(
     'Create or update a project release',

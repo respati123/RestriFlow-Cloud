@@ -1,7 +1,7 @@
 // Relation routes for the diagram canvas. Each line is a right-angled path on an 8px grid, and every table card is a wall
 // (with a margin), so a line runs beside a table but never through it. Each end carries a marker that shows its side of the
 // relation: a bar for "one", a crow's foot for "many".
-import { columnY, type Diagram, type Point, type Relation, TABLE_WIDTH, type Table, tableHeight } from './dbdesign.model'
+import { columnY, type Diagram, type LayoutRoute, type Point, type Relation, TABLE_WIDTH, type Table, tableHeight } from './dbdesign.model'
 
 // one-to-one: the foreign key column is unique. one-to-many: the usual case, many rows point at one row.
 // junction: the source table is a junction (its primary key is made of foreign keys), so the line is one side of a many-to-many.
@@ -43,9 +43,9 @@ export function junctionTableIds(diagram: Diagram): Set<string> {
   return ids
 }
 
-// `previous` holds routes the caller already has. A route is reused when both of its ends are where they were and no card
+// `previous` holds routes the caller already has, such as the server's automatic layout. A route is reused when both of its ends are where they were and no card
 // sits on it now, so a drag or an edit only re-routes the relations it touches. `only` limits routing to some relations.
-export function routeRelations(diagram: Diagram, previous: RelationRoute[] = [], budget = MAX_STEPS, only?: Set<string>): RelationRoute[] {
+export function routeRelations(diagram: Diagram, previous: LayoutRoute[] = [], budget = MAX_STEPS, only?: Set<string>): RelationRoute[] {
   if (diagram.tables.length === 0) return []
   const walls = diagram.tables.map((table) => ({
     x1: table.position.x - MARGIN,
@@ -223,7 +223,7 @@ function routeOne(
   relation: Relation,
   obstacles: Obstacles,
   junctions: Set<string>,
-  previous: RelationRoute | undefined,
+  previous: LayoutRoute | undefined,
   budget: number,
 ): RelationRoute | null {
   const source = byId.get(relation.sourceTableId)

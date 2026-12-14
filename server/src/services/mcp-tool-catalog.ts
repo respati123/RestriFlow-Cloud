@@ -20,6 +20,7 @@ export const MCP_CATEGORIES = [
   { id: 'admin', title: 'App administration' },
   { id: 'account', title: 'Your account and sessions' },
   { id: 'apps', title: 'Linked apps' },
+  { id: 'kit', title: 'Agent kit' },
 ] as const
 
 export type McpCategory = (typeof MCP_CATEGORIES)[number]['id'] | 'other'
@@ -143,6 +144,12 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   workspace_dbdesign_create: 'apps',
   workspace_dbdesign_trash: 'apps',
   workspace_dbdesign_restore: 'apps',
+  kit_items_list: 'kit',
+  kit_bundle: 'kit',
+  kit_stack_read: 'kit',
+  kit_item_save: 'kit',
+  kit_item_delete: 'kit',
+  kit_version_check: 'kit',
   release_reopen: 'releases',
   release_archive: 'releases',
   release_notes_generate: 'releases',

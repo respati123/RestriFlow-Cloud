@@ -17,6 +17,8 @@ export type WorkspaceSection =
   | 'admin-mcp-keys'
   | 'admin-users'
   | 'admin-workspaces'
+  | 'admin-skills'
+  | 'skills'
 
 export interface User {
   id: string

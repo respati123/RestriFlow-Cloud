@@ -147,7 +147,8 @@ export function usePortalViewModel() {
       section === 'mcp-catalog' ||
       section === 'admin-mcp-keys' ||
       section === 'admin-users' ||
-      section === 'admin-workspaces'
+      section === 'admin-workspaces' ||
+      section === 'admin-skills'
     ) {
       navigate({ page: 'account', section })
       return

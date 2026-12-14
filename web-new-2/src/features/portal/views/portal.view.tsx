@@ -35,6 +35,8 @@ function sectionCopy(t: TFunction): Record<WorkspaceSection, { title: string; de
     'admin-mcp-keys': { title: t('nav.mcpKeyAdmin'), description: t('desc.mcpKeyAdmin') },
     'admin-users': { title: t('nav.adminUsers'), description: t('desc.adminUsers') },
     'admin-workspaces': { title: t('nav.adminWorkspaces'), description: t('desc.adminWorkspaces') },
+    'admin-skills': { title: t('nav.adminSkills'), description: t('desc.adminSkills') },
+    skills: { title: t('nav.skills'), description: t('desc.skills') },
   }
 }
 
@@ -79,14 +81,15 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
     vm.tab === 'mcp-catalog' ||
     vm.tab === 'admin-mcp-keys' ||
     vm.tab === 'admin-users' ||
-    vm.tab === 'admin-workspaces'
+    vm.tab === 'admin-workspaces' ||
+    vm.tab === 'admin-skills'
   const sectionGroup =
     vm.tab === 'collections' || vm.tab === 'history'
       ? t('group.api')
       : vm.tab === 'design-ui' || vm.tab === 'design-database' || vm.tab === 'design-docs'
         ? t('group.design')
         : globalSection
-          ? vm.tab === 'admin-users' || vm.tab === 'admin-workspaces'
+          ? vm.tab === 'admin-users' || vm.tab === 'admin-workspaces' || vm.tab === 'admin-skills'
             ? t('group.admin')
             : t('group.account')
           : null

@@ -125,5 +125,8 @@ export const en = {
   RELEASE_INPUT_INVALID: 'Release details are invalid.',
   RELEASE_NAME_TAKEN: 'A release with that name already exists in this project.',
   RELEASE_NOT_EDITABLE: 'Release scope cannot be changed after it has been published.',
+  KIT_NOT_FOUND: 'Kit item not found.',
+  KIT_INPUT_INVALID: 'The kit item is invalid. Check its files: SKILL.md frontmatter must name the folder, paths must be relative Markdown files, and a workflow may use only skills of its role.',
+  KIT_LIMIT_REACHED: 'This place already holds the most kit items allowed. Remove one first.',
   INTERNAL_ERROR: 'Something went wrong. Try again.',
 } satisfies Record<ErrorCode, MessageEntry>
