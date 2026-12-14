@@ -61,19 +61,6 @@ describe('kit entries', () => {
     ]
     expect(kitEntries(withRules, 'claude')['.claude/rules/restriflow/backend/TESTING.md']).toBe('# T')
   })
-
-  test('stack references on a role install under restriflow/stacks/, outside rules/', () => {
-    const withStackRefs = [
-      item({
-        kind: 'role',
-        role: 'backend',
-        name: 'backend',
-        files: { 'AGENTS.md': '# P', 'rules.md': '# R', 'stacks/go/GO-CODE-STYLE.md': '# Style' },
-      }),
-    ]
-    expect(kitEntries(withStackRefs, 'claude')['.claude/restriflow/stacks/go/GO-CODE-STYLE.md']).toBe('# Style')
-    expect(kitEntries(withStackRefs, 'agents')['.agents/restriflow/stacks/go/GO-CODE-STYLE.md']).toBe('# Style')
-  })
 })
 
 describe('kit stacks in the tree', () => {
@@ -100,13 +87,17 @@ describe('kit zip and install command', () => {
 })
 
 describe('file meta', () => {
-  test('marks a draft, an override, and the stacks merged into a file', () => {
+  test('marks a draft, an override, and the stacks named in a file', () => {
     const role = item({
       kind: 'role',
       role: 'backend',
       name: 'backend',
       source: 'override',
-      files: { 'AGENTS.md': '# P', 'rules.md': '# R\n\n## Stack: go\n\nUse gofmt.' },
+      files: {
+        'AGENTS.md': '# P',
+        'rules.md':
+          "# R\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (workspaceId, role: backend, name: the stack, optional path; see common.md for CLI fallback): go. Read its other files only when the task needs them.",
+      },
     })
     const draft = item({ kind: 'skill', role: 'backend', name: 'backend-test', pending: true, files: { 'SKILL.md': '# T' } })
     const meta = kitFileMeta([role, draft])

@@ -122,7 +122,7 @@ describe('stacks', () => {
     })
     const pointed = withStackPointer([backend], 'backend', [go])[0]
     expect(pointed.files['rules.md']).toBe(
-      "# Rules\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (role: backend, name: the stack): go. Read its other files only when the task needs them.",
+      "# Rules\n\n## Stacks\n\nThis folder does not install the stacks picked for this workspace. At the start of the work, read each stack's rules.md with the kit_stack_read tool (workspaceId, role: backend, name: the stack, optional path; see common.md for CLI fallback): go. Read its other files only when the task needs them.",
     )
     expect(Object.keys(pointed.files).sort()).toEqual(['AGENTS.md', 'rules.md'])
     expect(withStackPointer([frontend], 'frontend', [go])[0].files['rules.md']).toBe('# Front')
