@@ -2,7 +2,7 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-12-11.1'
+export const GUIDE_VERSION = '2026-12-15.1'
 
 // Database documentation lives in the workspace DBDesign, which any member with edit rights can write.
 const databaseDocs = `## Database documentation
@@ -131,7 +131,7 @@ ${productFlowPlaybook}
 ### UI design and tickets
 
 - UI/UX attaches the Stitchkit screens to the epic with epic_ui_design_attach. Only the PM approves the UI design, with epic_ui_design_approve or in the web app, only when the person you work for tells you to. A new screen, or a spec approved again, asks for a new approval.
-- Once the contract is approved and QA has written the test cases, you may draft tickets with ticket_draft, following the ticket rules of the tech lead: goal, scope, outOfScope, the criteria it delivers (acNumbers), requiredTests, skills, size S or M, dependsOn. Leave repo, codeFollow and codeTouch to the engineer. The tech lead approves each ticket.
+- Once the contract is approved and QA has written the test cases, you may draft tickets with ticket_draft, following the ticket rules of the tech lead: role, goal, scope, outOfScope, the criteria it delivers (acNumbers), requiredTests, skills, size S or M, dependsOn. Leave designNotes to the tech lead and repo, codeFollow and codeTouch to the engineer. The tech lead approves each ticket.
 
 ### Not your work
 

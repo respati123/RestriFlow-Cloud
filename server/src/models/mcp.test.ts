@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, MCP_TOOLS, PLANNING_TOOLS, toolsForRoles } from '@/models/mcp'
+import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, MCP_TOOLS, PLANNING_TOOLS, roleTools, toolsForRoles } from '@/models/mcp'
 
 describe('MCP tools while every role is open', () => {
   test('every key role gets every tool', () => {
@@ -25,10 +25,11 @@ describe('MCP tools while every role is open', () => {
 })
 
 describe('read-only tools', () => {
-  test('project, sprint, report, and metrics tools are read-only; issue_update and checklist_delete are writes', () => {
-    for (const tool of ['project_read', 'epic_tickets_list', 'sprints_list', 'wip_limits_list', 'kanban_flow_metrics', 'sprint_burndown', 'sprint_report', 'velocity_report'] as const) {
+  test('project, sprint, report, activity, and metrics tools are read-only; issue_update and checklist_delete are writes', () => {
+    for (const tool of ['project_read', 'issue_activity_read', 'epic_tickets_list', 'sprints_list', 'wip_limits_list', 'kanban_flow_metrics', 'sprint_burndown', 'sprint_report', 'velocity_report'] as const) {
       expect(isReadTool(tool)).toBe(true)
     }
+    expect(roleTools.pm).toContain('issue_activity_read')
     expect(isReadTool('issue_update')).toBe(false)
     expect(isReadTool('checklist_delete')).toBe(false)
   })

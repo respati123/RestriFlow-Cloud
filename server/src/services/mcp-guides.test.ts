@@ -79,6 +79,7 @@ describe('the team standard in the playbooks', () => {
     for (const section of ['problem', 'goals', 'users', 'decisions', 'businessRules', 'flows', 'nonFunctional', 'impact', 'dependencies', 'outOfScope', 'openQuestions']) expect(guide).toContain(`- ${section}:`)
     expect(guide).toContain('acceptance_criterion_strike')
     expect(guide).toContain('ticket_draft')
+    expect(guide).toContain('role, goal, scope, outOfScope')
     expect(guide).toContain('Only the PM approves the UI design')
     expect(guide).not.toContain('Create tasks with planning_draft_task')
   })
