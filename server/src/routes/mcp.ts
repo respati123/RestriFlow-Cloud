@@ -1128,7 +1128,7 @@ async function runToolCall(ctx: AppContext, principal: McpPrincipal, tool: McpTo
     return { value: { code: error.code, error: error.message, guide: await readMcpGuide(ctx.db, principal) }, isError: true }
   }
   // shortcut: replay cache keys on mcp_keys(id); skip for CLI sessions until replays drop the FK
-  const replayId = principal.kind === 'key' && REPLAYABLE.has(tool) && typeof args.clientRequestId === 'string' && args.clientRequestId.length > 0 && args.clientRequestId.length <= 100 ? args.clientRequestId : null
+  const replayId = principal.kind !== 'session' && REPLAYABLE.has(tool) && typeof args.clientRequestId === 'string' && args.clientRequestId.length > 0 && args.clientRequestId.length <= 100 ? args.clientRequestId : null
   try {
     if (replayId && !(await reserveMcpReplay(ctx.db, principal.keyId, tool, replayId))) {
       const stored = await findMcpReplay(ctx.db, principal.keyId, tool, replayId)

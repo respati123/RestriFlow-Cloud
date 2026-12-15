@@ -29,6 +29,12 @@ describe('asAgent / isAgent for session vs key principals', () => {
     expect(actor).toEqual({ userId: 'user-1', apiKeyId: 'key-123', agent: true })
     expect(isAgent(actor)).toBe(true)
   })
+
+  test('MCP principals with omitted kind preserve keyId as apiKeyId', () => {
+    const actor = asAgent({ ...basePrincipal, keyId: 'key-456' })
+    expect(actor).toEqual({ userId: 'user-1', apiKeyId: 'key-456', agent: true })
+    expect(isAgent(actor)).toBe(true)
+  })
 })
 
 // The command line signs in through the browser, like the desktop app, and then talks to MCP with its session token.

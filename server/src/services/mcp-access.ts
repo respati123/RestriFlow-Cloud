@@ -39,7 +39,7 @@ export async function authenticateMcpKey(db: SQL, value: string | undefined): Pr
   if (!key) throw new AppError('MCP_KEY_INVALID')
   await touchMcpKey(db, key.keyId)
   const allRoles = [...new Set((await listUserRolesByWorkspace(db, key.userId)).flatMap((workspace) => workspace.roles))]
-  return { ...key, roles: allRoles.filter(isMcpRole), tools: toolsForRoles(allRoles) }
+  return { ...key, kind: 'key' as const, roles: allRoles.filter(isMcpRole), tools: toolsForRoles(allRoles) }
 }
 
 // The command line sends its session token, or the one the desktop app signed in with, with the same tools as a key.
@@ -90,7 +90,7 @@ export async function requireWorkspace(db: SQL, principal: McpPrincipal, tool: M
 }
 
 // Only real mcp_keys rows satisfy the foreign keys on audit/artifact tables; CLI sessions store null.
-const mcpKeyId = (principal: McpPrincipal): string | null => (principal.kind === 'key' ? principal.keyId : null)
+const mcpKeyId = (principal: McpPrincipal): string | null => (principal.kind === 'session' ? null : principal.keyId)
 
 // A member whose roles in the workspace hold planning tools works on planning there as a PM.
 function via(principal: McpPrincipal, workspaceId: string): PlanningVia {
