@@ -4,7 +4,7 @@ import type { AppName } from '@/repositories/app-links.repository'
 import { findRole } from '@/repositories/memberships.repository'
 import { listUserDisciplines } from '@/repositories/planning-audience.repository'
 
-// What a member may do in each app. Stitchkit: everyone who is in a workspace can open it, only UI/UX can change it.
+// What a member may do in each app. Stitchkit: everyone who is in a workspace can open it, workspace owners and UI/UX members can change it.
 // DBDesign: the project role follows the workspace role. Owners and editors change the linked projects, viewers read them.
 export type AppRole = 'editor' | 'viewer' | 'none'
 export type DbdesignRole = 'editor' | 'viewer'
@@ -30,7 +30,7 @@ export function appRoleFor(app: AppName, memberships: Membership[]): AppRole {
     return roles.includes('viewer') ? 'viewer' : 'none'
   }
   const active = memberships.filter((item) => item.role !== 'viewer')
-  if (active.some((item) => item.disciplines.includes(STITCHKIT_EDITOR_DISCIPLINE))) return 'editor'
+  if (active.some((item) => item.role === 'owner' || item.disciplines.includes(STITCHKIT_EDITOR_DISCIPLINE))) return 'editor'
   return memberships.length > 0 ? 'viewer' : 'none'
 }
 
@@ -41,7 +41,7 @@ export function workspaceAppAllowed(app: AppName, role: string | undefined, disc
     return access !== null && (!write || access === 'editor')
   }
   if (!role || role === 'viewer') return false
-  return !write || disciplines.includes(STITCHKIT_EDITOR_DISCIPLINE)
+  return !write || role === 'owner' || disciplines.includes(STITCHKIT_EDITOR_DISCIPLINE)
 }
 
 export async function appRolesOf(db: SQL, userId: string): Promise<Record<AppName, AppRole>> {

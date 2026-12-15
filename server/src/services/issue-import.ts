@@ -93,7 +93,7 @@ export async function markSourceReviewed(db: SQL, scope: IssueScope, actor: Acto
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, ref)
   if (!roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
-  if (isAgent(actor)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
+  if (isAgent(actor) && roles.workspaceRole !== 'owner') throw new AppError('ISSUE_AGENT_FORBIDDEN')
   if (!issue.sourceDocumentId) throw invalid()
   const document = await findPlanningDocument(db, scope.workspaceId, issue.sourceDocumentId)
   if (!document) throw new AppError('PLANNING_NOT_FOUND')

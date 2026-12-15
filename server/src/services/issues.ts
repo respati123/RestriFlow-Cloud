@@ -408,12 +408,12 @@ function checkPermissions(issue: IssueRow, roles: ProjectRoles, actor: Actor, pa
   const matchingSubtask = issue.type === 'subtask' && hasDiscipline(roles, issue.role)
   const editsContent = roles.isApprover || (issue.type === 'bug' && issue.createdBy === actor.userId) || matchingSubtask
 
-  // The PM owns the product areas, so only the PM renames the code of a feature.
-  if (patch.featurePrefix !== undefined && (!roles.isPm || isAgent(actor))) throw new AppError('ROLE_NOT_ALLOWED')
+  // The PM owns the product areas, so only the PM renames the code of a feature (owner may also do so via MCP).
+  if (patch.featurePrefix !== undefined && (!roles.isPm || (isAgent(actor) && roles.workspaceRole !== 'owner'))) throw new AppError('ROLE_NOT_ALLOWED')
   if (patch.releaseId !== undefined && !roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
   if (patch.status !== undefined) {
-    // An agent key moves only a sub-task assigned to its owner.
-    if (isAgent(actor) && !(issue.type === 'subtask' && mine)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
+    // Non-owner agent keys move only a sub-task assigned to its owner.
+    if (isAgent(actor) && roles.workspaceRole !== 'owner' && !(issue.type === 'subtask' && mine)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
     const qa = hasDiscipline(roles, 'qa')
     const allowed = issue.type === 'story' ? (roles.isApprover || qa) && (patch.status !== 'done' || roles.isPm || qa) : roles.isApprover || mine || matchingSubtask
     if (!allowed) throw new AppError('ROLE_NOT_ALLOWED')

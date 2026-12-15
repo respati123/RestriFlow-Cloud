@@ -276,3 +276,59 @@ test('endpoint docs render markdown, code snippets, collection filters, and navi
 
   expect(errors).toEqual([])
 })
+
+test('project sidebar menus, epic detail tabs, and back-to-list switch on a single click', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await mockApi(page)
+
+  await page.goto(`/w/${workspace.id}/projects?view=specs`)
+  await expect(page.getByTestId('project-epics-overview')).toBeVisible()
+
+  if (await page.getByTestId('project-sub-sidebar').isVisible()) {
+    const sidebarTabs = [
+      { testId: 'project-tab-board', view: 'board' },
+      { testId: 'project-tab-backlog', view: 'backlog' },
+      { testId: 'project-tab-releases', view: 'releases' },
+      { testId: 'project-tab-product-flow', view: 'productFlow' },
+      { testId: 'project-tab-timeline', view: 'timeline' },
+      { testId: 'project-tab-reports', view: 'reports' },
+      { testId: 'project-tab-settings', view: 'settings' },
+      { testId: 'project-tab-issues', view: 'issues' },
+      { testId: 'project-tab-specs', view: 'specs' },
+    ] as const
+    for (const item of sidebarTabs) {
+      await page.getByTestId(item.testId).click()
+      if (item.view === 'issues') {
+        await expect(page).not.toHaveURL(/[?&]view=/)
+      } else {
+        await expect(page).toHaveURL(new RegExp(`[?&]view=${item.view}`))
+      }
+      await expect(page.getByTestId(item.testId)).toHaveClass(/bg-selected/)
+    }
+    await expect(page.getByTestId('project-epics-overview')).toBeVisible()
+  }
+
+  await page.getByTestId('project-epic-item-CHK-001').click()
+  await expect(page.getByTestId('project-specs-view')).toBeVisible()
+  await expect(page).toHaveURL(/view=specs.*epic=CHK-001/)
+  await expect(page.getByTestId('epic-tab-spec')).toHaveClass(/bg-selected/)
+
+  const tabSequence = ['criteria', 'ui', 'design', 'contract', 'tickets', 'spec'] as const
+  for (const tab of tabSequence) {
+    await page.getByTestId(`epic-tab-${tab}`).click()
+    await expect(page.getByTestId(`epic-tab-${tab}`)).toHaveClass(/bg-selected/)
+    if (tab === 'spec') {
+      await expect(page).not.toHaveURL(/[?&]tab=/)
+    } else {
+      await expect(page).toHaveURL(new RegExp(`[?&]tab=${tab}`))
+    }
+  }
+
+  await page.getByTestId('epic-back-to-list').click()
+  await expect(page.getByTestId('project-epics-overview')).toBeVisible()
+  await expect(page).not.toHaveURL(/[?&]epic=/)
+
+  expect(errors).toEqual([])
+})

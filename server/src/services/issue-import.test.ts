@@ -170,11 +170,13 @@ describe.skipIf(!databaseEnabled)('draft backlog from a PRD', () => {
       await world.rejectsWith(() => markSourceReviewed(world.db, scope, world.as('pm'), task.id), 'ISSUE_INPUT_INVALID')
     })
 
-    test('only the PM marks it, and an AI agent key does not', async () => {
+    test('only the PM marks it, and a non-owner AI agent key does not', async () => {
       const { scope, epic, revise } = await drafted()
       await revise(2)
       await world.rejectsWith(() => markSourceReviewed(world.db, scope, world.as('lead'), epic.id), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => markSourceReviewed(world.db, scope, world.agent('pm'), epic.id), 'ISSUE_AGENT_FORBIDDEN')
+      const reviewed = await markSourceReviewed(world.db, scope, { userId: world.ownerId, agent: true }, epic.id)
+      expect(reviewed.sourceOutdated).toBe(false)
     })
   })
 })

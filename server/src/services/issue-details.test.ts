@@ -71,12 +71,14 @@ describe.skipIf(!databaseEnabled)('issue checklist and links', () => {
       await world.rejectsWith(() => deleteChecklistItem(world.db, world.scope, world.as('pm'), a.id, randomUUID()), 'ISSUE_NOT_FOUND')
     })
 
-    test('an AI agent key works only on an issue assigned to its owner', async () => {
+    test('an AI agent key works only on an issue assigned to its owner unless workspace owner', async () => {
       const mine = await make('task', 'Mine', { assigneeId: world.people.pm })
       const theirs = await make('task', 'Theirs', { assigneeId: world.people.dev })
       const item = await addChecklistItem(world.db, world.scope, world.agent('pm'), mine.id, 'By agent')
       await setChecklistItemDone(world.db, world.scope, world.agent('pm'), mine.id, item.id, true)
       await world.rejectsWith(() => addChecklistItem(world.db, world.scope, world.agent('pm'), theirs.id, 'No'), 'ISSUE_AGENT_FORBIDDEN')
+      const ownerItem = await addChecklistItem(world.db, world.scope, { userId: world.ownerId, agent: true }, theirs.id, 'By owner agent')
+      expect(ownerItem.title).toBe('By owner agent')
     })
   })
 
@@ -141,11 +143,13 @@ describe.skipIf(!databaseEnabled)('issue checklist and links', () => {
       await world.rejectsWith(() => removeLink(world.db, world.scope, as(), a.id, link.id), 'ISSUE_NOT_FOUND')
     })
 
-    test('a member without a say, a viewer, and an AI agent key cannot add links', async () => {
+    test('a member without a say, a viewer, and a non-owner AI agent key cannot add links', async () => {
       const [a, b] = [await make('task'), await make('task')]
       await world.rejectsWith(() => addLink(world.db, world.scope, world.as('plain'), a.id, b.id, 'relates'), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => addLink(world.db, world.scope, world.as('viewer'), a.id, b.id, 'relates'), 'ROLE_NOT_ALLOWED')
       await world.rejectsWith(() => addLink(world.db, world.scope, world.agent('pm'), a.id, b.id, 'relates'), 'ISSUE_AGENT_FORBIDDEN')
+      await addLink(world.db, world.scope, { userId: world.ownerId, agent: true }, a.id, b.id, 'relates')
+      expect(await listLinks(world.db, world.scope, as(), a.id)).toHaveLength(1)
     })
   })
 })

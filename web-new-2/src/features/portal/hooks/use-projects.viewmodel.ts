@@ -637,7 +637,7 @@ export function useProjectsViewModel(input: {
     projectId: rawSelectedProjectId || null,
     issueId: selectedIssueId,
   })
-  useSyncUrlSearch(active && epicUrlReady && flowUrlReady && reportUrlReady, nextUrlSearch)
+  useSyncUrlSearch(active && epicUrlReady && flowUrlReady && reportUrlReady, nextUrlSearch, setAppliedLocation)
 
   const burndownQuery = useQuery({
     queryKey: portalKeys.sprintBurndown(workspaceId, projectId, reportSprintId),

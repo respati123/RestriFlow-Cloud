@@ -367,7 +367,7 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       expect(events).toEqual([{ from_status: 'todo', to_status: 'in_progress' }])
     })
 
-    test('an AI agent cannot accept a story, and moves only a sub-task assigned to its owner', async () => {
+    test('an AI agent cannot accept a story, and moves only a sub-task assigned to its owner unless workspace owner', async () => {
       const story = await readyStory()
       await rejectsWith(() => updateIssue(db, scope(), agent('pm'), story.id, { status: 'done' }), 'ISSUE_AGENT_FORBIDDEN')
       const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Not a sub-task' })
@@ -376,6 +376,12 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       expect((await updateIssue(db, scope(), agent('pm'), own.id, { status: 'in_progress' })).status).toBe('in_progress')
       const foreign = await createIssue(db, scope(), as('lead'), { type: 'subtask', title: 'Foreign', parentId: story.id, role: 'backend', assigneeId: people.dev })
       await rejectsWith(() => updateIssue(db, scope(), agent('pm'), foreign.id, { status: 'in_progress' }), 'ISSUE_AGENT_FORBIDDEN')
+
+      const ownerAgent = { userId: ownerId, agent: true }
+      expect((await updateIssue(db, scope(), ownerAgent, foreign.id, { status: 'in_progress' })).status).toBe('in_progress')
+      expect((await updateIssue(db, scope(), ownerAgent, task.id, { status: 'in_progress' })).status).toBe('in_progress')
+      const epic = await createIssue(db, scope(), as('pm'), { type: 'epic', title: 'Rename via owner MCP', featurePrefix: 'OLD' })
+      expect((await updateIssue(db, scope(), ownerAgent, epic.id, { featurePrefix: 'OWN' })).featureCode).toBe('OWN-001')
     })
 
     test('an unknown issue is not found', async () => {

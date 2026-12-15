@@ -28,9 +28,9 @@ describe('appRoleFor', () => {
     expect(appRoleFor('dbdesign', [])).toBe('none')
   })
 
-  test('Stitchkit: UI/UX edits, every other member reads, and a non-member has no access', () => {
+  test('Stitchkit: workspace owners and UI/UX edit, every other member reads, and a non-member has no access', () => {
     expect(appRoleFor('stitchkit', [{ role: 'editor', disciplines: ['ui_ux'] }])).toBe('editor')
-    expect(appRoleFor('stitchkit', [{ role: 'owner', disciplines: [] }])).toBe('viewer')
+    expect(appRoleFor('stitchkit', [{ role: 'owner', disciplines: [] }])).toBe('editor')
     expect(appRoleFor('stitchkit', [{ role: 'editor', disciplines: ['backend'] }])).toBe('viewer')
     expect(appRoleFor('stitchkit', [{ role: 'viewer', disciplines: [] }])).toBe('viewer')
     expect(appRoleFor('stitchkit', [])).toBe('none')
@@ -53,11 +53,11 @@ describe('workspaceAppAllowed', () => {
     expect(workspaceAppAllowed('dbdesign', 'viewer', ['backend'], true)).toBe(false)
   })
 
-  test('Stitchkit: anyone not a viewer reads, only UI/UX writes', () => {
+  test('Stitchkit: anyone not a viewer reads, workspace owners and UI/UX write', () => {
     expect(workspaceAppAllowed('stitchkit', 'editor', ['frontend'], false)).toBe(true)
     expect(workspaceAppAllowed('stitchkit', 'editor', ['frontend'], true)).toBe(false)
     expect(workspaceAppAllowed('stitchkit', 'editor', ['ui_ux'], true)).toBe(true)
-    expect(workspaceAppAllowed('stitchkit', 'owner', [], true)).toBe(false)
+    expect(workspaceAppAllowed('stitchkit', 'owner', [], true)).toBe(true)
   })
 
   test('a viewer of the workspace cannot write to Stitchkit, and a non-member is refused for both apps', () => {
