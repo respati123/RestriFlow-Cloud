@@ -7,6 +7,7 @@ import { decodeCursor, readLimit } from '@/lib/pagination'
 import { emptyWorkspaceVariables, validateTree, validateWorkspaceVariables } from '@/lib/validation'
 import { requireAccess, requireRole } from '@/services/access'
 import { commitDetail, historyPage, pullWorkspace, pushCommits, restoreCommit, type PushCommit } from '@/services/sync'
+import { listRequestBacklinks } from '@/services/request-backlinks'
 
 export async function handleSync(ctx: AppContext, request: Request, url: URL, method: string, workspaceId: string, action: string, user: AuthUser): Promise<Response | undefined> {
   const { db } = ctx
@@ -33,6 +34,15 @@ export async function handleSync(ctx: AppContext, request: Request, url: URL, me
   if (method === 'POST' && restoreMatch) {
     await requireRole(db, workspaceId, user.id, ['owner', 'editor'])
     return created({ headCommitId: await restoreCommit(ctx, workspaceId, user, restoreMatch[1]) })
+  }
+
+  const requestLinksMatch = action.match(/^sync\/requests\/([^/]+)\/links$/)
+
+  if (method === 'GET' && requestLinksMatch) {
+    const requestId = decodeURIComponent(requestLinksMatch[1]).trim()
+    if (!requestId || requestId.length > 200) throw new AppError('PLANNING_INPUT_INVALID')
+    await requireAccess(db, workspaceId, user.id, ['owner', 'editor', 'viewer'])
+    return ok(await listRequestBacklinks(db, workspaceId, requestId))
   }
 
   if (method === 'POST' && action === 'sync/push') {

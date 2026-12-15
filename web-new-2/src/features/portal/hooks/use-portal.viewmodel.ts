@@ -171,6 +171,10 @@ export function usePortalViewModel() {
     setSelectedCommitId(null)
     if (route.page === 'workspace') navigate({ ...route, branchId: value }, true)
   }
+  const openProjectLink = (search: string) => {
+    setSelectedCommitId(null)
+    if (workspaceId) navigate({ page: 'workspace', workspaceId, tab: 'projects' }, false, search)
+  }
   const workspace = snapshot.data ?? items.find((item) => item.id === workspaceId)
   const team = useWorkspaceTeamViewModel({
     workspaceId,
@@ -304,6 +308,7 @@ export function usePortalViewModel() {
     items,
     workspaceId,
     openWorkspace,
+    openProjectLink,
     openNotification,
     tab,
     setTab,

@@ -44,6 +44,7 @@ describe('queryKeysForRealtimeEvent', () => {
   it('invalidates project queries on planning.changed and comments queries for comment scope', () => {
     expect(queryKeysForRealtimeEvent({ type: 'planning.changed', workspaceId: 'ws-1', scope: 'items' })).toEqual([
       ['portal', 'ws-1', 'projects'],
+      ['portal', 'ws-1', 'request-backlinks'],
     ])
     expect(queryKeysForRealtimeEvent({ type: 'planning.changed', workspaceId: 'ws-1', scope: 'comments' })).toEqual([
       ['portal', 'ws-1', 'comments'],

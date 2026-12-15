@@ -1,18 +1,23 @@
-import { Copy } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Check, Copy, FileText, GitBranch, Layers } from 'lucide-react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { CodeBlock } from '@/components/ui/code-block'
 import { FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { MarkdownPreview } from '@/components/ui/markdown-preview'
 import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Textarea } from '@/components/ui/textarea'
-import type { ApiNode, RequestBodyField, ResponseExample } from '../models/portal.model'
-import { parseDocumentation } from '../utils/documentation-format'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { issueTypeTone, toneChip } from '@/components/ui/tone'
+import { portalKeys } from '../hooks/portal.keys'
+import type { ApiNode, RequestBacklinks, RequestBodyField, ResponseExample } from '../models/portal.model'
+import { portalService } from '../services/portal.service'
 import { isSensitiveName, MASKED_VALUE, redactText } from '../utils/documentation-redaction'
+import { buildProjectUrlSearch, readProjectUrlState } from '../utils/project-url.utils'
 import {
   authenticationLabel,
   requestBodyMode,
@@ -20,6 +25,7 @@ import {
   responseStatusBadgeClass,
   visibleKeyValueRows,
 } from '../utils/request-documentation.utils'
+import { buildRequestSnippet, type SnippetLanguage } from '../utils/request-snippets'
 import { EmptyView } from './state.view'
 
 function methodPillClass(method?: string): string {
@@ -38,7 +44,26 @@ function methodPillClass(method?: string): string {
   }
 }
 
-export function EndpointDocumentView({ request }: { request: ApiNode }) {
+function codeLanguageFor(modeOrMedia?: string): string {
+  const value = modeOrMedia?.trim().toLowerCase() ?? ''
+  if (value.includes('json')) return 'json'
+  if (value.includes('graphql')) return 'graphql'
+  if (value.includes('xml')) return 'xml'
+  if (value.includes('html')) return 'html'
+  return value || 'text'
+}
+
+export function EndpointDocumentView({
+  request,
+  workspaceId,
+  isPreview = false,
+  onOpenProjectLink,
+}: {
+  request: ApiNode
+  workspaceId?: string
+  isPreview?: boolean
+  onOpenProjectLink?: (search: string) => void
+}) {
   const { t } = useTranslation()
   const responses = request.responses ?? []
   const pathParams = visibleKeyValueRows(request.pathParams)
@@ -48,7 +73,20 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
   const auth = request.auth ?? { type: 'none' as const }
 
   const [selectedResponseIdx, setSelectedResponseIdx] = useState(0)
+  const [snippetLang, setSnippetLang] = useState<SnippetLanguage>('curl')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+
+  const backlinksQuery = useQuery({
+    queryKey: portalKeys.requestBacklinks(workspaceId ?? '', request.id),
+    queryFn: () => portalService.requestBacklinks(workspaceId ?? '', request.id),
+    enabled: Boolean(!isPreview && workspaceId && request.id),
+    staleTime: 30000,
+  })
+  const backlinks = backlinksQuery.data
+  const backlinkEpics = Array.isArray(backlinks?.epics) ? backlinks.epics : []
+  const backlinkStories = Array.isArray(backlinks?.stories) ? backlinks.stories : []
+  const backlinkFlows = Array.isArray(backlinks?.flows) ? backlinks.flows : []
+  const backlinksCount = backlinkEpics.length + backlinkStories.length + backlinkFlows.length
 
   const copyText = (key: string, value: string) => {
     void navigator.clipboard?.writeText(value)
@@ -58,6 +96,7 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
 
   const activeResponse: ResponseExample | undefined = responses[selectedResponseIdx] ?? responses[0]
   const displayUrl = redactText(request.url ?? t('endpoint.noUrl'))
+  const snippetCode = useMemo(() => buildRequestSnippet(request, snippetLang), [request, snippetLang])
 
   return (
     <Card key={request.id} data-testid="collection-detail-container" className="w-full min-w-0 gap-5 rounded-lg p-6 shadow-none">
@@ -82,7 +121,7 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
             onClick={() => copyText('url', displayUrl)}
             data-testid="endpoint-copy-url"
           >
-            <Copy className="size-3.5" />
+            {copiedKey === 'url' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             {copiedKey === 'url' ? t('common.copied') : t('common.copy')}
           </Button>
         </CardContent>
@@ -108,9 +147,38 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
         </Alert>
       )}
 
-      {request.documentation?.trim() && <DocumentationBlock text={redactText(request.documentation)} />}
+      {request.documentation?.trim() && (
+        <CardContent className="rounded-md border border-border bg-muted/30 px-4 py-4" data-testid="collection-documentation-content">
+          <MarkdownPreview text={redactText(request.documentation)} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
+        </CardContent>
+      )}
 
       <FieldGroup className="min-w-0 gap-5" data-testid="collection-request-content">
+        <DocSection title={t('endpoint.codeExamples')}>
+          <Tabs value={snippetLang} onValueChange={(value) => setSnippetLang(value as SnippetLanguage)} className="w-full min-w-0 gap-2">
+            <TabsList className="h-8">
+              <TabsTrigger value="curl" className="cursor-pointer px-2.5 text-xs" data-testid="endpoint-snippet-curl">
+                {t('endpoint.snippetCurl')}
+              </TabsTrigger>
+              <TabsTrigger value="fetch" className="cursor-pointer px-2.5 text-xs" data-testid="endpoint-snippet-fetch">
+                {t('endpoint.snippetFetch')}
+              </TabsTrigger>
+              <TabsTrigger value="axios" className="cursor-pointer px-2.5 text-xs" data-testid="endpoint-snippet-axios">
+                {t('endpoint.snippetAxios')}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value={snippetLang} className="min-w-0">
+              <CodeBlock
+                code={snippetCode}
+                language={snippetLang === 'curl' ? 'bash' : 'javascript'}
+                copyLabel={t('common.copy')}
+                copiedLabel={t('common.copied')}
+                testId="endpoint-snippet-code"
+              />
+            </TabsContent>
+          </Tabs>
+        </DocSection>
+
         {auth.type !== 'none' && (
           <DocSection title={t('endpoint.authentication')}>
             <CardDescription className="font-medium text-foreground">{authenticationLabel(t, auth)}</CardDescription>
@@ -125,23 +193,7 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
         {bodyMode !== 'none' && (
           <DocSection
             title={t('endpoint.requestBody')}
-            right={
-              request.body?.trim() ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 shrink-0 cursor-pointer gap-1.5 text-xs"
-                  onClick={() => copyText('body', redactText(request.body ?? ''))}
-                  data-testid="endpoint-copy-body"
-                >
-                  <Copy className="size-3.5" />
-                  {copiedKey === 'body' ? t('common.copied') : t('common.copy')}
-                </Button>
-              ) : (
-                <CardDescription className="text-xs">{requestBodyModeLabel(t, bodyMode)}</CardDescription>
-              )
-            }
+            right={<CardDescription className="text-xs">{requestBodyModeLabel(t, bodyMode)}</CardDescription>}
           >
             <RequestBody request={request} mode={bodyMode} />
           </DocSection>
@@ -178,46 +230,129 @@ export function EndpointDocumentView({ request }: { request: ApiNode }) {
         </CardContent>
 
         {activeResponse ? (
-          <ActiveResponseView response={activeResponse} copiedKey={copiedKey} onCopy={copyText} />
+          <ActiveResponseView response={activeResponse} />
         ) : (
           <EmptyView title={t('endpoint.noResponses')} description={t('endpoint.noResponsesDescription')} />
         )}
       </FieldGroup>
+
+      {backlinksCount > 0 && (
+        <>
+          <Separator />
+          <BacklinksSection
+            backlinks={{ epics: backlinkEpics, stories: backlinkStories, flows: backlinkFlows }}
+            count={backlinksCount}
+            onOpenProjectLink={onOpenProjectLink}
+          />
+        </>
+      )}
     </Card>
   )
 }
 
-function DocumentationBlock({ text }: { text: string }) {
-  const parsed = parseDocumentation(text)
+function BacklinksSection({
+  backlinks,
+  count,
+  onOpenProjectLink,
+}: {
+  backlinks: RequestBacklinks
+  count: number
+  onOpenProjectLink?: (search: string) => void
+}) {
+  const { t } = useTranslation()
+  const openEpic = (projectId: string, epicRef: string) => {
+    onOpenProjectLink?.(buildProjectUrlSearch({ ...readProjectUrlState(''), projectId, view: 'specs', epicRef }))
+  }
+  const openIssue = (projectId: string, issueId: string) => {
+    onOpenProjectLink?.(buildProjectUrlSearch({ ...readProjectUrlState(''), projectId, issueId }))
+  }
+  const openFlow = (projectId: string, flowId: string) => {
+    onOpenProjectLink?.(buildProjectUrlSearch({ ...readProjectUrlState(''), projectId, view: 'productFlow', flowId }))
+  }
+
   return (
-    <CardContent
-      className="space-y-3 rounded-md border border-border bg-muted/40 px-4 py-3.5"
-      data-testid="collection-documentation-content"
-    >
-      {parsed.lead && <FieldTitle className="w-full text-sm/6 font-medium text-foreground">{parsed.lead}</FieldTitle>}
+    <DocSection title={t('endpoint.usedIn')} count={count}>
+      <FieldGroup className="gap-3" data-testid="endpoint-backlinks-content">
+        {backlinks.epics.length > 0 && (
+          <FieldGroup className="gap-1.5">
+            <FieldDescription className="text-xs font-medium">{t('endpoint.backlinksEpics')}</FieldDescription>
+            <CardContent className="flex flex-wrap gap-1.5 px-0">
+              {backlinks.epics.map((epic) => (
+                <Button
+                  key={epic.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-8 max-w-full cursor-pointer justify-start gap-2 px-2.5 py-1.5 text-left font-normal"
+                  onClick={() => openEpic(epic.projectId, epic.featureCode || epic.key)}
+                  data-testid={`endpoint-backlink-epic-${epic.id}`}
+                >
+                  <Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <Badge variant="outline" className={`shrink-0 font-mono text-[11px] ${toneChip[issueTypeTone('epic')]}`}>
+                    {epic.featureCode || epic.key}
+                  </Badge>
+                  <FieldTitle className="min-w-0 truncate text-xs font-medium text-foreground">{epic.title}</FieldTitle>
+                  <FieldDescription className="shrink-0 text-[11px]">{epic.projectName}</FieldDescription>
+                </Button>
+              ))}
+            </CardContent>
+          </FieldGroup>
+        )}
 
-      {parsed.paragraphs.length > 0 && (
-        <FieldGroup className="gap-1.5">
-          {parsed.paragraphs.map((line, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs of one text, in order, never reorder
-            <FieldDescription key={index} className="whitespace-pre-wrap break-words text-sm/6 text-foreground">
-              {line}
-            </FieldDescription>
-          ))}
-        </FieldGroup>
-      )}
+        {backlinks.stories.length > 0 && (
+          <FieldGroup className="gap-1.5">
+            <FieldDescription className="text-xs font-medium">{t('endpoint.backlinksStories')}</FieldDescription>
+            <CardContent className="flex flex-wrap gap-1.5 px-0">
+              {backlinks.stories.map((story) => (
+                <Button
+                  key={story.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-8 max-w-full cursor-pointer justify-start gap-2 px-2.5 py-1.5 text-left font-normal"
+                  onClick={() => openIssue(story.projectId, story.id)}
+                  data-testid={`endpoint-backlink-story-${story.id}`}
+                >
+                  <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <Badge variant="outline" className={`shrink-0 font-mono text-[11px] ${toneChip[issueTypeTone(story.type)]}`}>
+                    {story.key}
+                  </Badge>
+                  <FieldTitle className="min-w-0 truncate text-xs font-medium text-foreground">{story.title}</FieldTitle>
+                  <FieldDescription className="shrink-0 text-[11px]">
+                    {story.epicFeatureCode || story.epicKey || story.projectName}
+                  </FieldDescription>
+                </Button>
+              ))}
+            </CardContent>
+          </FieldGroup>
+        )}
 
-      {parsed.entries.length > 0 && (
-        <FieldGroup className="grid gap-x-6 gap-y-2.5 border-t border-border/70 pt-3 sm:grid-cols-2">
-          {parsed.entries.map((entry) => (
-            <FieldGroup key={entry.label} className="min-w-0 gap-0.5">
-              <FieldTitle className="text-xs font-medium text-muted-foreground">{entry.label}</FieldTitle>
-              <FieldDescription className="break-words text-xs/4 text-foreground">{entry.value}</FieldDescription>
-            </FieldGroup>
-          ))}
-        </FieldGroup>
-      )}
-    </CardContent>
+        {backlinks.flows.length > 0 && (
+          <FieldGroup className="gap-1.5">
+            <FieldDescription className="text-xs font-medium">{t('endpoint.backlinksFlows')}</FieldDescription>
+            <CardContent className="flex flex-wrap gap-1.5 px-0">
+              {backlinks.flows.map((flow) => (
+                <Button
+                  key={flow.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-8 max-w-full cursor-pointer justify-start gap-2 px-2.5 py-1.5 text-left font-normal"
+                  onClick={() => openFlow(flow.projectId, flow.id)}
+                  data-testid={`endpoint-backlink-flow-${flow.id}`}
+                >
+                  <GitBranch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <FieldTitle className="min-w-0 truncate text-xs font-medium text-foreground">{flow.name}</FieldTitle>
+                  {flow.matchedLabels.length > 0 && (
+                    <FieldDescription className="min-w-0 truncate text-[11px]">{flow.matchedLabels.join(', ')}</FieldDescription>
+                  )}
+                </Button>
+              ))}
+            </CardContent>
+          </FieldGroup>
+        )}
+      </FieldGroup>
+    </DocSection>
   )
 }
 
@@ -288,8 +423,13 @@ function RequestBody({ request, mode }: { request: ApiNode; mode: string }) {
   if (mode === 'graphql') {
     return (
       <FieldGroup className="gap-3">
-        <CodePanel label={t('endpoint.graphqlQuery')} value={request.body ?? ''} testId="collection-body-input" />
-        <CodePanel label={t('endpoint.variables')} value={request.bodyVariables || '{}'} testId="collection-body-variables-input" />
+        <CodePanel label={t('endpoint.graphqlQuery')} value={request.body ?? ''} language="graphql" testId="collection-body-input" />
+        <CodePanel
+          label={t('endpoint.variables')}
+          value={request.bodyVariables || '{}'}
+          language="json"
+          testId="collection-body-variables-input"
+        />
       </FieldGroup>
     )
   }
@@ -298,6 +438,7 @@ function RequestBody({ request, mode }: { request: ApiNode; mode: string }) {
     <CodePanel
       label={request.bodyMimeType || t('endpoint.modeExample', { mode: requestBodyModeLabel(t, mode) })}
       value={request.body ?? ''}
+      language={codeLanguageFor(request.bodyMimeType || mode)}
       testId="collection-body-input"
     />
   )
@@ -335,15 +476,7 @@ function BodyFieldsTable({ fields }: { fields: RequestBodyField[] }) {
   )
 }
 
-function ActiveResponseView({
-  response,
-  copiedKey,
-  onCopy,
-}: {
-  response: ResponseExample
-  copiedKey: string | null
-  onCopy: (key: string, value: string) => void
-}) {
+function ActiveResponseView({ response }: { response: ResponseExample }) {
   const { t } = useTranslation()
   const content = response.content ?? []
 
@@ -356,6 +489,7 @@ function ActiveResponseView({
           const hasExample = Boolean(item.example.trim())
           const hasSchema = Boolean(item.schema.trim())
           const both = hasExample && hasSchema
+          const language = codeLanguageFor(item.mediaType)
           return (
             <FieldGroup key={item.id} className="min-w-0 gap-2">
               {item.mediaType && <FieldDescription className="font-mono text-xs">{item.mediaType}</FieldDescription>}
@@ -364,32 +498,20 @@ function ActiveResponseView({
                   <CodePanel
                     label={t('endpoint.example')}
                     value={item.example}
+                    language={language}
                     testId={`collection-response-example-${item.id}`}
-                    copied={copiedKey === `ex-${item.id}`}
-                    onCopy={() => onCopy(`ex-${item.id}`, redactText(item.example))}
                   />
-                  <CodePanel
-                    label={t('endpoint.schema')}
-                    value={item.schema}
-                    copied={copiedKey === `sc-${item.id}`}
-                    onCopy={() => onCopy(`sc-${item.id}`, redactText(item.schema))}
-                  />
+                  <CodePanel label={t('endpoint.schema')} value={item.schema} language="json" />
                 </FieldGroup>
               ) : hasExample ? (
                 <CodePanel
                   label={t('endpoint.example')}
                   value={item.example}
+                  language={language}
                   testId={`collection-response-example-${item.id}`}
-                  copied={copiedKey === `ex-${item.id}`}
-                  onCopy={() => onCopy(`ex-${item.id}`, redactText(item.example))}
                 />
               ) : hasSchema ? (
-                <CodePanel
-                  label={t('endpoint.schema')}
-                  value={item.schema}
-                  copied={copiedKey === `sc-${item.id}`}
-                  onCopy={() => onCopy(`sc-${item.id}`, redactText(item.schema))}
-                />
+                <CodePanel label={t('endpoint.schema')} value={item.schema} language="json" />
               ) : (
                 <FieldDescription>{t('endpoint.noSchemaExample')}</FieldDescription>
               )}
@@ -403,41 +525,18 @@ function ActiveResponseView({
   )
 }
 
-function CodePanel({
-  label,
-  value,
-  testId,
-  copied,
-  onCopy,
-}: {
-  label: string
-  value: string
-  testId?: string
-  copied?: boolean
-  onCopy?: () => void
-}) {
+function CodePanel({ label, value, language, testId }: { label: string; value: string; language?: string; testId?: string }) {
   const { t } = useTranslation()
   return (
     <FieldGroup className="min-w-0 gap-1.5">
-      <CardContent className="flex items-center justify-between gap-2 px-0">
-        <FieldTitle className="text-xs font-medium text-muted-foreground">{label}</FieldTitle>
-        {onCopy && (
-          <Button type="button" variant="ghost" size="sm" className="h-6 shrink-0 cursor-pointer gap-1 px-2 text-xs" onClick={onCopy}>
-            <Copy className="size-3" />
-            {copied ? t('common.copied') : t('common.copy')}
-          </Button>
-        )}
-      </CardContent>
-      <ScrollArea viewportClassName="max-h-96 rounded-md">
-        <Textarea
-          aria-label={label}
-          data-testid={testId}
-          readOnly
-          spellCheck={false}
-          value={redactText(value)}
-          className="min-h-24 resize-none bg-background font-mono text-xs/4"
-        />
-      </ScrollArea>
+      <FieldTitle className="text-xs font-medium text-muted-foreground">{label}</FieldTitle>
+      <CodeBlock
+        code={redactText(value)}
+        language={language}
+        copyLabel={t('common.copy')}
+        copiedLabel={t('common.copied')}
+        testId={testId}
+      />
     </FieldGroup>
   )
 }

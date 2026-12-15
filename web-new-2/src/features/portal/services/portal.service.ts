@@ -16,6 +16,7 @@ import type {
   MemberRole,
   NotificationInbox,
   Page,
+  RequestBacklinks,
   RoleMaster,
   Snapshot,
   User,
@@ -128,6 +129,9 @@ export const portalService = {
   commitDetail: async (id: string, commitId: string) =>
     data<{ commit: CommitDetail }>(await request(`/api/workspaces/${encodeURIComponent(id)}/sync/history/${encodeURIComponent(commitId)}`))
       .commit,
+
+  requestBacklinks: async (id: string, requestId: string) =>
+    data<RequestBacklinks>(await request(`/api/workspaces/${encodeURIComponent(id)}/sync/requests/${encodeURIComponent(requestId)}/links`)),
 
   myMcpKeys: async () => data<{ keys: McpKey[]; limit: number }>(await request('/api/me/mcp-keys')),
 

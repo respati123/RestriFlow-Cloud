@@ -40,7 +40,13 @@ import {
   type ProjectSubTab,
 } from '../utils/project-issues.utils'
 import { pickDefaultReportSprint } from '../utils/project-reports.utils'
-import { buildProjectUrlSearch, type EpicDetailTab, type EpicRailTab, readProjectUrlState } from '../utils/project-url.utils'
+import {
+  buildProjectUrlSearch,
+  type EpicDetailTab,
+  type EpicRailTab,
+  type ProjectUrlState,
+  readProjectUrlState,
+} from '../utils/project-url.utils'
 import { ALL_FILTERS, rangeStartFor, shiftAnchor, type TimelineFilters, type TimelineScale, todayString } from '../utils/timeline.utils'
 import { portalKeys } from './portal.keys'
 import { useEpicWorkspaceViewModel } from './use-epic-workspace.viewmodel'
@@ -75,32 +81,30 @@ export function useProjectsViewModel(input: {
   const { workspaceId, workspaceRole, currentUserId, authenticated, active, canEdit } = input
   const enabled = authenticated && !!workspaceId && active
 
-  const initialUrl = useMemo(
-    () =>
-      typeof window !== 'undefined'
-        ? readProjectUrlState(window.location.search)
-        : {
-            view: 'issues' as ProjectSubTab,
-            epicRef: null,
-            epicTab: 'spec' as EpicDetailTab,
-            epicRail: 'pipeline' as EpicRailTab,
-            flowId: null,
-            reportTab: 'burndown' as ProjectReportTab,
-            reportSprintId: null,
-            releaseId: null,
-            projectId: null,
-            issueId: null,
-          },
-    [],
+  const [urlTarget, setUrlTarget] = useState<ProjectUrlState>(() =>
+    typeof window !== 'undefined'
+      ? readProjectUrlState(window.location.search)
+      : {
+          view: 'issues' as ProjectSubTab,
+          epicRef: null,
+          epicTab: 'spec' as EpicDetailTab,
+          epicRail: 'pipeline' as EpicRailTab,
+          flowId: null,
+          reportTab: 'burndown' as ProjectReportTab,
+          reportSprintId: null,
+          releaseId: null,
+          projectId: null,
+          issueId: null,
+        },
   )
 
-  const [rawSelectedProjectId, setSelectedProjectId] = useState(initialUrl.projectId ?? '')
-  const [rawSubTab, setSubTab] = useState<ProjectSubTab>(initialUrl.view)
+  const [rawSelectedProjectId, setSelectedProjectId] = useState(urlTarget.projectId ?? '')
+  const [rawSubTab, setSubTab] = useState<ProjectSubTab>(urlTarget.view)
   const [rawSelectedEpicId, setSelectedEpicId] = useState('')
   const [rawEpicViewMode, setRawEpicViewMode] = useState<'list' | 'detail' | null>(null)
   const setEpicViewMode = (mode: 'list' | 'detail') => setRawEpicViewMode(mode)
-  const [epicDetailTab, setEpicDetailTab] = useState<EpicDetailTab>(initialUrl.epicTab)
-  const [epicRailTab, setEpicRailTab] = useState<EpicRailTab>(initialUrl.epicRail)
+  const [epicDetailTab, setEpicDetailTab] = useState<EpicDetailTab>(urlTarget.epicTab)
+  const [epicRailTab, setEpicRailTab] = useState<EpicRailTab>(urlTarget.epicRail)
   const [rawSelectedFlowId, setSelectedFlowId] = useState('')
   const [flowBreadcrumbs, setFlowBreadcrumbs] = useState<Array<{ id: string; name: string }>>([])
   const [flowHighlightEpicId, setFlowHighlightEpicId] = useState<string>('all')
@@ -116,15 +120,32 @@ export function useProjectsViewModel(input: {
   const [priorityFilter, setPriorityFilter] = useState<'all' | IssuePriority>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | BoardColumnKey>('all')
 
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(initialUrl.issueId)
-  // A notification can name an issue while this page is already open, so the URL is read again whenever it changes.
+  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(urlTarget.issueId)
+  // A notification or backlink can name a project target while this page is mounted, so the URL is read again whenever it changes.
   // Applied once per URL: a later change in the page writes the same ids back, so nothing is applied twice.
   const [appliedLocation, setAppliedLocation] = useState(input.location)
+  let nextUrlTarget = urlTarget
   if (input.location !== appliedLocation) {
     setAppliedLocation(input.location)
-    const link = readProjectUrlState(input.location.includes('?') ? input.location.slice(input.location.indexOf('?')) : '')
-    if (link.projectId) setSelectedProjectId(link.projectId)
-    if (link.issueId) setSelectedIssueId(link.issueId)
+    const search = input.location.includes('?') ? input.location.slice(input.location.indexOf('?')) : ''
+    if (active && search) {
+      const link = readProjectUrlState(search)
+      nextUrlTarget = link
+      setUrlTarget(link)
+      if (link.projectId) setSelectedProjectId(link.projectId)
+      setSubTab(link.view)
+      if (link.issueId) setSelectedIssueId(link.issueId)
+      if (link.view === 'specs' && link.epicRef) {
+        setSelectedEpicId('')
+        setRawEpicViewMode(null)
+        setEpicDetailTab(link.epicTab)
+        setEpicRailTab(link.epicRail)
+      }
+      if (link.view === 'productFlow' && link.flowId) {
+        setSelectedFlowId('')
+        setFlowBreadcrumbs([])
+      }
+    }
   }
   const [commandBarOpen, setCommandBarOpen] = useState(false)
   const [createIssueOpen, setCreateIssueOpen] = useState(false)
@@ -136,11 +157,11 @@ export function useProjectsViewModel(input: {
   const [timelineScale, setTimelineScale] = useState<TimelineScale>('week')
   const [timelineAnchor, setTimelineAnchor] = useState(() => todayString())
   const [timelineFilters, setTimelineFilters] = useState<TimelineFilters>(ALL_FILTERS)
-  const [reportTab, setReportTab] = useState<ProjectReportTab>(initialUrl.reportTab)
+  const [reportTab, setReportTab] = useState<ProjectReportTab>(urlTarget.reportTab)
   const [rawReportSprintId, setReportSprintId] = useState('')
   const [velocityLimit, setVelocityLimit] = useState<6 | 12 | 24>(6)
   const [flowDays, setFlowDays] = useState<7 | 14 | 30 | 60 | 90>(30)
-  const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(initialUrl.releaseId)
+  const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(urlTarget.releaseId)
 
   const projects = useQuery({
     queryKey: portalKeys.projects(workspaceId),
@@ -163,7 +184,7 @@ export function useProjectsViewModel(input: {
     setLastProjectScope(projectScope)
     if (lastProjectScope.split('/')[1]) {
       setEpicFilter('all')
-      setSelectedIssueId(null)
+      setSelectedIssueId(nextUrlTarget.projectId === projectId ? nextUrlTarget.issueId : null)
       setSelectedReleaseId(null)
       setEditingTicketRef(null)
       setSelectedEpicId('')
@@ -195,16 +216,14 @@ export function useProjectsViewModel(input: {
 
   const epicList = epics.data?.items ?? []
   const matchedInitialEpic =
-    rawSelectedEpicId === '' && initialUrl.epicRef
-      ? epicList.find(
-          (epic) => epic.featureCode === initialUrl.epicRef || epic.key === initialUrl.epicRef || epic.id === initialUrl.epicRef,
-        )
+    rawSelectedEpicId === '' && urlTarget.epicRef
+      ? epicList.find((epic) => epic.featureCode === urlTarget.epicRef || epic.key === urlTarget.epicRef || epic.id === urlTarget.epicRef)
       : undefined
   const activeEpic =
     (rawSelectedEpicId ? epicList.find((epic) => epic.id === rawSelectedEpicId) : undefined) ?? matchedInitialEpic ?? epicList[0] ?? null
   const selectedEpicId = activeEpic?.id ?? ''
   const epicViewMode: 'list' | 'detail' =
-    rawEpicViewMode ?? (initialUrl.view === 'specs' && initialUrl.epicRef && (!epics.isSuccess || !!matchedInitialEpic) ? 'detail' : 'list')
+    rawEpicViewMode ?? (urlTarget.view === 'specs' && urlTarget.epicRef && (!epics.isSuccess || !!matchedInitialEpic) ? 'detail' : 'list')
 
   const epicDocQueries = useQueries({
     queries: epicList.map((epic) => ({
@@ -261,7 +280,7 @@ export function useProjectsViewModel(input: {
   const productFlowList = productFlows.data ?? []
   const activeFlow =
     (rawSelectedFlowId ? productFlowList.find((flow) => flow.id === rawSelectedFlowId) : undefined) ??
-    (rawSelectedFlowId === '' && initialUrl.flowId ? productFlowList.find((flow) => flow.id === initialUrl.flowId) : undefined) ??
+    (rawSelectedFlowId === '' && urlTarget.flowId ? productFlowList.find((flow) => flow.id === urlTarget.flowId) : undefined) ??
     productFlowList[0] ??
     null
   const selectedFlowId = activeFlow?.id ?? ''
@@ -595,16 +614,16 @@ export function useProjectsViewModel(input: {
   const effectiveReportTab: ProjectReportTab = activeProject?.mode === 'kanban' ? 'flow' : reportTab
   const activeReportSprint =
     (rawReportSprintId ? reportSprints.find((sprint) => sprint.id === rawReportSprintId) : undefined) ??
-    (rawReportSprintId === '' && initialUrl.reportSprintId
-      ? reportSprints.find((sprint) => sprint.id === initialUrl.reportSprintId)
+    (rawReportSprintId === '' && urlTarget.reportSprintId
+      ? reportSprints.find((sprint) => sprint.id === urlTarget.reportSprintId)
       : undefined) ??
     pickDefaultReportSprint(reportSprints)
   const reportSprintId = activeReportSprint?.id ?? ''
 
-  const epicUrlReady = !initialUrl.epicRef || epics.isSuccess || !!rawSelectedEpicId || subTab !== 'specs'
-  const flowUrlReady = !initialUrl.flowId || productFlows.isSuccess || !!rawSelectedFlowId || subTab !== 'productFlow'
+  const epicUrlReady = !urlTarget.epicRef || epics.isSuccess || !!rawSelectedEpicId || subTab !== 'specs'
+  const flowUrlReady = !urlTarget.flowId || productFlows.isSuccess || !!rawSelectedFlowId || subTab !== 'productFlow'
   const reportUrlReady =
-    !initialUrl.reportSprintId || timelineSprints.isSuccess || backlog.isSuccess || !!rawReportSprintId || subTab !== 'reports'
+    !urlTarget.reportSprintId || timelineSprints.isSuccess || backlog.isSuccess || !!rawReportSprintId || subTab !== 'reports'
   const nextUrlSearch = buildProjectUrlSearch({
     view: subTab,
     epicRef:

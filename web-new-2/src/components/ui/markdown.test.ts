@@ -19,18 +19,23 @@ describe('frontmatter', () => {
 })
 
 describe('inline', () => {
-  test('marks code and bold, and keeps plain text', () => {
-    expect(parseInline('Run `gofmt` and **never** skip.')).toEqual([
+  test('marks code, bold, italic, and safe links while keeping plain text', () => {
+    expect(parseInline('Run `gofmt`, **never** *skip* [docs](https://example.test).')).toEqual([
       { kind: 'text', text: 'Run ' },
       { kind: 'code', text: 'gofmt' },
-      { kind: 'text', text: ' and ' },
+      { kind: 'text', text: ', ' },
       { kind: 'strong', text: 'never' },
-      { kind: 'text', text: ' skip.' },
+      { kind: 'text', text: ' ' },
+      { kind: 'em', text: 'skip' },
+      { kind: 'text', text: ' ' },
+      { kind: 'link', text: 'docs', href: 'https://example.test' },
+      { kind: 'text', text: '.' },
     ])
   })
 
-  test('leaves markup as text', () => {
+  test('leaves raw markup and unsafe links as plain text', () => {
     expect(parseInline('<img src=x onerror=alert(1)>')).toEqual([{ kind: 'text', text: '<img src=x onerror=alert(1)>' }])
+    expect(parseInline('[click](javascript:alert(1))')).toEqual([{ kind: 'text', text: '[click](javascript:alert(1))' }])
   })
 })
 
@@ -40,15 +45,30 @@ describe('blocks', () => {
     expect(blocks.map((block) => (block.kind === 'heading' ? block.level : block.kind))).toEqual([2, 3, 4])
   })
 
-  test('groups list items and tells ordered from unordered', () => {
-    expect(parseMarkdown('1. First\n2. Second\n\n- Dash')).toEqual([
+  test('groups list items, supports unicode bullets, and tells ordered from unordered', () => {
+    expect(parseMarkdown('1. First\n2. Second\n\n- Dash\n• Bullet')).toEqual([
       { kind: 'list', ordered: true, items: [[{ kind: 'text', text: 'First' }], [{ kind: 'text', text: 'Second' }]] },
-      { kind: 'list', ordered: false, items: [[{ kind: 'text', text: 'Dash' }]] },
+      { kind: 'list', ordered: false, items: [[{ kind: 'text', text: 'Dash' }], [{ kind: 'text', text: 'Bullet' }]] },
     ])
   })
 
-  test('keeps a fenced block as code, untouched by the markdown rules', () => {
-    expect(parseMarkdown('```go\n# not a heading\n**not bold**\n```')).toEqual([{ kind: 'code', text: '# not a heading\n**not bold**' }])
+  test('keeps a fenced block as code with optional language, untouched by markdown rules', () => {
+    expect(parseMarkdown('```go\n# not a heading\n**not bold**\n```')).toEqual([
+      { kind: 'code', language: 'go', text: '# not a heading\n**not bold**' },
+    ])
+  })
+
+  test('parses blockquotes, horizontal rules, and GFM tables with CRLF normalization', () => {
+    const doc = '> Important note\r\n\r\n---\r\n\r\n| Field | Type |\r\n| --- | --- |\r\n| `id` | string |'
+    expect(parseMarkdown(doc)).toEqual([
+      { kind: 'blockquote', inline: [{ kind: 'text', text: 'Important note' }] },
+      { kind: 'hr' },
+      {
+        kind: 'table',
+        headers: [[{ kind: 'text', text: 'Field' }], [{ kind: 'text', text: 'Type' }]],
+        rows: [[[{ kind: 'code', text: 'id' }], [{ kind: 'text', text: 'string' }]]],
+      },
+    ])
   })
 
   test('joins a paragraph until a blank line or a block starts', () => {

@@ -88,7 +88,7 @@ export function queryKeysForRealtimeEvent(event: RealtimeEvent): readonly (reado
   if (event.type === 'planning.changed') {
     // Project data does not hold comments, so a comment refreshes only the comment threads.
     if (event.scope === 'comments') return [portalKeys.workspaceComments(ws)]
-    return [portalKeys.projects(ws)]
+    return [portalKeys.projects(ws), ['portal', ws, 'request-backlinks']]
   }
 
   if (event.type === 'workspace.updated') {

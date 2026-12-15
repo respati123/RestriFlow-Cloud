@@ -924,3 +924,42 @@ export interface PublishReleaseInput {
   incompleteAction?: 'keep' | 'unassign' | 'move'
   targetReleaseId?: string | null
 }
+
+export interface RequestBacklinkEpic {
+  id: string
+  projectId: string
+  projectName: string
+  key: string
+  featureCode: string | null
+  title: string
+  status: string | null
+}
+
+export interface RequestBacklinkStory {
+  id: string
+  projectId: string
+  projectName: string
+  key: string
+  type: string
+  title: string
+  status: string | null
+  epicId: string | null
+  epicKey: string | null
+  epicFeatureCode: string | null
+  epicTitle: string | null
+}
+
+export interface RequestBacklinkFlow {
+  id: string
+  projectId: string
+  projectName: string
+  name: string
+  diagramKind: ProductFlowDiagramKind
+  matchedLabels: string[]
+}
+
+export interface RequestBacklinks {
+  epics: RequestBacklinkEpic[]
+  stories: RequestBacklinkStory[]
+  flows: RequestBacklinkFlow[]
+}
