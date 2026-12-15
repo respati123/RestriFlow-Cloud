@@ -184,6 +184,6 @@ describe.skipIf(!databaseEnabled)('request backlinks route', () => {
     )
 
     const denied = await http.call('GET', `/api/workspaces/${workspaceId}/sync/requests/req-invite/links`, { token: outsider.token })
-    expect(denied.status).toBe(403)
+    expect(denied.status).toBe(404)
   })
 })
