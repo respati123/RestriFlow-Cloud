@@ -89,10 +89,13 @@ export async function requireWorkspace(db: SQL, principal: McpPrincipal, tool: M
   return workspaceId
 }
 
+// Only real mcp_keys rows satisfy the foreign keys on audit/artifact tables; CLI sessions store null.
+const mcpKeyId = (principal: McpPrincipal): string | null => (principal.kind === 'key' ? principal.keyId : null)
+
 // A member whose roles in the workspace hold planning tools works on planning there as a PM.
 function via(principal: McpPrincipal, workspaceId: string): PlanningVia {
   const roles = workspaceRoles.get(principal)?.get(workspaceId) ?? []
-  return { apiKeyId: principal.keyId, planning: toolsForRoles(roles).some((tool) => PLANNING_TOOLS.includes(tool)), roles }
+  return { apiKeyId: mcpKeyId(principal), planning: toolsForRoles(roles).some((tool) => PLANNING_TOOLS.includes(tool)), roles }
 }
 
 export async function listMcpWorkspaces(db: SQL, principal: McpPrincipal) {
@@ -307,7 +310,7 @@ export async function readMcpDocumentResource(db: SQL, principal: McpPrincipal, 
 
 // The issue tools work in the one project of the workspace, as the member who owns the key. A key only drafts and moves
 // its owner's own sub-tasks, and the issue service holds it to that.
-export const asAgent = (principal: McpPrincipal) => ({ userId: principal.userId, apiKeyId: principal.keyId })
+export const asAgent = (principal: McpPrincipal) => ({ userId: principal.userId, apiKeyId: mcpKeyId(principal), agent: true })
 
 // The oldest project, as everywhere else that takes the one project of a workspace. The list is ordered by the last change.
 export async function issueScope(db: SQL, workspaceId: string) {

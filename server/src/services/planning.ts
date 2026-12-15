@@ -60,7 +60,7 @@ function validText(value: unknown, max: number): value is string {
 // Set when the call comes through an MCP key. A key whose role holds planning tools works on planning as a PM.
 // Workspace membership is still required, and a viewer stays read-only.
 // The member's roles in the workspace decide which documents it reads.
-export type PlanningVia = { apiKeyId: string; planning: boolean; roles?: string[] }
+export type PlanningVia = { apiKeyId?: string | null; planning: boolean; roles?: string[] }
 
 async function isPm(db: SQL, workspaceId: string, userId: string, via?: PlanningVia): Promise<boolean> {
   const role = (await resolveAccess(db, workspaceId, userId))?.role
@@ -100,7 +100,7 @@ export async function requirePlanningApprover(db: SQL, workspaceId: string, user
   if (!(await isApprover(db, workspaceId, userId))) throw new AppError('ROLE_NOT_ALLOWED')
 }
 
-async function event(db: SQL, workspaceId: string, actorId: string, targetKind: string, targetId: string, action: string, apiKeyId?: string, details: Record<string, unknown> = {}) {
+async function event(db: SQL, workspaceId: string, actorId: string, targetKind: string, targetId: string, action: string, apiKeyId?: string | null, details: Record<string, unknown> = {}) {
   await insertPlanningEvent(db, { workspaceId, actorId, apiKeyId: apiKeyId ?? null, targetKind, targetId, action, details })
 }
 
@@ -197,7 +197,7 @@ export async function createPlanningDocument(db: SQL, workspaceId: string, actor
   return documentRow(db, workspaceId, id)
 }
 
-export async function revisePlanningDocument(db: SQL, workspaceId: string, documentId: string, actorId: string, input: { content?: unknown; expectedVersion?: unknown; title?: unknown }, apiKeyId?: string) {
+export async function revisePlanningDocument(db: SQL, workspaceId: string, documentId: string, actorId: string, input: { content?: unknown; expectedVersion?: unknown; title?: unknown }, apiKeyId?: string | null) {
   await requirePlanningPm(db, workspaceId, actorId)
   if (!validText(input.content, 500_000) || !Number.isInteger(input.expectedVersion) || (input.title !== undefined && !validText(input.title, 180))) throw new AppError('PLANNING_INPUT_INVALID')
   const current = await documentRow(db, workspaceId, documentId)

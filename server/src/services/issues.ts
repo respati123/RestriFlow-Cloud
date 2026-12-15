@@ -49,10 +49,11 @@ export interface IssueScope {
   projectId: string
 }
 
-// A key id means the call comes from an AI agent key, which only drafts and moves its owner's own sub-tasks.
+// A key id or agent flag means the call comes through MCP, which only drafts and moves its owner's own sub-tasks.
 export interface Actor {
   userId: string
   apiKeyId?: string | null
+  agent?: boolean
 }
 
 export interface CreateIssueInput {
@@ -91,7 +92,7 @@ export interface UpdateIssueInput {
 }
 
 export const invalid = () => new AppError('ISSUE_INPUT_INVALID')
-export const isAgent = (actor: Actor) => Boolean(actor.apiKeyId)
+export const isAgent = (actor: Actor) => Boolean(actor.agent || actor.apiKeyId)
 const isIssueType = (value: unknown): value is IssueType => (ISSUE_TYPES as readonly unknown[]).includes(value)
 const hasDiscipline = (roles: ProjectRoles, discipline: string | null) => discipline !== null && roles.disciplines.includes(discipline)
 
