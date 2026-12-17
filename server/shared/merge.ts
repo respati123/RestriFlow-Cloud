@@ -14,6 +14,7 @@ export type SyncRequest = {
   id: string
   kind: 'request'
   name: string
+  updatedAt?: string
   method: string
   url: string
   body: string
@@ -33,10 +34,12 @@ export type SyncRequest = {
   deprecated?: boolean
   deprecationReason?: string
 }
-export type SyncFolder = { id: string; kind: 'folder'; name: string; children: SyncTreeNode[] }
+export type SyncFolder = { id: string; kind: 'folder'; name: string; updatedAt?: string; children: SyncTreeNode[] }
 export type SyncTreeNode = SyncRequest | SyncFolder
-export type SyncConflict = { id: string; local: SyncTreeNode | null; remote: SyncTreeNode | null }
+export type Side = 'local' | 'remote'
+export type SyncConflict = { id: string; local: SyncTreeNode | null; remote: SyncTreeNode | null; winner: Side }
 type FlatNode = { node: SyncRequest | Omit<SyncFolder, 'children'>; parentId: string; order: number }
+type Choices = Record<string, Side>
 
 export function isBodyMode(value: unknown): value is BodyMode {
   return typeof value === 'string' && bodyModes.includes(value as BodyMode)
@@ -53,22 +56,29 @@ export function stripLocalFilePaths(tree: SyncTreeNode[]): SyncTreeNode[] {
   })
 }
 
+// updatedAt is stamped by the server when a commit changes a node. It says when, not what, so it is left out of the comparison.
 function comparableNode(node: FlatNode['node']): FlatNode['node'] {
-  if (node.kind !== 'request') return node
-  const { bodyPath: _bodyPath, ...request } = node
+  const { updatedAt: _updatedAt, ...base } = node
+  if (base.kind !== 'request') return base
+  const { bodyPath: _bodyPath, ...request } = base
   return {
     ...request,
-    ...(node.bodyFields ? { bodyFields: node.bodyFields.map(({ filePath: _filePath, ...field }) => field) } : {})
+    ...(base.bodyFields ? { bodyFields: base.bodyFields.map(({ filePath: _filePath, ...field }) => field) } : {})
   }
 }
 
 function isFolder(node: SyncTreeNode): node is SyncFolder { return node.kind === 'folder' }
 
+function withoutChildren(folder: SyncFolder): Omit<SyncFolder, 'children'> {
+  const { children: _children, ...rest } = folder
+  return rest
+}
+
 function flatten(tree: SyncTreeNode[]): Map<string, FlatNode> {
   const result = new Map<string, FlatNode>()
   function visit(nodes: SyncTreeNode[], parentId: string) {
     nodes.forEach((node, order) => {
-      const flatNode = isFolder(node) ? { id: node.id, kind: node.kind, name: node.name } : node
+      const flatNode = isFolder(node) ? withoutChildren(node) : node
       result.set(node.id, { node: flatNode, parentId, order })
       if (isFolder(node)) visit(node.children, node.id)
     })
@@ -82,12 +92,26 @@ function sameState(left: FlatNode | undefined, right: FlatNode | undefined): boo
   return left.parentId === right.parentId && JSON.stringify(comparableNode(left.node)) === JSON.stringify(comparableNode(right.node))
 }
 
+// A node with no time, from before times were kept, counts as the oldest change.
+function changedAt(entry: FlatNode | undefined): number {
+  const time = Date.parse(entry?.node.updatedAt ?? '')
+  return Number.isNaN(time) ? 0 : time
+}
+
+// The newer change wins. A choice from the caller overrides that. When one side deleted the request, the side that kept it wins, so nothing is lost silently. A tie goes to remote (main).
+function winnerOf(id: string, mine: FlatNode | undefined, theirs: FlatNode | undefined, choices: Choices): Side {
+  if (choices[id]) return choices[id]
+  if (!mine) return 'remote'
+  if (!theirs) return 'local'
+  return changedAt(mine) > changedAt(theirs) ? 'local' : 'remote'
+}
+
 export function mergeTreeSnapshots(
   baseTree: SyncTreeNode[],
   localTree: SyncTreeNode[],
   remoteTree: SyncTreeNode[],
-  choices: Record<string, 'local' | 'remote'> = {}
-): { tree: SyncTreeNode[]; conflicts: SyncConflict[]; unresolved: SyncConflict[] } {
+  choices: Choices = {}
+): { tree: SyncTreeNode[]; conflicts: SyncConflict[] } {
   const base = flatten(baseTree)
   const local = flatten(localTree)
   const remote = flatten(remoteTree)
@@ -95,29 +119,31 @@ export function mergeTreeSnapshots(
   const selected = new Map<string, FlatNode>()
   const conflicts: SyncConflict[] = []
 
+  function resolve(id: string, mine: FlatNode | undefined, theirs: FlatNode | undefined): FlatNode | undefined {
+    const winner = winnerOf(id, mine, theirs, choices)
+    conflicts.push({
+      id,
+      local: mine ? localTreeNode(mine, local) : null,
+      remote: theirs ? localTreeNode(theirs, remote) : null,
+      winner
+    })
+    return winner === 'local' ? mine : theirs
+  }
+
   for (const id of ids) {
     const before = base.get(id)
     const mine = local.get(id)
     const theirs = remote.get(id)
     let choice: FlatNode | undefined
     if (!before) {
-      if (mine && theirs && !sameState(mine, theirs)) {
-        const conflict = { id, local: localTreeNode(mine, local), remote: localTreeNode(theirs, remote) }
-        conflicts.push(conflict)
-        choice = choices[id] === 'remote' ? theirs : mine
-      } else choice = mine ?? theirs
+      choice = mine && theirs && !sameState(mine, theirs) ? resolve(id, mine, theirs) : (mine ?? theirs)
     } else if (sameState(mine, before)) choice = theirs
     else if (sameState(theirs, before)) choice = mine
     else if (sameState(mine, theirs)) choice = mine
-    else {
-      const conflict = { id, local: mine ? localTreeNode(mine, local) : null, remote: theirs ? localTreeNode(theirs, remote) : null }
-      conflicts.push(conflict)
-      choice = choices[id] === 'remote' ? theirs : mine
-    }
+    else choice = resolve(id, mine, theirs)
     if (choice) selected.set(id, choice)
   }
 
-  const unresolved = conflicts.filter((conflict) => !choices[conflict.id])
   const childrenByParent = new Map<string, Array<[string, FlatNode]>>()
   for (const [id, entry] of selected) {
     const parentId = entry.parentId && selected.has(entry.parentId) ? entry.parentId : ''
@@ -137,7 +163,7 @@ export function mergeTreeSnapshots(
       })
   }
 
-  return { tree: build(''), conflicts, unresolved }
+  return { tree: build(''), conflicts }
 }
 
 function localTreeNode(entry: FlatNode, source: Map<string, FlatNode>): SyncTreeNode {

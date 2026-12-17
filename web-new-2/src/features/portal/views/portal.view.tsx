@@ -18,6 +18,7 @@ import { PortalSidebar, PortalSidebarTrigger } from './portal-sidebar.view'
 import { EmptyView, ErrorView, LoadingView } from './state.view'
 import { WorkspaceView } from './workspace.view'
 import { WorkspaceDirectoryView } from './workspace-directory.view'
+import { WorkspaceTabs } from './workspace-tabs.view'
 
 function sectionCopy(t: TFunction): Record<WorkspaceSection, { title: string; description: string }> {
   return {
@@ -98,7 +99,9 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
   const isProjectsTab = Boolean(vm.workspaceId) && vm.tab === 'projects'
   // The workspace DBDesign takes the whole page: its own floating panels replace the section title.
   const isDbdesignEditor = vm.tab === 'design-database'
-  const fullBleed = isProjectsTab || isDbdesignEditor
+  // The Stitchkit editor takes the page the same way, with its floating panels over the canvas.
+  const isStitchkitEditor = vm.tab === 'design-ui' && Boolean(vm.designProjectId)
+  const fullBleed = isProjectsTab || isDbdesignEditor || isStitchkitEditor
   const pvm = vm.projects
   const activeEpic = isProjectsTab ? (pvm.epicList.find((epic) => epic.id === pvm.selectedEpicId) ?? null) : null
   const activeFlow = isProjectsTab
@@ -309,9 +312,22 @@ function AuthenticatedPortalView({ vm }: { vm: PortalViewModel }) {
           )}
         </FieldGroup>
 
-        <FieldGroup role="main" className={fullBleed ? 'min-w-0 flex-1 bg-background' : 'min-w-0 flex-1 bg-background p-4 md:p-6 lg:p-8'}>
-          <FieldGroup className={fullBleed ? 'min-w-0 flex-1' : 'w-full min-w-0 gap-6'}>
-            {!fullBleed && (
+        {vm.workspaceId && (
+          <WorkspaceTabs
+            tabs={vm.workspaceTabs.map((tab) => ({ tab, title: sectionCopy(t)[tab].title }))}
+            active={vm.tab}
+            onSelect={vm.setTab}
+            onClose={vm.closeTab}
+          />
+        )}
+
+        <FieldGroup
+          role="main"
+          className={fullBleed ? 'min-w-0 flex-1 gap-0 bg-background' : 'min-w-0 flex-1 bg-background p-4 md:p-6 lg:p-8'}
+        >
+          <FieldGroup className={fullBleed ? 'min-w-0 flex-1' : 'w-full min-w-0 gap-6 pt-6'}>
+            {/* Workspace pages name themselves in the tab bar, so only account pages keep this heading. */}
+            {!fullBleed && !vm.workspaceId && (
               <FieldGroup className="flex-row flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
                 <FieldGroup className="min-w-0 flex-1 gap-1.5">
                   <FieldTitle role="heading" aria-level={1} className="text-2xl/8 font-medium tracking-tight">

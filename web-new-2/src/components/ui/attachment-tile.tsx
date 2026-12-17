@@ -1,17 +1,17 @@
-import * as React from "react"
-import { File, FileArchive, FileImage, FileSpreadsheet, FileText, X } from "lucide-react"
-import { cn } from "cn"
-import { toneText, type Tone } from "@/components/ui/tone"
+import { cn } from 'cn'
+import { File, FileArchive, FileImage, FileSpreadsheet, FileText, X } from 'lucide-react'
+import type * as React from 'react'
+import { type Tone, toneText } from '@/components/ui/tone'
 
 // The icon and tone of a file, read from its extension.
 function fileKind(name: string): { icon: typeof File; tone: Tone } {
-  const extension = name.split(".").pop()?.toLowerCase() ?? ""
-  if (["png", "jpg", "jpeg", "gif", "svg", "webp", "ai", "fig", "psd"].includes(extension)) return { icon: FileImage, tone: "violet" }
-  if (["pdf"].includes(extension)) return { icon: FileText, tone: "red" }
-  if (["doc", "docx", "md", "txt", "rtf"].includes(extension)) return { icon: FileText, tone: "blue" }
-  if (["xls", "xlsx", "csv"].includes(extension)) return { icon: FileSpreadsheet, tone: "green" }
-  if (["zip", "rar", "7z", "gz", "tar"].includes(extension)) return { icon: FileArchive, tone: "amber" }
-  return { icon: File, tone: "slate" }
+  const extension = name.split('.').pop()?.toLowerCase() ?? ''
+  if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ai', 'fig', 'psd'].includes(extension)) return { icon: FileImage, tone: 'violet' }
+  if (['pdf'].includes(extension)) return { icon: FileText, tone: 'red' }
+  if (['doc', 'docx', 'md', 'txt', 'rtf'].includes(extension)) return { icon: FileText, tone: 'blue' }
+  if (['xls', 'xlsx', 'csv'].includes(extension)) return { icon: FileSpreadsheet, tone: 'green' }
+  if (['zip', 'rar', '7z', 'gz', 'tar'].includes(extension)) return { icon: FileArchive, tone: 'amber' }
+  return { icon: File, tone: 'slate' }
 }
 
 function formatBytes(bytes: number): string {
@@ -40,11 +40,13 @@ function AttachmentTile({
   return (
     <div
       data-slot="attachment-tile"
-      className={cn("group/attachment flex w-56 min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2", className)}
+      className={cn('group/attachment flex w-56 min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2', className)}
     >
-      <Icon className={cn("size-6 shrink-0", toneText[tone])} aria-hidden />
+      <Icon className={cn('size-6 shrink-0', toneText[tone])} aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium text-foreground" title={name}>{name}</span>
+        <span className="truncate text-sm font-medium text-foreground" title={name}>
+          {name}
+        </span>
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           {formatBytes(size)}
           <span aria-hidden>·</span>

@@ -8,6 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { collectionsPreviewDefaultRequest, collectionsPreviewTree } from '../data/collections-preview.data'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { ApiNode } from '../models/portal.model'
@@ -195,10 +196,14 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
   const [previewRequested, setPreviewRequested] = useState(false)
   const [methodFilter, setMethodFilter] = useState<string | null>(null)
   const [deprecatedOnly, setDeprecatedOnly] = useState(false)
-  const syncedTree = vm.snapshot.data?.tree ?? []
+  const syncedTree = vm.collectionTree
+  const viewedBranch = vm.branches.find((branch) => branch.id === vm.treeBranchId)
+  // A branch names its collection by the id of the top-level folder. Show the folder's name from main when main has it.
+  const branchLabel = (branch: { collectionKey: string; name: string }) =>
+    `${vm.snapshot.data?.tree.find((node) => node.id === branch.collectionKey)?.name ?? branch.collectionKey} · ${branch.name}`
 
   // The tree card and its filter render at once; only the tree and the detail wait for the snapshot.
-  const loaded = vm.snapshot.isSuccess
+  const loaded = vm.collectionQuery.isSuccess
   const isPreview = previewRequested && !syncedTree.length
   const activeSelected = syncedTree.length && vm.selected?.id.startsWith('sample-') ? null : vm.selected
   const tree = isPreview ? collectionsPreviewTree : syncedTree
@@ -276,6 +281,44 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
           data-testid="collections-tree-card"
         >
           <CardHeader className="shrink-0 gap-2 px-0 py-0">
+            {vm.snapshot.data?.usesBranches && (
+              <FieldGroup className="gap-1.5">
+                <Select value={vm.treeBranchId || 'main'} onValueChange={(value) => vm.setTreeBranchId(value === 'main' ? '' : value)}>
+                  <SelectTrigger
+                    aria-label={t('collections.branchPicker')}
+                    className="h-8 w-full text-xs"
+                    data-testid="collections-branch-select"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="main">{t('collections.branchMain')}</SelectItem>
+                    {vm.branches
+                      .filter((branch) => branch.name !== 'main' && !branch.mergedAt)
+                      .map((branch) => (
+                        <SelectItem key={branch.id} value={branch.id}>
+                          {branchLabel(branch)}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                {viewedBranch && (
+                  <>
+                    <FieldDescription>{t('collections.branchReadOnly', { branch: branchLabel(viewedBranch) })}</FieldDescription>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="cursor-pointer text-xs"
+                      onClick={vm.openBranchChanges}
+                      data-testid="collections-branch-changes"
+                    >
+                      {t('collections.branchChanges')}
+                    </Button>
+                  </>
+                )}
+              </FieldGroup>
+            )}
             <FieldGroup className="flex-row items-center gap-1.5">
               <Input
                 value={vm.search}
@@ -345,10 +388,10 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
           </CardHeader>
           <CardContent className="min-h-0 flex-1 px-0">
             <ScrollArea className="pr-1" viewportClassName="max-h-[calc(100vh-11rem)]" data-testid="collections-tree-scroll">
-              {vm.snapshot.isPending ? (
+              {vm.collectionQuery.isPending ? (
                 <RowsSkeleton rows={8} />
-              ) : vm.snapshot.error ? (
-                <ErrorView error={vm.snapshot.error} retry={() => void vm.snapshot.refetch()} />
+              ) : vm.collectionQuery.error ? (
+                <ErrorView error={vm.collectionQuery.error} retry={() => void vm.collectionQuery.refetch()} />
               ) : isFilterActive(filter) && totalMatches === 0 ? (
                 <FieldGroup className="items-center gap-2 py-6 text-center">
                   <EmptyView title={t('collections.noFilterMatch')} description={t('collections.noFilterMatchDescription')} />
@@ -364,7 +407,7 @@ export function CollectionsView({ vm }: { vm: PortalViewModel }) {
         </Card>
 
         <FieldGroup className="min-w-0 max-w-full" data-testid="collections-detail-scroll">
-          {vm.snapshot.isPending ? (
+          {vm.collectionQuery.isPending ? (
             <ChartSkeleton />
           ) : activeSelected ? (
             <EndpointDocumentView

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Maximize2, Minus, Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
+import { Maximize2, Minus, Plus } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 
 export interface SequenceCanvasActor {
   id: string
@@ -98,7 +98,7 @@ export function SequenceCanvas({
   const diagramH = bottomActorY + ACTOR_H + 40
 
   const zoomAtPoint = useCallback((nextZoomRaw: number, cx: number, cy: number) => {
-    setView(prev => {
+    setView((prev) => {
       const nextZoom = Number(clampZoom(nextZoomRaw).toFixed(3))
       const ratio = nextZoom / prev.zoom
       return {
@@ -122,10 +122,7 @@ export function SequenceCanvas({
     const graphH = Math.max(diagramH, 260)
     const pad = 40
     const nextZoom = Number(
-      Math.max(
-        0.4,
-        Math.min(1.05, Math.min((rect.width - pad * 2) / graphW, (rect.height - pad * 2 - 44) / graphH)),
-      ).toFixed(2),
+      Math.max(0.4, Math.min(1.05, Math.min((rect.width - pad * 2) / graphW, (rect.height - pad * 2 - 44) / graphH))).toFixed(2),
     )
     setView({
       zoom: nextZoom,
@@ -160,16 +157,11 @@ export function SequenceCanvas({
       const rect = svg.getBoundingClientRect()
       const cx = event.clientX - rect.left
       const cy = event.clientY - rect.top
-      const rawDelta =
-        event.deltaMode === 1
-          ? event.deltaY * 16
-          : event.deltaMode === 2
-            ? event.deltaY * rect.height
-            : event.deltaY
+      const rawDelta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * rect.height : event.deltaY
       if (rawDelta === 0) return
       const sensitivity = event.ctrlKey || event.metaKey ? 0.009 : 0.0022
       const factor = Math.exp(-clampDelta(rawDelta, -240, 240) * sensitivity)
-      setView(prev => {
+      setView((prev) => {
         const nextZoom = Number(clampZoom(prev.zoom * factor).toFixed(3))
         const ratio = nextZoom / prev.zoom
         return {
@@ -194,7 +186,7 @@ export function SequenceCanvas({
         dragMovedRef.current = true
       }
       if (dragMovedRef.current) {
-        setView(prev => ({
+        setView((prev) => ({
           ...prev,
           pan: { x: drag.originX + dx, y: drag.originY + dy },
         }))
@@ -228,9 +220,9 @@ export function SequenceCanvas({
     return () => window.cancelAnimationFrame(raf)
   }, [flowKey, actors.length, fitView])
 
-  const selectedActor = selectedActorId ? actors.find(a => a.id === selectedActorId) ?? null : null
-  const selectedActorIdx = selectedActor ? actorIndex.get(selectedActor.id) ?? 0 : 0
-  const selectedStepIndex = selectedStepId ? steps.findIndex(s => s.id === selectedStepId) : -1
+  const selectedActor = selectedActorId ? (actors.find((a) => a.id === selectedActorId) ?? null) : null
+  const selectedActorIdx = selectedActor ? (actorIndex.get(selectedActor.id) ?? 0) : 0
+  const selectedStepIndex = selectedStepId ? steps.findIndex((s) => s.id === selectedStepId) : -1
   const selectedStep = selectedStepIndex >= 0 ? steps[selectedStepIndex] : null
 
   return (
@@ -244,7 +236,7 @@ export function SequenceCanvas({
     >
       <div
         className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-border bg-card p-1"
-        onPointerDown={event => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
       >
         <Button
           type="button"
@@ -256,9 +248,7 @@ export function SequenceCanvas({
         >
           <Minus className="size-3.5" />
         </Button>
-        <span className="min-w-10 text-center font-mono text-xs text-muted-foreground">
-          {`${Math.round(zoom * 100)}%`}
-        </span>
+        <span className="min-w-10 text-center font-mono text-xs text-muted-foreground">{`${Math.round(zoom * 100)}%`}</span>
         <Button
           type="button"
           size="icon"
@@ -269,14 +259,7 @@ export function SequenceCanvas({
         >
           <Plus className="size-3.5" />
         </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 cursor-pointer"
-          aria-label="Fit diagram"
-          onClick={fitView}
-        >
+        <Button type="button" size="icon" variant="ghost" className="size-7 cursor-pointer" aria-label="Fit diagram" onClick={fitView}>
           <Maximize2 className="size-3.5" />
         </Button>
       </div>
@@ -290,12 +273,12 @@ export function SequenceCanvas({
       <svg
         ref={svgRef}
         className="size-full cursor-grab active:cursor-grabbing"
-        onPointerDown={event => {
+        onPointerDown={(event) => {
           if (event.button !== 0) return
           dragMovedRef.current = false
           setDrag({ startX: event.clientX, startY: event.clientY, originX: pan.x, originY: pan.y })
         }}
-        onClick={event => {
+        onClick={(event) => {
           if (suppressBgClickRef.current) {
             suppressBgClickRef.current = false
             return
@@ -320,7 +303,15 @@ export function SequenceCanvas({
           <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--foreground)" />
           </marker>
-          <marker id="seq-arrow-selected" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <marker
+            id="seq-arrow-selected"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--primary)" />
           </marker>
           <clipPath id="seq-clip-actor">
@@ -341,14 +332,7 @@ export function SequenceCanvas({
 
             return (
               <g key={actor.id}>
-                <line
-                  x1={cx}
-                  y1={TOP_Y + ACTOR_H}
-                  x2={cx}
-                  y2={bottomActorY}
-                  stroke="var(--border)"
-                  strokeWidth={1.3}
-                />
+                <line x1={cx} y1={TOP_Y + ACTOR_H} x2={cx} y2={bottomActorY} stroke="var(--border)" strokeWidth={1.3} />
 
                 {[TOP_Y, bottomActorY].map((boxY, boxIdx) => (
                   <g
@@ -356,8 +340,8 @@ export function SequenceCanvas({
                     transform={`translate(${x} ${boxY})`}
                     className="cursor-pointer"
                     data-testid={boxIdx === 0 ? `seq-actor-${actor.id}` : undefined}
-                    onPointerDown={e => e.stopPropagation()}
-                    onClick={e => {
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
                       e.stopPropagation()
                       onSelectStep?.(null)
                       onSelectActor?.(actor.id)
@@ -417,8 +401,8 @@ export function SequenceCanvas({
                   className="cursor-pointer"
                   opacity={step.dimmed ? 0.3 : 1}
                   data-testid={`seq-step-${step.id}`}
-                  onPointerDown={e => e.stopPropagation()}
-                  onClick={e => {
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
                     e.stopPropagation()
                     onSelectActor?.(null)
                     onSelectStep?.(step.id)
@@ -457,9 +441,7 @@ export function SequenceCanvas({
             }
 
             const isSelf = step.fromActorId === step.toActorId
-            const subLabel = step.targetFlowName
-              ? `↗ ${step.targetFlowName}`
-              : step.badge ?? null
+            const subLabel = step.targetFlowName ? `↗ ${step.targetFlowName}` : (step.badge ?? null)
 
             if (isSelf) {
               const loopD = `M ${fromX} ${rowY - 12} L ${fromX + 46} ${rowY - 12} L ${fromX + 46} ${rowY + 14} L ${fromX + 4} ${rowY + 14}`
@@ -469,8 +451,8 @@ export function SequenceCanvas({
                   className="cursor-pointer"
                   opacity={step.dimmed ? 0.3 : 1}
                   data-testid={`seq-step-${step.id}`}
-                  onPointerDown={e => e.stopPropagation()}
-                  onClick={e => {
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
                     e.stopPropagation()
                     onSelectActor?.(null)
                     onSelectStep?.(step.id)
@@ -478,15 +460,7 @@ export function SequenceCanvas({
                 >
                   <rect x={fromX - 24} y={rowY - 28} width={Math.max(240, diagramW * 0.24)} height={56} fill="transparent" />
                   {selected && (
-                    <rect
-                      x={fromX - 10}
-                      y={rowY - 22}
-                      width={230}
-                      height={44}
-                      rx={6}
-                      fill="var(--selected)"
-                      fillOpacity={0.55}
-                    />
+                    <rect x={fromX - 10} y={rowY - 22} width={230} height={44} rx={6} fill="var(--selected)" fillOpacity={0.55} />
                   )}
                   <path
                     d={loopD}
@@ -532,8 +506,8 @@ export function SequenceCanvas({
                 className="cursor-pointer"
                 opacity={step.dimmed ? 0.3 : 1}
                 data-testid={`seq-step-${step.id}`}
-                onPointerDown={e => e.stopPropagation()}
-                onClick={e => {
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
                   e.stopPropagation()
                   onSelectActor?.(null)
                   onSelectStep?.(step.id)
@@ -595,40 +569,44 @@ export function SequenceCanvas({
         </g>
       </svg>
 
-      {selectedActor && renderActorOverlay && (() => {
-        const ax = selectedActorIdx * COL_STEP
-        return renderActorOverlay(selectedActor, {
-          left: ax * zoom + pan.x,
-          top: TOP_Y * zoom + pan.y,
-          width: ACTOR_W * zoom,
-          height: ACTOR_H * zoom,
-          canvasWidth: canvasSize.width,
-          canvasHeight: canvasSize.height,
-        })
-      })()}
+      {selectedActor &&
+        renderActorOverlay &&
+        (() => {
+          const ax = selectedActorIdx * COL_STEP
+          return renderActorOverlay(selectedActor, {
+            left: ax * zoom + pan.x,
+            top: TOP_Y * zoom + pan.y,
+            width: ACTOR_W * zoom,
+            height: ACTOR_H * zoom,
+            canvasWidth: canvasSize.width,
+            canvasHeight: canvasSize.height,
+          })
+        })()}
 
-      {selectedStep && renderStepOverlay && (() => {
-        const fromIdx = actorIndex.get(selectedStep.fromActorId) ?? 0
-        const toIdx = actorIndex.get(selectedStep.toActorId) ?? fromIdx
-        const fromX = colCenterX(fromIdx)
-        const toX = colCenterX(toIdx)
-        const minX = Math.min(fromX, toX)
-        const maxX = Math.max(fromX, toX)
-        const rowY = START_ROW_Y + selectedStepIndex * ROW_H
-        return renderStepOverlay(selectedStep, {
-          left: minX * zoom + pan.x,
-          top: (rowY - 22) * zoom + pan.y,
-          width: Math.max((maxX - minX) * zoom, 160 * zoom),
-          height: 44 * zoom,
-          canvasWidth: canvasSize.width,
-          canvasHeight: canvasSize.height,
-        })
-      })()}
+      {selectedStep &&
+        renderStepOverlay &&
+        (() => {
+          const fromIdx = actorIndex.get(selectedStep.fromActorId) ?? 0
+          const toIdx = actorIndex.get(selectedStep.toActorId) ?? fromIdx
+          const fromX = colCenterX(fromIdx)
+          const toX = colCenterX(toIdx)
+          const minX = Math.min(fromX, toX)
+          const maxX = Math.max(fromX, toX)
+          const rowY = START_ROW_Y + selectedStepIndex * ROW_H
+          return renderStepOverlay(selectedStep, {
+            left: minX * zoom + pan.x,
+            top: (rowY - 22) * zoom + pan.y,
+            width: Math.max((maxX - minX) * zoom, 160 * zoom),
+            height: 44 * zoom,
+            canvasWidth: canvasSize.width,
+            canvasHeight: canvasSize.height,
+          })
+        })()}
 
       {bottomDock && (
         <div
           className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3"
-          onPointerDown={event => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
         >
           <div className="pointer-events-auto">{bottomDock}</div>
         </div>

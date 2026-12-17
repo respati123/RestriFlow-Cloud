@@ -1,5 +1,6 @@
 import type { AppContext } from '@/context'
 import { bodyOf } from '@/lib/http-body'
+import { AppError } from '@/lib/errors/app-error'
 import { created, noContent, ok } from '@/lib/http'
 import type { AuthUser } from '@/models/workspace'
 import {
@@ -12,6 +13,8 @@ import {
   listLinkedDbdesignTables,
   listLinkedStitchkitScreens,
   listWorkspaceApps,
+  forwardWorkspaceStitchkit,
+  STITCHKIT_MAX_BODY,
   trashWorkspaceDbdesign,
   type EditorPart,
   unlinkAppProject,
@@ -30,6 +33,24 @@ function passThrough(answer: Response): Response {
   return new Response(answer.body, { status: answer.status, headers: { 'content-type': answer.headers.get('content-type') ?? 'application/json' } })
 }
 
+// Stitchkit answers pass through with the headers the editor needs: downloads (zip, images) and the live event stream.
+const STITCHKIT_HEADERS = ['content-type', 'content-disposition', 'cache-control', 'etag']
+function stitchkitPassThrough(answer: Response): Response {
+  const headers = new Headers()
+  for (const name of STITCHKIT_HEADERS) {
+    const value = answer.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+  if ((headers.get('content-type') ?? '').startsWith('text/event-stream')) headers.set('x-accel-buffering', 'no')
+  return new Response(answer.body, { status: answer.status, headers })
+}
+
+async function stitchkitBody(request: Request): Promise<ArrayBuffer | undefined> {
+  if (request.method === 'GET' || request.method === 'HEAD') return undefined
+  if (Number(request.headers.get('content-length') ?? 0) > STITCHKIT_MAX_BODY) throw new AppError('APP_PAYLOAD_TOO_LARGE')
+  return request.arrayBuffer()
+}
+
 // Workspace routes for DBDesign and Stitchkit: the Design pages, linking, and the pickers used on stories.
 export async function handleAppRoutes(ctx: AppContext, request: Request, method: string, workspaceId: string, action: string, user: AuthUser): Promise<Response | undefined> {
   if (action === 'apps' && method === 'GET') return ok(await listWorkspaceApps(ctx, workspaceId, user.id))
@@ -42,6 +63,18 @@ export async function handleAppRoutes(ctx: AppContext, request: Request, method:
   if ((action === 'apps/dbdesign' && method === 'DELETE') || (action === 'apps/dbdesign/restore' && method === 'POST')) {
     await trashWorkspaceDbdesign(ctx, workspaceId, user.id, method === 'POST')
     return noContent()
+  }
+  const stitchkitMatch = action.match(/^apps\/stitchkit\/api\/(.+)$/)
+  if (stitchkitMatch) {
+    const answer = await forwardWorkspaceStitchkit(ctx, workspaceId, user.id, {
+      method,
+      rest: stitchkitMatch[1],
+      search: new URL(request.url).search,
+      body: await stitchkitBody(request),
+      contentType: request.headers.get('content-type') ?? undefined,
+      signal: request.signal,
+    })
+    return stitchkitPassThrough(answer)
   }
   const editorCall = EDITOR_CALLS[`${method} ${action}`]
   if (editorCall) {

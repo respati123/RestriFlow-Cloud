@@ -4,7 +4,7 @@ import { databaseEnabled } from '@/testing/database'
 import { type IssueWorld, openIssueWorld } from '@/testing/issue-world'
 import { addEpicCriterion } from '@/services/acceptance-criteria'
 import { approveEpicDocument, createEpicDocument, listEpicDocuments, reviseEpicDocument } from '@/services/epic-documents'
-import { approveEpicUiDesign, attachEpicUiDesign, listEpicUiDesigns } from '@/services/epic-ui-designs'
+import { approveEpicUiDesign, attachEpicUiDesign, listEpicUiDesigns, markLegacyUiDesignsStale } from '@/services/epic-ui-designs'
 import { publishIssue } from '@/services/issue-backlog'
 import { createIssue } from '@/services/issues'
 
@@ -71,5 +71,21 @@ describe.skipIf(!databaseEnabled)('epic UI designs', () => {
     await approveEpicDocument(world.db, world.scope, world.as('pm'), epic.id, revised.id)
     expect((await listEpicUiDesigns(world.db, world.scope, world.as('pm'), epic.id)).stale).toBe(true)
     expect((await approveEpicUiDesign(world.db, world.scope, world.as('pm'), epic.id)).stale).toBe(false)
+  })
+
+  test('the move-day script drops the approval of epics that still link to the old host', async () => {
+    const old = await epicWithSpec('UIL')
+    await attachEpicUiDesign(world.db, world.scope, world.as('ux'), old.id, { ...screen, url: 'https://stitchkit.old.example/p/1/screens/2?x=1' })
+    await approveEpicUiDesign(world.db, world.scope, world.as('pm'), old.id)
+    const fresh = await epicWithSpec('UIM')
+    await attachEpicUiDesign(world.db, world.scope, world.as('ux'), fresh.id, screen)
+    await approveEpicUiDesign(world.db, world.scope, world.as('pm'), fresh.id)
+
+    expect((await markLegacyUiDesignsStale(world.db, 'Stitchkit.OLD.example', { apply: false })).map((e) => e.id)).toEqual([old.id])
+    expect((await listEpicUiDesigns(world.db, world.scope, world.as('fe'), old.id)).approvedAt).not.toBeNull()
+    await markLegacyUiDesignsStale(world.db, 'stitchkit.old.example', { apply: true })
+    expect((await listEpicUiDesigns(world.db, world.scope, world.as('fe'), old.id)).approvedAt).toBeNull()
+    expect((await listEpicUiDesigns(world.db, world.scope, world.as('fe'), fresh.id)).approvedAt).not.toBeNull()
+    await expect(markLegacyUiDesignsStale(world.db, 'https://stitchkit.old.example', { apply: false })).rejects.toThrow(/without https/)
   })
 })

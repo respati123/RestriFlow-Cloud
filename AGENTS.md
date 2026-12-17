@@ -79,6 +79,8 @@ Four separate steps, in order:
 
 The production GitHub Environment's `PRODUCTION_ENV` secret remains the source for deploy configuration. The workflow keeps non-secret settings in the VPS `.env` and mounts credentials as Compose secrets under `/run/secrets` in only the containers that need them. Rollbacks to older tags use that tag's legacy `.env`-based Compose configuration.
 
+`restri-ui` (the Stitchkit server, `../restri-ui`) is released from its own repository with its own `vX.Y.Z` tag. Its tag is `RESTRI_UI_TAG` in `PRODUCTION_ENV`, together with `RESTRI_UI_POSTGRES_PASSWORD`; the deploy refuses to run without them or when the image is not in GHCR.
+
 The tag is the release. Nothing deploys on its own.
 
 ## OpenID Connect (sign-in for other apps)

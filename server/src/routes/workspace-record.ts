@@ -17,7 +17,7 @@ export async function handleWorkspaceRecord(ctx: AppContext, request: Request, m
   if (method === 'DELETE' && action === '') {
     await requireRole(db, workspaceId, user.id, ['owner'])
     const body = await bodyOf(request)
-    await deleteWorkspace(ctx, workspaceId, body.confirmName)
+    await deleteWorkspace(ctx, workspaceId, body.confirmName, user.id)
     return noContent()
   }
   return undefined

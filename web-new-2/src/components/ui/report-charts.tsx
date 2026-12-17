@@ -1,13 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import {
-  formatShortDate,
-  niceYAxisTicks,
-} from '@/features/portal/utils/project-reports.utils'
-import type {
-  CumulativeFlowPoint,
-  SprintBurndownDay,
-  VelocitySprint,
-} from '@/features/portal/models/portal.model'
+import { type ReactNode, useState } from 'react'
+import type { CumulativeFlowPoint, SprintBurndownDay, VelocitySprint } from '@/features/portal/models/portal.model'
+import { formatShortDate, niceYAxisTicks } from '@/features/portal/utils/project-reports.utils'
 
 const VB_W = 720
 const VB_H = 260
@@ -38,7 +31,7 @@ function pickLabelStep(count: number, maxLabels = 7): number {
 function ChartGrid({ ticks, maxVal }: { ticks: number[]; maxVal: number }) {
   return (
     <g>
-      {ticks.map(tick => {
+      {ticks.map((tick) => {
         const y = plotY(tick, maxVal)
         return (
           <g key={tick}>
@@ -51,14 +44,7 @@ function ChartGrid({ ticks, maxVal }: { ticks: number[]; maxVal: number }) {
               strokeDasharray={tick === 0 ? undefined : '3 3'}
               strokeWidth={1}
             />
-            <text
-              x={PAD.left - 8}
-              y={y}
-              textAnchor="end"
-              dominantBaseline="central"
-              fontSize={11}
-              fill="var(--muted-foreground)"
-            >
+            <text x={PAD.left - 8} y={y} textAnchor="end" dominantBaseline="central" fontSize={11} fill="var(--muted-foreground)">
               {tick}
             </text>
           </g>
@@ -88,7 +74,7 @@ function ChartFrame({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
-        {legend.map(item => (
+        {legend.map((item) => (
           <div key={item.label} className="flex items-center gap-1.5">
             {item.dashed ? (
               <svg width="16" height="8" aria-hidden="true">
@@ -108,12 +94,7 @@ function ChartFrame({
         </div>
       ) : (
         <div className="relative w-full">
-          <svg
-            viewBox={`0 0 ${VB_W} ${VB_H}`}
-            className="h-auto w-full overflow-visible select-none"
-            role="img"
-            aria-label={ariaLabel}
-          >
+          <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="h-auto w-full overflow-visible select-none" role="img" aria-label={ariaLabel}>
             {children}
           </svg>
           {tooltip && hoverFraction !== null && (
@@ -142,18 +123,9 @@ export interface BurndownChartProps {
   ariaLabel: string
 }
 
-export function BurndownChart({
-  days,
-  idealLabel,
-  remainingLabel,
-  emptyLabel,
-  ariaLabel,
-}: BurndownChartProps) {
+export function BurndownChart({ days, idealLabel, remainingLabel, emptyLabel, ariaLabel }: BurndownChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const rawMax = Math.max(
-    1,
-    ...days.flatMap(d => [d.ideal, d.remaining ?? 0]),
-  )
+  const rawMax = Math.max(1, ...days.flatMap((d) => [d.ideal, d.remaining ?? 0]))
   const { max, ticks } = niceYAxisTicks(rawMax)
   const labelStep = pickLabelStep(days.length)
 
@@ -162,15 +134,15 @@ export function BurndownChart({
     .map((d, i) => (d.remaining !== null ? { idx: i, x: plotX(i, days.length), y: plotY(d.remaining, max), val: d.remaining } : null))
     .filter((pt): pt is NonNullable<typeof pt> => pt !== null)
 
-  const actualPolyline = actualCoords.map(pt => `${pt.x},${pt.y}`).join(' ')
+  const actualPolyline = actualCoords.map((pt) => `${pt.x},${pt.y}`).join(' ')
   const actualArea =
     actualCoords.length > 0
       ? `M ${actualCoords[0].x} ${plotY(0, max)} ` +
-        actualCoords.map(pt => `L ${pt.x} ${pt.y}`).join(' ') +
+        actualCoords.map((pt) => `L ${pt.x} ${pt.y}`).join(' ') +
         ` L ${actualCoords[actualCoords.length - 1].x} ${plotY(0, max)} Z`
       : ''
 
-  const hovered = hoverIdx !== null ? days[hoverIdx] ?? null : null
+  const hovered = hoverIdx !== null ? (days[hoverIdx] ?? null) : null
 
   return (
     <ChartFrame
@@ -188,9 +160,7 @@ export function BurndownChart({
             <div className="font-medium">{formatShortDate(hovered.date)}</div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-muted-foreground">{remainingLabel}</span>
-              <span className="font-mono font-medium">
-                {hovered.remaining !== null ? `${hovered.remaining} pts` : '—'}
-              </span>
+              <span className="font-mono font-medium">{hovered.remaining !== null ? `${hovered.remaining} pts` : '—'}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-muted-foreground">{idealLabel}</span>
@@ -204,15 +174,7 @@ export function BurndownChart({
 
       {actualArea && <path d={actualArea} fill="var(--tone-blue)" fillOpacity={0.1} />}
 
-      {days.length > 1 && (
-        <polyline
-          fill="none"
-          stroke="var(--tone-slate)"
-          strokeWidth={1.6}
-          strokeDasharray="5 4"
-          points={idealPoints}
-        />
-      )}
+      {days.length > 1 && <polyline fill="none" stroke="var(--tone-slate)" strokeWidth={1.6} strokeDasharray="5 4" points={idealPoints} />}
 
       {actualCoords.length > 1 && (
         <polyline
@@ -225,7 +187,7 @@ export function BurndownChart({
         />
       )}
 
-      {actualCoords.map(pt => (
+      {actualCoords.map((pt) => (
         <circle
           key={pt.idx}
           cx={pt.x}
@@ -254,13 +216,7 @@ export function BurndownChart({
         return (
           <g key={d.date}>
             {showLabel && (
-              <text
-                x={plotX(i, days.length)}
-                y={VB_H - 10}
-                textAnchor="middle"
-                fontSize={11}
-                fill="var(--muted-foreground)"
-              >
+              <text x={plotX(i, days.length)} y={VB_H - 10} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">
                 {formatShortDate(d.date)}
               </text>
             )}
@@ -271,7 +227,7 @@ export function BurndownChart({
               height={PLOT_H}
               fill="transparent"
               onMouseEnter={() => setHoverIdx(i)}
-              onMouseLeave={() => setHoverIdx(prev => (prev === i ? null : prev))}
+              onMouseLeave={() => setHoverIdx((prev) => (prev === i ? null : prev))}
             />
           </g>
         )
@@ -302,13 +258,9 @@ export function VelocityChart({
   ariaLabel,
 }: VelocityChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const rawMax = Math.max(
-    1,
-    averageCompleted,
-    ...sprints.flatMap(s => [s.committedPoints, s.completedPoints]),
-  )
+  const rawMax = Math.max(1, averageCompleted, ...sprints.flatMap((s) => [s.committedPoints, s.completedPoints]))
   const { max, ticks } = niceYAxisTicks(rawMax)
-  const hovered = hoverIdx !== null ? sprints[hoverIdx] ?? null : null
+  const hovered = hoverIdx !== null ? (sprints[hoverIdx] ?? null) : null
   const avgY = plotY(averageCompleted, max)
 
   return (
@@ -356,15 +308,7 @@ export function VelocityChart({
         return (
           <g key={sprint.sprintId}>
             {isHovered && (
-              <rect
-                x={x + 4}
-                y={PAD.top}
-                width={Math.max(0, width - 8)}
-                height={PLOT_H}
-                rx={4}
-                fill="var(--accent)"
-                fillOpacity={0.35}
-              />
+              <rect x={x + 4} y={PAD.top} width={Math.max(0, width - 8)} height={PLOT_H} rx={4} fill="var(--accent)" fillOpacity={0.35} />
             )}
             <rect
               x={center - barW - 2}
@@ -383,13 +327,7 @@ export function VelocityChart({
               rx={3}
               fill="var(--tone-green)"
             />
-            <text
-              x={center}
-              y={VB_H - 10}
-              textAnchor="middle"
-              fontSize={11}
-              fill="var(--muted-foreground)"
-            >
+            <text x={center} y={VB_H - 10} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">
               {sprint.name.length > 14 ? `${sprint.name.slice(0, 13)}…` : sprint.name}
             </text>
             <rect
@@ -399,7 +337,7 @@ export function VelocityChart({
               height={PLOT_H}
               fill="transparent"
               onMouseEnter={() => setHoverIdx(i)}
-              onMouseLeave={() => setHoverIdx(prev => (prev === i ? null : prev))}
+              onMouseLeave={() => setHoverIdx((prev) => (prev === i ? null : prev))}
             />
           </g>
         )
@@ -430,25 +368,16 @@ export interface CumulativeFlowChartProps {
   ariaLabel: string
 }
 
-export function CumulativeFlowChart({
-  points,
-  todoLabel,
-  inProgressLabel,
-  doneLabel,
-  emptyLabel,
-  ariaLabel,
-}: CumulativeFlowChartProps) {
+export function CumulativeFlowChart({ points, todoLabel, inProgressLabel, doneLabel, emptyLabel, ariaLabel }: CumulativeFlowChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const totals = points.map(p => p.done + p.in_progress + p.todo)
+  const totals = points.map((p) => p.done + p.in_progress + p.todo)
   const rawMax = Math.max(1, ...totals)
   const { max, ticks } = niceYAxisTicks(rawMax)
   const labelStep = pickLabelStep(points.length)
 
   const buildAreaPath = (upperValues: number[], lowerValues: number[]) => {
     if (points.length === 0) return ''
-    const topEdge = upperValues
-      .map((v, i) => `${i === 0 ? 'M' : 'L'} ${plotX(i, points.length)} ${plotY(v, max)}`)
-      .join(' ')
+    const topEdge = upperValues.map((v, i) => `${i === 0 ? 'M' : 'L'} ${plotX(i, points.length)} ${plotY(v, max)}`).join(' ')
     const bottomEdge = [...lowerValues]
       .reverse()
       .map((v, revIdx) => {
@@ -460,11 +389,11 @@ export function CumulativeFlowChart({
   }
 
   const zeros = points.map(() => 0)
-  const doneTop = points.map(p => p.done)
-  const inProgTop = points.map(p => p.done + p.in_progress)
-  const todoTop = points.map(p => p.done + p.in_progress + p.todo)
+  const doneTop = points.map((p) => p.done)
+  const inProgTop = points.map((p) => p.done + p.in_progress)
+  const todoTop = points.map((p) => p.done + p.in_progress + p.todo)
 
-  const hovered = hoverIdx !== null ? points[hoverIdx] ?? null : null
+  const hovered = hoverIdx !== null ? (points[hoverIdx] ?? null) : null
 
   return (
     <ChartFrame
@@ -525,13 +454,7 @@ export function CumulativeFlowChart({
         return (
           <g key={p.date}>
             {showLabel && (
-              <text
-                x={plotX(i, points.length)}
-                y={VB_H - 10}
-                textAnchor="middle"
-                fontSize={11}
-                fill="var(--muted-foreground)"
-              >
+              <text x={plotX(i, points.length)} y={VB_H - 10} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">
                 {formatShortDate(p.date)}
               </text>
             )}
@@ -542,7 +465,7 @@ export function CumulativeFlowChart({
               height={PLOT_H}
               fill="transparent"
               onMouseEnter={() => setHoverIdx(i)}
-              onMouseLeave={() => setHoverIdx(prev => (prev === i ? null : prev))}
+              onMouseLeave={() => setHoverIdx((prev) => (prev === i ? null : prev))}
             />
           </g>
         )
@@ -558,17 +481,12 @@ export interface ThroughputChartProps {
   ariaLabel: string
 }
 
-export function ThroughputChart({
-  perDay,
-  doneLabel,
-  emptyLabel,
-  ariaLabel,
-}: ThroughputChartProps) {
+export function ThroughputChart({ perDay, doneLabel, emptyLabel, ariaLabel }: ThroughputChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const rawMax = Math.max(1, ...perDay.map(d => d.done))
+  const rawMax = Math.max(1, ...perDay.map((d) => d.done))
   const { max, ticks } = niceYAxisTicks(rawMax)
   const labelStep = pickLabelStep(perDay.length)
-  const hovered = hoverIdx !== null ? perDay[hoverIdx] ?? null : null
+  const hovered = hoverIdx !== null ? (perDay[hoverIdx] ?? null) : null
 
   return (
     <ChartFrame
@@ -609,13 +527,7 @@ export function ThroughputChart({
               fillOpacity={hoverIdx === i ? 1 : 0.78}
             />
             {showLabel && (
-              <text
-                x={center}
-                y={VB_H - 10}
-                textAnchor="middle"
-                fontSize={11}
-                fill="var(--muted-foreground)"
-              >
+              <text x={center} y={VB_H - 10} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">
                 {formatShortDate(day.date)}
               </text>
             )}
@@ -626,7 +538,7 @@ export function ThroughputChart({
               height={PLOT_H}
               fill="transparent"
               onMouseEnter={() => setHoverIdx(i)}
-              onMouseLeave={() => setHoverIdx(prev => (prev === i ? null : prev))}
+              onMouseLeave={() => setHoverIdx((prev) => (prev === i ? null : prev))}
             />
           </g>
         )

@@ -2,7 +2,7 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-12-15.1'
+export const GUIDE_VERSION = '2026-12-17.1'
 
 // Database documentation lives in the workspace DBDesign, which any member with edit rights can write.
 const databaseDocs = `## Database documentation
@@ -324,7 +324,7 @@ ${shared}
 - Find your tickets with issues_list and involvement assigned, then read each with ticket_read: its fields, readiness, the acceptance criteria it delivers as Given / When / Then, its sub-tasks, and the epic's contract.
 - Split the ticket into steps with subtask_add, and move each with subtask_update_status. A sub-task never changes the ticket scope, size or criteria. Ask the tech lead with issue_comment when the ticket is unclear.
 - Find work you can start with issues_list and ready true, then read the story with story_read: the user story, the flow, and the acceptance criteria.
-- For an epic: once its spec is approved, read the spec and acceptance criteria with epic_documents_read and acceptance_criteria_list, build the screens in Stitchkit with the stitchkit_ tools (each needs workspaceId), cover every state the criteria name (empty, loading, error, offline, no permission), then attach each screen with epic_ui_design_attach: a clear title, the screen link, and a short note (screens, devices).
+- For an epic: once its spec is approved, read the spec and acceptance criteria with epic_documents_read and acceptance_criteria_list, build the screens in Stitchkit with the stitchkit_ tools (each needs workspaceId; from a terminal, restriflow stitchkit), cover every state the criteria name (empty, loading, error, offline, no permission), then attach each screen with epic_ui_design_attach: a clear title, the screen link, and a short note (screens, devices).
 - Only the PM approves the UI design, with epic_ui_design_approve or in the web app. Approval opens the frontend and mobile tickets. A new screen asks for a new approval.
 - For an older story, attach the design with story_attach_design instead. A person approves it in the web app.
 - Track your steps with checklist_add and checklist_set_done, and move your sub-task with subtask_update_status.
@@ -343,6 +343,7 @@ ${shared}
 - Find work with issues_list and ready true. Read the story, its approved design, and its acceptance criteria with story_read.
 - Read the BRD and the approved PRD behind the story with documents_list and documents_read, so the API covers the business rules and limits they state.
 - Keep the API contract in the workspace API docs. Find each request's id with api_requests_search (by name, path, or method), then link it to the story with story_link_api_contract.
+- Change the API docs on a branch of the collection, like a pull request. Open it with api_branch_create (from main unless fromBranchId), change it with api_changes_preview and then api_changes_apply once the person agreed to the preview, check the merge with api_merge_preview, and merge with api_merge_apply once the person agreed. Choose "branch" or "main" for each conflict. Read a request on a branch with api_request_read and branchId. Write {{variable}} references for every secret, such as {{accessToken}}, never the value.
 - A workspace has one DBDesign under Design, and it holds every database of the workspace, each with its own dialect. Design the tables there with the dbdesign_ tools (each needs workspaceId): pass the databaseId on table.upsert for a new table, keep relations inside one database, then add the tables the story reads or writes with story_link_data_model.
 - Track steps with checklist_add and checklist_set_done, and move your sub-task with subtask_update_status.
 

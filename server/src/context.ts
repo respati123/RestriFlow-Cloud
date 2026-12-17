@@ -28,6 +28,6 @@ export function createAppContext(parts: Pick<AppContext, 'db' | 'config' | 'logg
     syncSockets: new Set(),
     desktopLoginCodes: new Map(),
     oidcKeys,
-    apps: createAppsClient({ apps: parts.config.apps, keys: oidcKeys }),
+    apps: createAppsClient({ apps: parts.config.apps, keys: oidcKeys, portalUrl: parts.config.publicWebUrl.replace(/\/+$/, '') }),
   }
 }

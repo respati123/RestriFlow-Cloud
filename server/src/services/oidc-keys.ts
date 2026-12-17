@@ -15,6 +15,8 @@ export interface OidcUser {
   isAdmin: boolean
   // Filled for the apps that call the portal, so a service token can say what the member may do there.
   appRoles?: Partial<Record<string, AppRole>>
+  // The workspace a Stitchkit call is made in. restri-ui keeps each project in one workspace and applies these rules itself.
+  workspace?: { id: string; role: string; uiUx: boolean }
 }
 
 const ID_TOKEN_LIFETIME = '5m'
@@ -71,7 +73,8 @@ export function createOidcKeys(options: OidcKeyOptions) {
     // and token_use, so an ID token for the same client is never accepted in its place.
     async signServiceToken(input: { user: OidcUser; audience: string }): Promise<string> {
       const { signing } = await load()
-      return new SignJWT({ token_use: 'service', email: input.user.email, is_admin: input.user.isAdmin, app_role: input.user.appRoles?.[input.audience] ?? 'none' })
+      const workspace = input.user.workspace ? { workspace_id: input.user.workspace.id, workspace_role: input.user.workspace.role, ui_ux: input.user.workspace.uiUx } : {}
+      return new SignJWT({ token_use: 'service', email: input.user.email, is_admin: input.user.isAdmin, app_role: input.user.appRoles?.[input.audience] ?? 'none', ...workspace })
         .setProtectedHeader({ alg: 'ES256', kid: options.keyId, typ: 'JWT' })
         .setIssuer(options.issuer)
         .setSubject(input.user.id)

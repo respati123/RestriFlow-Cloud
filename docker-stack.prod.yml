@@ -22,6 +22,66 @@ services:
       restart_policy:
         condition: any
 
+  # Database of the Stitchkit design server (restri-ui). Not published: only restri-ui reaches it.
+  restri-ui-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: restri_ui
+      POSTGRES_PASSWORD_FILE: /run/secrets/restri_ui_postgres_password
+      POSTGRES_DB: restri_ui
+    volumes:
+      - restri-ui-postgres:/var/lib/postgresql/data
+      - ${STACK_DIR:?set STACK_DIR}/secrets/restri_ui_postgres_password:/run/secrets/restri_ui_postgres_password:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restri_ui -d restri_ui"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      replicas: 1
+      update_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+
+  # Stitchkit design server. The portal reaches it at STITCHKIT_URL=http://restri-ui:3003; no port is published.
+  # One replica: the editor selection lives in process memory.
+  restri-ui:
+    image: ghcr.io/respati123/restriflow-restri-ui:${RESTRI_UI_TAG:?set RESTRI_UI_TAG in PRODUCTION_ENV, for example v0.1.0}
+    environment:
+      CONFIG_HASH: ${CONFIG_HASH:-none}
+      DATABASE_URL_FILE: /run/secrets/restri_ui_database_url
+      OIDC_ISSUER: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL in .env}/api/oidc
+      PORTAL_URL: ${PUBLIC_WEB_URL}
+      LOG_FORMAT: json
+      LOG_LEVEL: ${LOG_LEVEL?set LOG_LEVEL in PRODUCTION_ENV}
+      # Set to 1 only if get_screenshot fails on the VPS because Chromium cannot start its sandbox.
+      CHROMIUM_NO_SANDBOX: ${RESTRI_UI_CHROMIUM_NO_SANDBOX:-0}
+    volumes:
+      - ${STACK_DIR:?set STACK_DIR}/secrets/restri_ui_database_url:/run/secrets/restri_ui_database_url:ro
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    deploy:
+      replicas: 1
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 20s
+        max_failure_ratio: 0
+      rollback_config:
+        parallelism: 1
+        order: start-first
+        monitor: 15s
+      restart_policy:
+        condition: any
+        delay: 5s
+
   api:
     image: ghcr.io/respati123/restriflow-cloud-api:${IMAGE_TAG:?set IMAGE_TAG, for example v0.1.40}
     environment:
@@ -104,3 +164,4 @@ volumes:
   apidocs-postgres:
     external: true
     name: api-docs-cloud_apidocs-postgres
+  restri-ui-postgres:

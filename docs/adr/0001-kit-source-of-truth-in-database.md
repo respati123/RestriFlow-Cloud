@@ -1,0 +1,3 @@
+# The agent kit's source of truth is the RestriFlow database, not a git repository
+
+The kit (personas, rules, skills, and workflows per role) is written by admins and workspace owners in the portal and stored in the database, which is what the MCP and the portal read. Repositories get files only at install time, through the CLI or a manual download. We chose this over a git repository because versions must be published and visible to installed agents at once, per workspace, and a git push would need a second sync step to reach them. Git review of kit content is given up; the version history and the draft-and-publish step in the database replace it.

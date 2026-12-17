@@ -11,6 +11,7 @@ import { findWorkspaceSnapshotRow, lockWorkspaceHead, setWorkspaceHead } from '@
 import { type ChangeSummary, summarizeChanges } from '@/services/change-summary'
 import { broadcastWorkspaceUpdate } from '@/services/events'
 import type { WorkspaceAccess } from '@/services/access'
+import { stampSnapshot } from '@/services/tree-stamp'
 
 // The caller's access is checked by the route. `adminView` tells the portal that the admin reads a workspace they are not a member of.
 export async function pullWorkspace(db: SQL, workspaceId: string, access: WorkspaceAccess) {
@@ -55,13 +56,14 @@ export async function restoreCommit(ctx: AppContext, workspaceId: string, user: 
     if (!source) throw new AppError('COMMIT_NOT_FOUND')
     const restoredId = randomUUID()
     const message = `Restore to ${sourceId.slice(0, 7)}`
+    const parentIds = workspace.headCommitId ? [workspace.headCommitId] : []
     await insertCommit(tx, {
       id: restoredId,
       workspaceId,
       authorId: user.id,
-      parentIds: workspace.headCommitId ? [workspace.headCommitId] : [],
+      parentIds,
       message,
-      snapshot: parseSnapshot(source.snapshot),
+      snapshot: await stampSnapshot(tx, workspaceId, parentIds, parseSnapshot(source.snapshot)),
     })
     await setWorkspaceHead(tx, workspaceId, restoredId)
     return { headId: restoredId, message }
@@ -91,8 +93,9 @@ export async function pushCommits(ctx: AppContext, workspaceId: string, user: Au
       if (headId && !parents.includes(headId)) return { conflict: await remoteConflict(tx, workspaceId, headId) }
       if (!headId && parents.length > 0) return { conflict: null }
       if (await commitIdUsedElsewhere(tx, { id: commit.id, workspaceId, branchId: null })) throw new AppError('PUSH_COMMIT_INVALID')
+      if (!validateTree(commit.tree)) throw new AppError('PUSH_COMMIT_INVALID')
       const variables = sanitizeWorkspaceVariables(commit.variables === undefined ? emptyWorkspaceVariables() : commit.variables as WorkspaceVariables)
-      await insertCommit(tx, { id: commit.id, workspaceId, authorId: user.id, parentIds: parents, message: commit.message, snapshot: { tree: commit.tree, variables } })
+      await insertCommit(tx, { id: commit.id, workspaceId, authorId: user.id, parentIds: parents, message: commit.message, snapshot: await stampSnapshot(tx, workspaceId, parents, { tree: commit.tree, variables }) })
       headId = commit.id
       await setWorkspaceHead(tx, workspaceId, headId)
     }

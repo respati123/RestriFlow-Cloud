@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>frame</title>
+  <!--
+    Dokumen ini dimuat di <iframe sandbox="allow-scripts"> (origin opaque), jadi isi layar
+    terisolasi dari editor. DOM dibangun dari pohon yang dikirim lewat postMessage dan hanya
+    diperbarui di bagian yang berubah. Semua perubahan dari interaksi (edit teks, pindah, resize)
+    dikirim balik ke editor, yang meneruskannya ke backend; tampilan baru berubah saat backend memberi data baru.
+  -->
+  <!--
+    Tailwind CSS is compiled once in the editor and sent in a "css" message, so this frame runs no Tailwind itself.
+  -->
+  <style id="sk-compiled"></style>
+  <style type="text/tailwindcss" id="sk-theme"></style>
+  <style id="sk-device"></style>
+  <style>
+    html, body { margin: 0; }
+    html.sk-edit, html.sk-edit body { overflow: hidden; }
+    #sk-root { min-height: 1px; }
+    #sk-overlay { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2147483647; pointer-events: none; }
+    .sk-box { position: absolute; box-sizing: border-box; pointer-events: none; }
+    .sk-hover { border: 1px solid #60a5fa; }
+    .sk-select { border: 2px solid #2563eb; }
+    .sk-select.sk-instance { border-color: #7c3aed; }
+    .sk-label {
+      position: absolute; top: -20px; left: -2px; font: 500 11px/18px system-ui, sans-serif; background: #2563eb; color: #fff;
+      padding: 0 6px; border-radius: 3px 3px 0 0; white-space: nowrap;
+    }
+    .sk-instance .sk-label { background: #7c3aed; }
+    .sk-handle { position: absolute; width: 9px; height: 9px; background: #fff; border: 1.5px solid #2563eb; border-radius: 2px; pointer-events: auto; }
+    .sk-instance .sk-handle { border-color: #7c3aed; }
+    .sk-handle[data-h="e"]  { right: -5px; top: calc(50% - 5px); cursor: ew-resize; }
+    .sk-handle[data-h="s"]  { bottom: -5px; left: calc(50% - 5px); cursor: ns-resize; }
+    .sk-handle[data-h="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+    #sk-drop { position: absolute; display: none; box-sizing: border-box; pointer-events: none; }
+    #sk-drop.line { background: #2563eb; height: 3px; border-radius: 2px; }
+    #sk-drop.inside { border: 2px solid #2563eb; background: rgba(37, 99, 235, .08); }
+    .sk-dragging { opacity: .45; }
+    /* Pin komentar terbuka: lencana di sudut kanan atas node. Satu-satunya elemen overlay yang bisa diklik. */
+    .sk-pin {
+      position: absolute; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      border: 2px solid #fff; background: #f59e0b; color: #1c1917; font: 700 10px/14px system-ui, sans-serif;
+      text-align: center; cursor: pointer; pointer-events: auto; box-shadow: 0 1px 4px rgba(15,23,42,.35); z-index: 1;
+    }
+    .sk-pin:hover { background: #fbbf24; }
+    #sk-ai-cursor {
+      position: fixed; z-index: 2147483647; top: 0; left: 0; display: flex; align-items: center; gap: 5px;
+      pointer-events: none; opacity: 0; transform: translate3d(-24px, -24px, 0);
+      transition: transform 320ms cubic-bezier(.2,.8,.2,1), opacity 120ms ease;
+    }
+    #sk-ai-cursor.is-visible { opacity: 1; }
+    #sk-ai-cursor svg { width: 21px; height: 25px; filter: drop-shadow(0 2px 3px rgba(15,23,42,.25)); }
+    #sk-ai-cursor .sk-ai-label {
+      border-radius: 999px; background: #1d4ed8; color: white; padding: 3px 8px;
+      font: 600 10px/16px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(15,23,42,.18);
+    }
+    .sk-ai-pending { opacity: 0 !important; clip-path: inset(0 100% 0 0) !important; }
+    .sk-ai-drawing { animation: sk-ai-draw 360ms cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes sk-ai-draw {
+      0% { opacity: .08; clip-path: inset(0 100% 0 0); filter: saturate(1.5) brightness(1.08); }
+      58% { opacity: .9; clip-path: inset(0 18% 0 0); }
+      100% { opacity: 1; clip-path: inset(0); filter: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #sk-ai-cursor { transition: none; }
+      .sk-ai-drawing { animation-duration: 1ms; }
+    }
+    [contenteditable] { outline: 2px solid #2563eb; outline-offset: 2px; cursor: text; user-select: text; -webkit-user-select: text; }
+    html.sk-play [data-sk-link], html.sk-play [data-sk-action] { cursor: pointer; }
+    html.sk-play.sk-hotspots [data-sk-link], html.sk-play.sk-hotspots [data-sk-action] { outline: 2px dashed rgba(37, 99, 235, .8); outline-offset: -2px; background-image: linear-gradient(rgba(37,99,235,.12), rgba(37,99,235,.12)); }
+    html.sk-play [hidden] { display: none !important; }
+    /* Klik area kosong di Preview: elemen yang punya aksi berkedip agar terlihat mana yang bisa ditekan. */
+    html.sk-play.sk-hint [data-sk-link],
+    html.sk-play.sk-hint [data-sk-action]:not(form),
+    html.sk-play.sk-hint form[data-sk-action="submit"] :is(button:not([type]), button[type="submit"], input[type="submit"]) {
+      animation: sk-hint 1.2s ease-out both;
+    }
+    @keyframes sk-hint {
+      0% { outline: 2px solid rgba(37, 99, 235, 0); outline-offset: 0; box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0); }
+      15%, 70% { outline: 2px solid rgba(37, 99, 235, .95); outline-offset: 0; box-shadow: inset 0 0 0 999px rgba(37, 99, 235, .2); }
+      100% { outline: 2px solid rgba(37, 99, 235, 0); outline-offset: 0; box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html.sk-play.sk-hint [data-sk-link],
+      html.sk-play.sk-hint [data-sk-action]:not(form),
+      html.sk-play.sk-hint form[data-sk-action="submit"] :is(button:not([type]), button[type="submit"], input[type="submit"]) {
+        animation: none; outline: 2px solid rgba(37, 99, 235, .95); outline-offset: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="sk-root"></div>
+  <div id="sk-overlay"></div>
+  <div id="sk-drop"></div>
+  <div id="sk-ai-cursor" aria-hidden="true">
+    <svg viewBox="0 0 24 28" fill="none"><path d="M3 2.5v20l5.6-5.2 3.8 8 3.2-1.5-3.8-7.9h7.4L3 2.5Z" fill="#2563eb" stroke="white" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span class="sk-ai-label"></span>
+  </div>
+  <script>
+    (() => {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const SVG_TAGS = new Set(["svg", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse", "g", "defs", "linearGradient", "radialGradient", "stop"]);
+      const VOID = new Set(["img", "input", "hr", "br"]);
+      const NOT_EDITABLE = new Set(["select", "textarea", "input", "img", "hr", "br", "video", "table", "tr", "thead", "tbody", "ul", "ol"]);
+      const root = document.getElementById("sk-root");
+      const overlay = document.getElementById("sk-overlay");
+      const dropEl = document.getElementById("sk-drop");
+      const themeEl = document.getElementById("sk-theme");
+      const compiledEl = document.getElementById("sk-compiled");
+      const deviceEl = document.getElementById("sk-device");
+      const aiCursor = document.getElementById("sk-ai-cursor");
+      const aiLabel = aiCursor.querySelector(".sk-ai-label");
+      const html = document.documentElement;
+      const post = (msg) => parent.postMessage({ source: "sk-frame", ...msg }, "*");
+      let aiBuildRun = 0;
+
+      // mode: "edit" (kanvas), "view" (hanya lihat, tanpa interaksi), "play" (prototype)
+      const state = { selected: [], hoverId: null, mode: "edit", hotspots: false, pins: [] };
+      const elById = new Map();
+      const info = new Map(); // selectId → { label, instance, container, editable, tag, rev }
+      let editing = null; // { el, id, orig }
+      let drag = null; // { id, el, startX, startY, active, target }
+      let resize = null;
+      let suppressClick = false;
+
+      // ---------- DOM: reconcile pohon yang dikirim editor ----------
+
+      const MANAGED = Symbol("managed");
+
+      function patchAttrs(el, n) {
+        const want = { ...(n.attrs || {}) };
+        if (n.class) want["class"] = n.class;
+        if (n.selectId) want["data-sk-id"] = n.selectId;
+        if (n.link) want["data-sk-link"] = n.link;
+        if (n.flowTo) want["data-sk-flow"] = n.flowTo;
+        const had = el[MANAGED] || new Set();
+        for (const name of had) if (!(name in want)) el.removeAttribute(name);
+        const now = new Set();
+        if (n.actionType) want["data-sk-action"] = n.actionType;
+        if (n.overlay) {
+          want["data-sk-overlay"] = "true";
+          want["data-sk-label"] = n.label || "Dialog";
+        }
+        if (n.hidden) want["hidden"] = "";
+        for (const [k, v] of Object.entries(want)) {
+          if (/^on/i.test(k) || /^\s*javascript:/i.test(String(v))) continue;
+          now.add(k);
+          if (el.getAttribute(k) !== v) { try { el.setAttribute(k, v); } catch {} }
+        }
+        el[MANAGED] = now;
+      }
+
+      function makeEl(n, inSvg) {
+        const svg = inSvg || SVG_TAGS.has(n.tag);
+        const el = svg ? document.createElementNS(SVG_NS, n.tag) : document.createElement(n.tag);
+        patchEl(el, n, svg);
+        return el;
+      }
+
+      function register(el, n) {
+        if (!n.selectId) return;
+        elById.set(n.selectId, el);
+        const svg = SVG_TAGS.has(n.tag);
+        const container = !VOID.has(n.tag) && !svg && !n.instanceOf;
+        info.set(n.selectId, {
+          label: n.label,
+          instance: !!n.instanceOf,
+          container,
+          editable: container && !(n.children || []).length && !NOT_EDITABLE.has(n.tag) && typeof n.text === "string" && n.text !== "",
+          tag: n.tag,
+          rev: n.rev,
+        });
+      }
+
+      function patchEl(el, n, inSvg) {
+        register(el, n);
+        if (editing && editing.el === el) return; // jangan timpa teks yang sedang diketik
+        patchAttrs(el, n);
+        if (VOID.has(n.tag)) return;
+        const want = [];
+        if (n.text) want.push({ text: n.text });
+        for (const c of n.children || []) want.push({ node: c });
+        syncChildren(el, want, inSvg && n.tag !== "foreignObject");
+      }
+
+      function syncChildren(parentEl, want, inSvg) {
+        for (let i = 0; i < want.length; i++) {
+          const w = want[i];
+          const cur = parentEl.childNodes[i];
+          if (w.text !== undefined) {
+            if (cur && cur.nodeType === 3) { if (cur.nodeValue !== w.text) cur.nodeValue = w.text; }
+            else parentEl.insertBefore(document.createTextNode(w.text), cur || null);
+            continue;
+          }
+          const n = w.node;
+          const svg = inSvg || SVG_TAGS.has(n.tag);
+          const sameKind = cur && cur.nodeType === 1 && cur.localName.toLowerCase() === n.tag.toLowerCase() && (cur.namespaceURI === SVG_NS) === svg;
+          if (sameKind) patchEl(cur, n, svg);
+          else {
+            const el = makeEl(n, inSvg);
+            parentEl.insertBefore(el, cur || null);
+            // elemen yang tidak cocok digeser ke belakang dan dibuang di akhir
+          }
+        }
+        while (parentEl.childNodes.length > want.length) parentEl.removeChild(parentEl.lastChild);
+      }
+
+      function build(tree) {
+        elById.clear();
+        info.clear();
+        // Ukuran sementara dari resize drag dibuang; ukuran sebenarnya datang dari kelas.
+        for (const el of root.querySelectorAll("[data-sk-resized]")) { el.style.width = ""; el.style.height = ""; el.removeAttribute("data-sk-resized"); }
+        syncChildren(root, tree.map((node) => ({ node })), false);
+        syncOverlayFocus();
+      }
+
+      function animateAiBuild(ids, label) {
+        if (!Array.isArray(ids) || !ids.length) return;
+        const run = ++aiBuildRun;
+        root.querySelectorAll(".sk-ai-pending, .sk-ai-drawing").forEach((el) => el.classList.remove("sk-ai-pending", "sk-ai-drawing"));
+        const targets = [...new Set(ids)].map((id) => elById.get(id)).filter(Boolean);
+        targets.sort((a, b) => {
+          const relation = a.compareDocumentPosition(b);
+          if (relation & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+          if (relation & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+          return 0;
+        });
+        if (!targets.length || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          aiCursor.classList.remove("is-visible");
+          return;
+        }
+        targets.forEach((el) => el.classList.add("sk-ai-pending"));
+        aiLabel.textContent = label || "AI · menyusun";
+        aiCursor.classList.add("is-visible");
+        const stepMs = Math.min(240, Math.max(55, 4200 / targets.length));
+        targets.forEach((el, index) => {
+          setTimeout(() => {
+            if (run !== aiBuildRun) return;
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) {
+              el.classList.remove("sk-ai-pending");
+              return;
+            }
+            aiCursor.style.transform = `translate3d(${Math.max(0, rect.left - 8)}px, ${Math.max(0, rect.top - 5)}px, 0)`;
+            requestAnimationFrame(() => {
+              el.classList.remove("sk-ai-pending");
+              el.classList.add("sk-ai-drawing");
+              setTimeout(() => {
+                if (run === aiBuildRun) el.classList.remove("sk-ai-drawing");
+              }, 420);
+            });
+          }, index * stepMs);
+        });
+        setTimeout(() => {
+          if (run === aiBuildRun) aiCursor.classList.remove("is-visible");
+        }, targets.length * stepMs + 500);
+      }
+
+      let activeOverlay = null;
+      let overlayReturnFocus = null;
+      function syncOverlayFocus() {
+        const openOverlays = [...root.querySelectorAll('[data-sk-overlay="true"]:not([hidden])')];
+        const next = openOverlays[openOverlays.length - 1] || null;
+        if (next === activeOverlay) return;
+        if (next) {
+          if (!activeOverlay) overlayReturnFocus = document.activeElement;
+          activeOverlay = next;
+          next.setAttribute("role", "dialog");
+          next.setAttribute("aria-modal", "true");
+          if (!next.hasAttribute("aria-label") && !next.hasAttribute("aria-labelledby")) {
+            next.setAttribute("aria-label", next.getAttribute("data-sk-label") || "Dialog");
+          }
+          if (!next.hasAttribute("tabindex")) next.setAttribute("tabindex", "-1");
+          const focusable = next.querySelector('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
+          (focusable || next).focus();
+        } else if (activeOverlay) {
+          activeOverlay = null;
+          if (overlayReturnFocus && overlayReturnFocus.isConnected) overlayReturnFocus.focus();
+          overlayReturnFocus = null;
+        }
+      }
+
+      function trapOverlayKey(e) {
+        if (!activeOverlay) return false;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          post({ type: "escape" });
+          return true;
+        }
+        if (e.key !== "Tab") return false;
+        const items = [...activeOverlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((el) => !el.hidden && el.getClientRects().length > 0);
+        if (!items.length) {
+          e.preventDefault();
+          activeOverlay.focus();
+          return true;
+        }
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+          return true;
+        }
+        if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+          return true;
+        }
+        return false;
+      }
+
+      document.addEventListener("focusin", (e) => {
+        if (activeOverlay && !activeOverlay.contains(e.target)) {
+          const focusable = activeOverlay.querySelector('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
+          (focusable || activeOverlay).focus();
+        }
+      }, true);
+
+      // ---------- overlay seleksi ----------
+
+      const boxes = { hover: null, selects: [], pins: [] };
+      function box(cls) {
+        const d = document.createElement("div");
+        d.className = `sk-box ${cls}`;
+        overlay.appendChild(d);
+        return d;
+      }
+      function rectOf(el) {
+        const r = el.getBoundingClientRect();
+        return { left: r.left + scrollX, top: r.top + scrollY, width: Math.max(r.width, 1), height: Math.max(r.height, 1) };
+      }
+      function setBox(d, r) {
+        d.style.left = r.left + "px"; d.style.top = r.top + "px"; d.style.width = r.width + "px"; d.style.height = r.height + "px";
+      }
+
+      function refreshOverlay() {
+        const interactive = state.mode === "edit";
+        const sel = interactive ? state.selected.filter((id) => elById.has(id)) : [];
+        while (boxes.selects.length > sel.length) boxes.selects.pop().remove();
+        while (boxes.selects.length < sel.length) boxes.selects.push(box("sk-select"));
+        sel.forEach((id, i) => {
+          const d = boxes.selects[i];
+          const meta = info.get(id) || {};
+          d.classList.toggle("sk-instance", !!meta.instance);
+          setBox(d, rectOf(elById.get(id)));
+          let label = d.querySelector(".sk-label");
+          if (sel.length === 1) {
+            if (!label) { label = document.createElement("span"); label.className = "sk-label"; d.appendChild(label); }
+            label.textContent = (meta.instance ? "◆ " : "") + (meta.label || "");
+            label.style.top = rectOf(elById.get(id)).top < 20 ? "0px" : "-20px";
+            if (!d.querySelector(".sk-handle")) for (const h of ["e", "s", "se"]) { const hd = document.createElement("span"); hd.className = "sk-handle"; hd.dataset.h = h; d.appendChild(hd); }
+          } else {
+            label?.remove();
+            d.querySelectorAll(".sk-handle").forEach((h) => h.remove());
+          }
+        });
+        // Pin komentar terbuka: tampil di mode edit dan lihat, tidak di Preview.
+        const pins = state.mode !== "play" ? state.pins.filter((p) => elById.has(p.id)) : [];
+        while (boxes.pins.length > pins.length) boxes.pins.pop().remove();
+        while (boxes.pins.length < pins.length) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "sk-pin";
+          overlay.appendChild(b);
+          boxes.pins.push(b);
+        }
+        pins.forEach((p, i) => {
+          const b = boxes.pins[i];
+          const r = rectOf(elById.get(p.id));
+          b.dataset.id = p.id;
+          b.textContent = String(p.count);
+          b.title = p.count === 1 ? "1 komentar terbuka" : `${p.count} komentar terbuka`;
+          b.style.left = r.left + r.width - 9 + "px";
+          b.style.top = r.top - 9 + "px";
+        });
+        const hoverId = interactive && state.hoverId && !state.selected.includes(state.hoverId) && !drag?.active ? state.hoverId : null;
+        if (hoverId && elById.has(hoverId)) {
+          if (!boxes.hover) boxes.hover = box("sk-hover");
+          setBox(boxes.hover, rectOf(elById.get(hoverId)));
+        } else if (boxes.hover) { boxes.hover.remove(); boxes.hover = null; }
+      }
+
+      let lastHeight = 0;
+      function reportSize() {
+        const h = Math.ceil(root.getBoundingClientRect().height);
+        if (h !== lastHeight) { lastHeight = h; post({ type: "size", height: h }); }
+        refreshOverlay();
+        reportFlows();
+      }
+
+      // Posisi elemen yang menuju layar lain (link atau submit berhasil), untuk panah flow di kanvas.
+      let lastFlows = "";
+      function reportFlows() {
+        if (state.mode === "play") return;
+        const items = [];
+        for (const el of root.querySelectorAll("[data-sk-link],[data-sk-flow]")) {
+          const r = el.getBoundingClientRect();
+          if (!r.width && !r.height) continue;
+          const rect = { x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), w: Math.round(r.width), h: Math.round(r.height) };
+          const link = el.getAttribute("data-sk-link");
+          const flow = el.getAttribute("data-sk-flow");
+          // Node yang bisa dipilih di editor (elemen di dalam instance memakai id instancenya).
+          const owner = el.closest("[data-sk-id]");
+          const id = owner ? owner.getAttribute("data-sk-id") : null;
+          if (link) items.push({ target: link, kind: "link", id, ...rect });
+          if (flow) items.push({ target: flow, kind: "submit", id, ...rect });
+        }
+        const key = JSON.stringify(items);
+        if (key !== lastFlows) { lastFlows = key; post({ type: "flows", items }); }
+      }
+
+      // Preview: klik di area kosong membuat semua elemen yang punya aksi berkedip sebentar.
+      let hintTimer = 0;
+      function flashHotspots() {
+        html.classList.remove("sk-hint");
+        void html.offsetWidth; // mulai ulang animasi
+        html.classList.add("sk-hint");
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => html.classList.remove("sk-hint"), 1300);
+      }
+      // Iframe sandbox tanpa allow-forms membatalkan submit sebelum event "submit" terpicu,
+      // jadi validasi dan pengiriman field dijalankan sendiri (klik tombol submit atau Enter).
+      function simulateSubmit(form, submitter) {
+        if (!form.reportValidity()) return;
+        const fields = {};
+        for (const [name, value] of new FormData(form).entries()) fields[name] = typeof value === "string" ? value : value.name;
+        post({ type: "submit", nodeId: selectableAt(form), submitterId: submitter ? selectableAt(submitter) : null, fields });
+      }
+      const isField = (target) => !!(target && target.closest && target.closest("input,textarea,select,label,option"));
+      new ResizeObserver(reportSize).observe(root);
+      // Tailwind browser menambah CSS secara async; ukur ulang saat stylesheet berubah.
+      new MutationObserver(() => requestAnimationFrame(reportSize)).observe(document.head, { childList: true, subtree: true, characterData: true });
+      addEventListener("load", reportSize);
+      addEventListener("scroll", refreshOverlay, { passive: true });
+
+      const selectableAt = (target) => {
+        const el = target && target.closest ? target.closest("[data-sk-id]") : null;
+        return el ? el.getAttribute("data-sk-id") : null;
+      };
+
+      // ---------- interaksi: klik, hover, tautan ----------
+
+      document.addEventListener("click", (e) => {
+        // Pin komentar: diteruskan ke editor dan tidak memilih elemen di bawahnya. Listener ini berjalan di fase capture,
+        // jadi pemeriksaan pin ada di sini (listener bubbling pada overlay tidak akan dipanggil).
+        const pin = e.target && e.target.closest ? e.target.closest(".sk-pin") : null;
+        if (pin) {
+          e.preventDefault();
+          e.stopPropagation();
+          post({ type: "pin_click", id: pin.dataset.id });
+          return;
+        }
+        if (state.mode === "play") {
+          const target = e.target;
+          if (activeOverlay && !activeOverlay.contains(target)) {
+            e.preventDefault();
+            e.stopPropagation();
+            activeOverlay.focus();
+            flashHotspots();
+            return;
+          }
+          const link = target && target.closest ? target.closest("[data-sk-link]") : null;
+          const action = target && target.closest ? target.closest("[data-sk-action]") : null;
+          const submittingForm = target && target.closest ? target.closest('form[data-sk-action="submit"]') : null;
+          const submitter = target && target.closest ? target.closest('button:not([type]),button[type="submit"],input[type="submit"]') : null;
+          if (submittingForm && submitter) {
+            e.preventDefault();
+            e.stopPropagation();
+            simulateSubmit(submittingForm, submitter);
+            return;
+          }
+          if (link) {
+            e.preventDefault();
+            e.stopPropagation();
+            post({ type: "link", screenId: link.getAttribute("data-sk-link") });
+            return;
+          }
+          if (action && action.getAttribute("data-sk-action") === "submit") {
+            if (!isField(target)) flashHotspots();
+            return;
+          }
+          if (action) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (action.focus) action.focus();
+            const id = selectableAt(action);
+            if (id) post({ type: "activate", nodeId: id });
+            return;
+          }
+          e.preventDefault();
+          if (!isField(target)) flashHotspots();
+          return;
+        }
+        e.preventDefault();
+        if (state.mode !== "edit") return;
+        e.stopPropagation();
+        if (suppressClick) { suppressClick = false; return; }
+        if (editing && editing.el.contains(e.target)) return;
+        post({ type: "click", id: selectableAt(e.target), shift: e.shiftKey || e.ctrlKey || e.metaKey });
+      }, true);
+      // Klik kanan: browser tidak menampilkan menu bawaan; editor membuka menunya sendiri.
+      document.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        if (state.mode !== "edit") return;
+        post({ type: "contextmenu", id: selectableAt(e.target), x: e.clientX, y: e.clientY });
+      }, true);
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (state.mode !== "play") return;
+        const form = e.target;
+        if (!form || form.getAttribute("data-sk-action") !== "submit") return;
+        const fields = {};
+        for (const [name, value] of new FormData(form).entries()) fields[name] = typeof value === "string" ? value : value.name;
+        post({
+          type: "submit",
+          nodeId: selectableAt(form),
+          submitterId: selectableAt(e.submitter),
+          fields,
+        });
+      }, true);
+      document.addEventListener("mousemove", (e) => {
+        if (state.mode !== "edit" || drag?.active || resize) return;
+        const id = selectableAt(e.target);
+        if (id !== state.hoverId) { state.hoverId = id; refreshOverlay(); post({ type: "hover", id }); }
+      });
+      document.addEventListener("mouseleave", () => {
+        if (state.hoverId === null) return;
+        state.hoverId = null; refreshOverlay(); post({ type: "hover", id: null });
+      });
+
+      // ---------- edit teks (double-click) ----------
+
+      document.addEventListener("dblclick", (e) => {
+        if (state.mode !== "edit") return;
+        const id = selectableAt(e.target);
+        const meta = id && info.get(id);
+        // Double-click instance komponen: buka masternya di kanvas komponen.
+        if (meta && meta.instance) {
+          e.preventDefault();
+          post({ type: "openMaster", id });
+          return;
+        }
+        if (!meta || !meta.editable) return;
+        e.preventDefault();
+        startEdit(id);
+      }, true);
+
+      function startEdit(id) {
+        const el = elById.get(id);
+        if (!el || editing) return;
+        editing = { el, id, orig: el.textContent, rev: info.get(id)?.rev };
+        el.contentEditable = "plaintext-only";
+        if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+        el.focus();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        el.addEventListener("blur", onEditBlur);
+        el.addEventListener("keydown", onEditKey);
+        refreshOverlay();
+      }
+      function onEditKey(e) {
+        e.stopPropagation();
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); editing.el.blur(); }
+        else if (e.key === "Escape") { e.preventDefault(); editing.el.textContent = editing.orig; editing.cancelled = true; editing.el.blur(); }
+      }
+      function onEditBlur() {
+        const { el, id, orig, cancelled, rev } = editing;
+        el.removeEventListener("blur", onEditBlur);
+        el.removeEventListener("keydown", onEditKey);
+        el.removeAttribute("contenteditable");
+        editing = null;
+        getSelection().removeAllRanges();
+        const text = el.textContent;
+        if (!cancelled && text !== orig) post({ type: "edit_text", id, text, expectedRev: rev });
+        refreshOverlay();
+      }
+
+      // ---------- drag untuk memindah, dan resize ----------
+
+      function dropAt(x, y) {
+        const dragEl = drag.el;
+        for (const el of document.elementsFromPoint(x, y)) {
+          const t = el.closest ? el.closest("[data-sk-id]") : null;
+          if (!t || t === dragEl || dragEl.contains(t)) continue;
+          const id = t.getAttribute("data-sk-id");
+          const meta = info.get(id);
+          const r = t.getBoundingClientRect();
+          const ry = (y - r.top) / Math.max(r.height, 1);
+          const zone = meta && meta.container ? (ry < 0.25 ? "before" : ry > 0.75 ? "after" : "inside") : ry < 0.5 ? "before" : "after";
+          return { id, zone, rect: r };
+        }
+        return null;
+      }
+      function showDrop(t) {
+        if (!t) { dropEl.style.display = "none"; return; }
+        const r = t.rect;
+        dropEl.style.display = "block";
+        dropEl.className = t.zone === "inside" ? "inside" : "line";
+        dropEl.style.left = r.left + scrollX + "px";
+        dropEl.style.width = r.width + "px";
+        if (t.zone === "inside") { dropEl.style.top = r.top + scrollY + "px"; dropEl.style.height = r.height + "px"; }
+        else { dropEl.style.top = (t.zone === "before" ? r.top : r.bottom) + scrollY - 1.5 + "px"; dropEl.style.height = "3px"; }
+      }
+      function endDrag() {
+        if (drag?.el) drag.el.classList.remove("sk-dragging");
+        dropEl.style.display = "none";
+        drag = null;
+        refreshOverlay();
+      }
+
+      document.addEventListener("pointerdown", (e) => {
+        if (state.mode !== "edit" || e.button !== 0 || editing) return;
+        const handle = e.target.closest && e.target.closest(".sk-handle");
+        if (handle) {
+          const id = state.selected[0];
+          const el = elById.get(id);
+          if (!el) return;
+          e.preventDefault(); e.stopPropagation();
+          const r = el.getBoundingClientRect();
+          resize = { id, el, rev: info.get(id)?.rev, h: handle.dataset.h, x: e.clientX, y: e.clientY, w0: r.width, h0: r.height, w: null, hgt: null };
+          try { handle.setPointerCapture(e.pointerId); } catch {}
+          return;
+        }
+        const id = selectableAt(e.target);
+        if (!id) return;
+        drag = { id, el: elById.get(id), rev: info.get(id)?.rev, startX: e.clientX, startY: e.clientY, active: false, target: null };
+      }, true);
+
+      document.addEventListener("pointermove", (e) => {
+        if (resize) {
+          const dx = e.clientX - resize.x, dy = e.clientY - resize.y;
+          if (resize.h.includes("e")) { resize.w = Math.max(8, Math.round(resize.w0 + dx)); resize.el.style.width = resize.w + "px"; }
+          if (resize.h.includes("s")) { resize.hgt = Math.max(8, Math.round(resize.h0 + dy)); resize.el.style.height = resize.hgt + "px"; }
+          resize.el.setAttribute("data-sk-resized", "");
+          refreshOverlay();
+          return;
+        }
+        if (!drag) return;
+        if (!drag.active) {
+          if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+          drag.active = true;
+          if (!state.selected.includes(drag.id)) post({ type: "click", id: drag.id, shift: false });
+          drag.el.classList.add("sk-dragging");
+          html.style.cursor = "grabbing";
+          if (boxes.hover) { boxes.hover.remove(); boxes.hover = null; }
+        }
+        drag.target = dropAt(e.clientX, e.clientY);
+        showDrop(drag.target);
+      }, true);
+
+      document.addEventListener("pointerup", (e) => {
+        if (resize) {
+          const r = resize; resize = null;
+          const msg = { type: "resize", id: r.id, expectedRev: r.rev };
+          if (r.w !== null) msg.width = r.w;
+          if (r.hgt !== null) msg.height = r.hgt;
+          if (r.w !== null || r.hgt !== null) { suppressClick = true; post(msg); }
+          return;
+        }
+        if (!drag) return;
+        const d = drag;
+        html.style.cursor = "";
+        if (d.active) {
+          suppressClick = true;
+          setTimeout(() => { suppressClick = false; }, 0);
+          if (d.target) post({ type: "move", id: d.id, targetId: d.target.id, zone: d.target.zone, expectedRev: d.rev });
+        }
+        endDrag();
+      }, true);
+
+      // ---------- roda dan keyboard diteruskan ke editor ----------
+
+      addEventListener("wheel", (e) => {
+        if (state.mode === "play") return; // layar bisa digulir di dalam bingkai
+        e.preventDefault();
+        post({ type: "wheel", deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey || e.metaKey, clientX: e.clientX, clientY: e.clientY });
+      }, { passive: false });
+      addEventListener("keydown", (e) => {
+        if (editing) return;
+        if (state.mode === "play") {
+          if (trapOverlayKey(e)) return;
+          const enterForm = e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest ? e.target.closest('form[data-sk-action="submit"]') : null;
+          if (enterForm) {
+            e.preventDefault();
+            simulateSubmit(enterForm, null);
+            return;
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            post({ type: "escape" });
+          } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && !["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !e.target.isContentEditable) {
+            e.preventDefault();
+            post({ type: "back" });
+          }
+          return;
+        }
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !e.metaKey && !e.ctrlKey) return;
+        if (e.key === "Escape" && drag) { endDrag(); return; }
+        post({ type: "key", key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey });
+        const k = e.key.toLowerCase();
+        if (e.key === "Delete" || e.key === "Backspace" || ((e.ctrlKey || e.metaKey) && ["d", "z", "y", "g"].includes(k))) e.preventDefault();
+      });
+
+      // ---------- pesan dari editor ----------
+
+      addEventListener("message", (e) => {
+        if (e.source !== parent) return;
+        const msg = e.data || {};
+        if (msg.type === "css") {
+          if (compiledEl.textContent !== msg.css) compiledEl.textContent = msg.css || "";
+          requestAnimationFrame(reportSize);
+        } else if (msg.type === "render") {
+          if (themeEl.textContent !== msg.theme) themeEl.textContent = msg.theme || "";
+          // Mode warna (P4-2): atribut data-theme memilih variabel warna mode gelap di CSS tema.
+          if (msg.colorMode) html.setAttribute("data-theme", msg.colorMode);
+          else html.removeAttribute("data-theme");
+          // min-h-screen/h-screen mengikuti tinggi device, bukan tinggi iframe yang ikut konten.
+          const vh = msg.deviceHeight + "px";
+          deviceEl.textContent = `.min-h-screen,.min-h-dvh,.min-h-svh{min-height:${vh}!important}.h-screen,.h-dvh,.h-svh{height:${vh}!important}.max-h-screen{max-height:${vh}!important}`;
+          state.mode = msg.mode || "edit";
+          state.hotspots = !!msg.hotspots;
+          html.classList.toggle("sk-edit", state.mode !== "play");
+          html.classList.toggle("sk-play", state.mode === "play");
+          html.classList.toggle("sk-hotspots", state.hotspots);
+          // Master komponen ditampilkan dalam kolom flex, seperti umumnya saat dipakai di layar.
+          root.style.display = msg.component ? "flex" : "";
+          root.style.flexDirection = msg.component ? "column" : "";
+          if (msg.tree !== undefined) build(msg.tree);
+          animateAiBuild(msg.aiBuildIds, msg.aiBuildLabel);
+          state.selected = msg.selectedIds || [];
+          requestAnimationFrame(reportSize);
+        } else if (msg.type === "select") {
+          state.selected = msg.ids || []; refreshOverlay();
+        } else if (msg.type === "hover") {
+          state.hoverId = msg.id; refreshOverlay();
+        } else if (msg.type === "pins") {
+          state.pins = Array.isArray(msg.pins) ? msg.pins : []; refreshOverlay();
+        }
+      });
+
+      post({ type: "ready" });
+    })();
+  </script>
+</body>
+</html>

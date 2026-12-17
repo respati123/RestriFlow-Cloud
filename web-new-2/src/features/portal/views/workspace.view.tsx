@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field'
+import { FieldGroup, FieldTitle } from '@/components/ui/field'
 import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,6 +13,7 @@ import { toneChip } from '@/components/ui/tone'
 import { DatabaseDocsView } from '@/features/dbdesign/views/database-docs.view'
 import { DbdesignSection } from '@/features/dbdesign/views/dbdesign-section.view'
 import { KitView } from '@/features/kit/views/kit.view'
+import { StitchkitSection } from '@/features/stitchkit/views/stitchkit-section.view'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { ApiNode, Commit } from '../models/portal.model'
 import { AdminUsersView } from './admin-users.view'
@@ -69,6 +70,11 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
   const roleValue = workspace?.role ? t(`roleTitle.${workspace.role}`) : t('common.unknown')
 
   if (vm.tab === 'design-database') return <DbdesignSection workspaceId={vm.workspaceId} />
+  if (vm.tab === 'design-ui') {
+    return (
+      <StitchkitSection workspaceId={vm.workspaceId} projectId={vm.designProjectId} screenId={vm.designScreenId} onOpen={vm.openDesign} />
+    )
+  }
 
   if (vm.tab === 'projects') {
     return (
@@ -189,6 +195,36 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
                         </CardDescription>
                       )}
                     </FieldGroup>
+                    {activeBranch && (
+                      <FieldGroup className="gap-2">
+                        <FieldTitle>{t('workspace.branchDiffTitle')}</FieldTitle>
+                        <CardDescription>{t('workspace.branchDiffDescription')}</CardDescription>
+                        {vm.branchDiff.isPending ? (
+                          <LoadingView />
+                        ) : vm.branchDiff.error ? (
+                          <ErrorView error={vm.branchDiff.error} retry={() => void vm.branchDiff.refetch()} />
+                        ) : !vm.branchDiff.data?.changes.length ? (
+                          <EmptyView title={t('workspace.branchDiffEmpty')} description={t('workspace.branchDiffEmptyDescription')} />
+                        ) : (
+                          <Table data-testid="branch-diff-table">
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>{t('table.change')}</TableHead>
+                                <TableHead>{t('table.status')}</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {vm.branchDiff.data.changes.map((change) => (
+                                <TableRow key={change.id} data-testid={`branch-diff-${change.id}`}>
+                                  <TableCell>{change.method ? `${change.method} ${change.name}` : change.name}</TableCell>
+                                  <TableCell>{t(`workspace.branchDiffStatus.${change.status}`)}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        )}
+                      </FieldGroup>
+                    )}
                     {vm.branchHistory.isPending ? (
                       <LoadingView />
                     ) : vm.branchHistory.error ? (
@@ -284,10 +320,6 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
             </CardContent>
           </Card>
         ))}
-
-      {vm.tab === 'design-ui' && (
-        <FieldDescription data-testid={`workspace-${vm.tab}-coming-soon`}>{t('workspace.notAvailable')}</FieldDescription>
-      )}
     </FieldGroup>
   )
 }

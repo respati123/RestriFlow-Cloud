@@ -122,6 +122,10 @@
   },
   "collections": {
     "allMethods": "All",
+    "branchChanges": "View changes against main",
+    "branchMain": "main",
+    "branchPicker": "Branch",
+    "branchReadOnly": "Viewing {{branch}}. Not merged into main, read only.",
     "clearFilters": "Clear filters",
     "collapse": "Collapse {{name}}",
     "deprecatedOnly": "Deprecated",
@@ -169,7 +173,7 @@
     "project": "Plan epics, specs, product flows, tickets, delivery boards, and timelines.",
     "settings": "Manage workspace details.",
     "team": "Manage workspace members and invitations.",
-    "uiStitchkit": "Design workspace connections are coming to this app.",
+    "uiStitchkit": "Screens, components, and tokens that members and agents design together.",
     "mcpCatalog": "The tools an AI agent can call through MCP, for RestriFlow and DBDesign.",
     "databaseDocs": "What every table and column is for, with indexes, checks, and relations. Written by AI agents through MCP.",
     "skills": "Rules, skills and workflows for each role, to install into your local project.",
@@ -430,7 +434,8 @@
     "searchRequestPlaceholder": "Search by name or URL…",
     "searchWorkspacesPlaceholder": "Search workspaces…",
     "workspaceFallback": "Workspace",
-    "workspaces": "Workspaces"
+    "workspaces": "Workspaces",
+    "closeTab": "Close {{title}}"
   },
   "sidebar": {
     "accountMenu": "Account menu",
@@ -457,7 +462,8 @@
     "searchPlaceholder": "Search…",
     "selectAll": "Select all rows",
     "selectRow": "Select row",
-    "showing": "Showing {{from}}–{{to}} of {{total}}"
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "status": "Status"
   },
   "team": {
     "account": "Account",
@@ -506,10 +512,19 @@
   "workspace": {
     "adminRequired": "Administrator access required",
     "adminRequiredDescription": "MCP key administration is only available to administrators.",
+    "branchDiffDescription": "What this branch changes compared with main. Merge it to put these changes on main.",
+    "branchDiffEmpty": "No differences from main",
+    "branchDiffEmptyDescription": "This branch matches main. Changes saved on it will appear here.",
+    "branchDiffStatus": {
+      "added": "Added",
+      "modified": "Changed",
+      "deleted": "Deleted"
+    },
+    "branchDiffTitle": "Changes against main",
     "branchesHint": "Saved changes are available by collection branch. Open history to choose a branch.",
+    "changedEndpoints": "Changed endpoints",
     "chooseBranchAria": "Choose a collection branch",
     "choosePlaceholder": "Choose a branch",
-    "changedEndpoints": "Changed endpoints",
     "collapseAll": "Collapse all",
     "collectionBranch": "Collection branch",
     "commitDiffLoading": "Loading commit details…",
@@ -536,10 +551,10 @@
     "historyFor": "History for {{branch}}",
     "lastUpdate": "Last update",
     "latestChange": "Latest saved change",
+    "loadingMembersAria": "Loading workspace members",
     "loadMoreChanges": "Load more changes",
     "loadRecentAria": "Loading recent changes",
     "loadSnapshotToView": "Load the workspace snapshot to view its history.",
-    "loadingMembersAria": "Loading workspace members",
     "members": "Workspace members",
     "membersError": "Workspace members could not be loaded.",
     "noBranchChanges": "No branch changes yet",
@@ -1704,8 +1719,6 @@
     "showOptional": "Show {{count}} optional parameters"
   },
   "kit": {
-    "workspaceTitle": "Agent kit",
-    "workspaceDescription": "Rules, skills and workflows for each role. Download a role into your project, or install it with the restriflow CLI.",
     "adminTitle": "Default agent kit",
     "adminDescription": "The kit every workspace starts from. A workspace owner can override any item under the same name.",
     "roles": {
@@ -1794,6 +1807,338 @@
     "notices": {
       "title": "Defaults changed",
       "role": "The default for {{role}} changed. This workspace keeps its own text for it. Compare the default and keep or replace your text."
+    }
+  },
+  "stitchkit": {
+    "common": {
+      "cancel": "Cancel",
+      "retry": "Try again"
+    },
+    "unavailable": {
+      "title": "The UI editor is not available",
+      "description": "The design server did not answer. The rest of the portal still works. Try again in a moment."
+    },
+    "projects": {
+      "intro": "Design projects of this workspace. Agents and members work on the same canvas.",
+      "name": "Name",
+      "contents": "Contents",
+      "updated": "Updated",
+      "counts": "{{screens}} screens, {{components}} components",
+      "create": "New project",
+      "createTitle": "New design project",
+      "createDescription": "A project holds the screens, components, and tokens of one product.",
+      "emptyTitle": "No design projects yet",
+      "emptyEditor": "Create a project here, or ask an agent to create one through MCP. It appears in this list at once.",
+      "emptyMember": "The owner or a UI/UX member has not created a design project yet.",
+      "loadFailed": "The design projects could not be loaded.",
+      "actions": "Actions for {{name}}",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteDescription": "The project moves to the trash and can be restored for 30 days."
+    },
+    "editor": {
+      "toolbar": "Canvas tools",
+      "share": "Share to epic",
+      "code": "Code",
+      "back": "All design projects",
+      "new": "New",
+      "flows": "Flows",
+      "viewOnly": "View only",
+      "light": "Light mode",
+      "dark": "Dark mode",
+      "deleted": "This project was deleted."
+    },
+    "status": {
+      "connecting": "Connecting…",
+      "open": "Live",
+      "saving": "Saving…",
+      "closed": "Offline, retrying"
+    },
+    "add": {
+      "mobile": "Mobile screen",
+      "tablet": "Tablet screen",
+      "desktop": "Desktop screen",
+      "component": "Component"
+    },
+    "devices": {
+      "mobile": "Mobile {{width}}×{{height}}",
+      "tablet": "Tablet {{width}}×{{height}}",
+      "desktop": "Desktop {{width}}×{{height}}",
+      "custom": "Custom size"
+    },
+    "actions": {
+      "add": "Add",
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "rename": "Rename",
+      "focus": "Focus",
+      "focusScreen": "Focus on screen",
+      "copyId": "Copy ID",
+      "copyIds": "Copy {{count}} element IDs",
+      "copyProjectId": "Copy project ID",
+      "group": "Group",
+      "makeComponent": "Make component…",
+      "editMaster": "Edit master",
+      "detach": "Detach instance",
+      "moveToPage": "Move to page",
+      "deleteScreen": "Delete screen",
+      "showAll": "Show all",
+      "undo": "Undo",
+      "redo": "Redo",
+      "addComment": "Add comment",
+      "copyAs": "Copy as",
+      "generate": "Generate",
+      "viewCode": "View code",
+      "reload": "Reload",
+      "device": "Device"
+    },
+    "canvas": {
+      "label": "Design canvas",
+      "menu": "Canvas menu",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "resetZoom": "Reset zoom to 100%",
+      "aiBuilding": "AI is building",
+      "base": "Base components",
+      "pattern": "Patterns",
+      "patterns": "Patterns",
+      "usedIn": "used in {{count}} screens",
+      "unused": "not used yet"
+    },
+    "layers": {
+      "instance": "Instance",
+      "toggle": "Expand or collapse"
+    },
+    "pages": {
+      "title": "Pages",
+      "label": "Page",
+      "actions": "Page actions",
+      "create": "New page",
+      "createTitle": "New page",
+      "rename": "Rename page",
+      "renameTitle": "Rename page",
+      "delete": "Delete page",
+      "name": "Page name",
+      "defaultName": "Page {{n}}",
+      "deleteTitle": "Delete page “{{name}}”?",
+      "deleteDescription": "The page and its {{count}} screens and components move to the trash."
+    },
+    "newScreen": {
+      "name": "Screen {{n}}",
+      "title": "New screen",
+      "hint": "Select an element on the canvas and edit it on the right, or ask an agent through MCP."
+    },
+    "newComponent": {
+      "name": "Component {{n}}",
+      "title": "Title",
+      "description": "Short description",
+      "titleName": "Title",
+      "descriptionName": "Description"
+    },
+    "rename": {
+      "title": "Rename",
+      "label": "Name"
+    },
+    "componentize": {
+      "title": "Make component",
+      "name": "Component name",
+      "default": "New component"
+    },
+    "deleteScreen": {
+      "title": "Delete “{{name}}”?",
+      "description": "It moves to the trash of this project and can be restored."
+    },
+    "empty": {
+      "title": "The canvas is empty",
+      "hint": "Use New to add a screen or component, or ask an agent through MCP. What it creates appears here live.",
+      "viewer": "Nothing has been designed in this project yet."
+    },
+    "errors": {
+      "conflict": "Someone else, such as an agent, just changed that element. Your change was not saved."
+    },
+    "toast": {
+      "copied": "{{count}} elements copied",
+      "copiedWhat": "{{what}} copied",
+      "copyFailed": "Could not copy",
+      "clipboardEmpty": "The clipboard is empty. Copy elements first with Ctrl+C.",
+      "pickTarget": "Select a target screen or element first.",
+      "elementIds": "Element IDs",
+      "projectId": "Project ID",
+      "screenId": "Screen ID",
+      "componentId": "Component ID"
+    },
+    "agent": {
+      "copied": "Instruction copied. Paste it into your AI agent connected to the Stitchkit MCP.",
+      "copyFailed": "Could not copy the instruction",
+      "line": {
+        "brief": "Brief: {{brief}}",
+        "design": "Read the design rules first: read_design_md with id {{id}}.",
+        "noScreen": "No screen is selected. The agent creates new screens.",
+        "project": "Design project: {{name}} (id {{id}}).",
+        "references": "Look at the reference images with list_reference_images and get_reference_image. Use the tokens and components that already exist in the project.",
+        "rev": "Send expectedRev or expectedVersion with every change, so an edit by the user is not overwritten.",
+        "screen": "Selected screen: {{name}} (id {{id}})."
+      },
+      "presets": {
+        "variations": "Make 3 variations of the screen “{{name}}”. Keep its tokens and components.",
+        "redesign": "Redesign the screen “{{name}}” with the same content, using the project’s tokens and components."
+      }
+    },
+    "epic": {
+      "attach": "Attach",
+      "attached": "The screen is linked to the epic.",
+      "description": "The epic gets a link to this screen as its UI design. Its UI design approval is taken away until the PM approves it again.",
+      "epic": "Epic",
+      "linkTitle": "Link title",
+      "noEpics": "This planning project has no epics.",
+      "note": "Note (optional)",
+      "pickEpic": "Pick an epic",
+      "pickProject": "Pick a planning project",
+      "planningProject": "Planning project",
+      "title": "Paste to epic: {{name}}"
+    },
+    "export": {
+      "copied": "Copied",
+      "copyFailed": "Could not copy",
+      "copyHtml": "Copy HTML",
+      "copyReact": "Copy React",
+      "copyTokens": "Copy tokens",
+      "description": "Code and files for the selected screen, and the whole project as a download.",
+      "downloadHtml": "Download HTML",
+      "downloadProject": "Download project",
+      "downloadReact": "Download React",
+      "noScreen": "Select a screen to export its code.",
+      "project": "Project",
+      "screen": "Screen",
+      "title": "Export",
+      "tokens": "Tokens"
+    },
+    "history": {
+      "current": "Current",
+      "empty": "No history yet.",
+      "noScreen": "Select a screen to see its history.",
+      "nodes": "{{count}} elements",
+      "restore": "Restore",
+      "screen": "Screen: {{name}}"
+    },
+    "more": {
+      "epic": "Paste to epic",
+      "export": "Export",
+      "label": "More",
+      "references": "References",
+      "releases": "Releases",
+      "tokens": "Tokens and rules",
+      "trash": "Trash"
+    },
+    "variants": {
+      "axis": "Differs in",
+      "cost": "Costs",
+      "enable": "Three variants per screen",
+      "disable": "Turn variants off",
+      "label": "Variants",
+      "pick": "Choose",
+      "picked": "Variant {{n}} chosen. The screen now has its content.",
+      "round": "Round {{n}}",
+      "wins": "Wins when"
+    },
+    "references": {
+      "badType": "Use a PNG, JPEG, WebP, or GIF image.",
+      "delete": "Delete {{name}}",
+      "description": "PNG, JPEG, WebP, or GIF up to 8 MB. The agent reads these as visual references.",
+      "empty": "No references yet.",
+      "size": "{{kb}} KB",
+      "title": "References",
+      "tooLarge": "The image is larger than 8 MB.",
+      "upload": "Upload image"
+    },
+    "releases": {
+      "components": "Components",
+      "counts": "{{screens}} screens, {{components}} components",
+      "create": "Create release",
+      "description": "A release is a numbered snapshot of the project. Restoring one makes it the newest state.",
+      "diffCounts": "Added {{added}} · removed {{removed}} · changed {{changed}}",
+      "empty": "No releases yet.",
+      "from": "From",
+      "noNotes": "No notes",
+      "notes": "Release notes",
+      "pickVersion": "Pick a version",
+      "restore": "Restore",
+      "restoreConfirm": "Restore version {{version}}",
+      "screens": "Screens",
+      "title": "Releases",
+      "to": "To",
+      "tokensChanged": "Tokens changed: {{list}}",
+      "version": "Version {{version}}"
+    },
+    "tabs": {
+      "history": "History",
+      "layers": "Layers"
+    },
+    "tokens": {
+      "copyFailed": "Could not copy",
+      "description": "Design tokens, the DESIGN.md of the project, and the rules for components.",
+      "designMd": "DESIGN.md",
+      "exportAction": "Export",
+      "exported": "Tokens copied.",
+      "format": "Format",
+      "formatTailwind": "Tailwind",
+      "formatW3c": "W3C",
+      "import": "Import tokens",
+      "importAction": "Import",
+      "importPlaceholder": "Paste W3C or Tailwind tokens here",
+      "imported": "Tokens imported. {{count}} entries skipped.",
+      "invalidJson": "The tokens are not valid JSON.",
+      "rules": "Component rules",
+      "save": "Save",
+      "title": "Tokens and rules",
+      "tokens": "Tokens (JSON)"
+    },
+    "trash": {
+      "description": "Deleted screens, pages, and projects. Restoring brings them back.",
+      "empty": "The trash is empty.",
+      "purge": "Delete forever",
+      "purgeConfirm": "Delete forever",
+      "restore": "Restore",
+      "title": "Trash",
+      "types": {
+        "page": "Page",
+        "project": "Project",
+        "screen": "Screen"
+      }
+    },
+    "tools": {
+      "select": "Select (V)",
+      "hand": "Hand: drag to pan (H)",
+      "comment": "Comment"
+    },
+    "frame": {
+      "variations": "Variations",
+      "redesign": "Redesign"
+    },
+    "canvasComment": {
+      "placeholder": "Add a comment",
+      "send": "Send comment",
+      "more": "Comment actions",
+      "close": "Close",
+      "resolve": "Resolve"
+    },
+    "code": {
+      "title": "View code: {{name}}",
+      "description": "The screen as a standalone HTML document. Tailwind runs from the CDN, with the project tokens in the theme.",
+      "html": "HTML",
+      "css": "Tailwind CSS",
+      "copy": "Copy code",
+      "download": "Download HTML",
+      "noTheme": "No design tokens: Tailwind uses its defaults."
+    },
+    "redesign": {
+      "start": "Redesign this note",
+      "placeholder": "Describe the redesign for this note",
+      "brief": "Redesign for note {{id}} (“{{note}}”): {{request}}"
     }
   }
 }

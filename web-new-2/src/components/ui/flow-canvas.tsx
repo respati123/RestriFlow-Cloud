@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Maximize2, Minus, Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
+import { Maximize2, Minus, Plus } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 
 export type FlowCanvasNodeKind = 'start' | 'screen' | 'decision' | 'api' | 'subflow' | 'end'
 
@@ -122,10 +122,7 @@ function kindLabel(kind: FlowCanvasNodeKind): string {
   }
 }
 
-function routeEdge(
-  source: FlowCanvasNode,
-  target: FlowCanvasNode,
-): { pathD: string; midX: number; midY: number } {
+function routeEdge(source: FlowCanvasNode, target: FlowCanvasNode): { pathD: string; midX: number; midY: number } {
   const sSize = nodeSize(source.kind)
   const tSize = nodeSize(target.kind)
   const scx = source.x + sSize.w / 2
@@ -209,10 +206,10 @@ export function FlowCanvas({
   const suppressBackgroundClickRef = useRef(false)
 
   const { zoom, pan } = view
-  const nodeById = new Map(nodes.map(node => [node.id, node]))
+  const nodeById = new Map(nodes.map((node) => [node.id, node]))
 
   const zoomAtPoint = useCallback((nextZoomRaw: number, cx: number, cy: number) => {
-    setView(prev => {
+    setView((prev) => {
       const nextZoom = Number(clampZoom(nextZoomRaw).toFixed(3))
       const ratio = nextZoom / prev.zoom
       return {
@@ -247,10 +244,7 @@ export function FlowCanvas({
     const graphH = Math.max(maxY - minY, 120)
     const pad = 56
     const nextZoom = Number(
-      Math.max(
-        0.4,
-        Math.min(1.05, Math.min((rect.width - pad * 2) / graphW, (rect.height - pad * 2 - 44) / graphH)),
-      ).toFixed(2),
+      Math.max(0.4, Math.min(1.05, Math.min((rect.width - pad * 2) / graphW, (rect.height - pad * 2 - 44) / graphH))).toFixed(2),
     )
     setView({
       zoom: nextZoom,
@@ -286,16 +280,11 @@ export function FlowCanvas({
       const rect = svg.getBoundingClientRect()
       const cx = event.clientX - rect.left
       const cy = event.clientY - rect.top
-      const rawDelta =
-        event.deltaMode === 1
-          ? event.deltaY * 16
-          : event.deltaMode === 2
-            ? event.deltaY * rect.height
-            : event.deltaY
+      const rawDelta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * rect.height : event.deltaY
       if (rawDelta === 0) return
       const sensitivity = event.ctrlKey || event.metaKey ? 0.009 : 0.0022
       const factor = Math.exp(-clampDelta(rawDelta, -240, 240) * sensitivity)
-      setView(prev => {
+      setView((prev) => {
         const nextZoom = Number(clampZoom(prev.zoom * factor).toFixed(3))
         const ratio = nextZoom / prev.zoom
         return {
@@ -322,7 +311,7 @@ export function FlowCanvas({
       }
       if (drag.mode === 'pan') {
         if (dragMovedRef.current) {
-          setView(prev => ({
+          setView((prev) => ({
             ...prev,
             pan: { x: drag.originX + dx, y: drag.originY + dy },
           }))
@@ -363,8 +352,8 @@ export function FlowCanvas({
     return () => window.cancelAnimationFrame(raf)
   }, [flowKey, nodes.length, fitView])
 
-  const selectedNode = selectedNodeId ? nodeById.get(selectedNodeId) ?? null : null
-  const selectedEdge = selectedEdgeId ? edges.find(edge => edge.id === selectedEdgeId) ?? null : null
+  const selectedNode = selectedNodeId ? (nodeById.get(selectedNodeId) ?? null) : null
+  const selectedEdge = selectedEdgeId ? (edges.find((edge) => edge.id === selectedEdgeId) ?? null) : null
   const selectedEdgeSource = selectedEdge ? nodeById.get(selectedEdge.from) : null
   const selectedEdgeTarget = selectedEdge ? nodeById.get(selectedEdge.to) : null
 
@@ -379,7 +368,7 @@ export function FlowCanvas({
     >
       <div
         className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-border bg-card p-1"
-        onPointerDown={event => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
       >
         <Button
           type="button"
@@ -391,9 +380,7 @@ export function FlowCanvas({
         >
           <Minus className="size-3.5" />
         </Button>
-        <span className="min-w-10 text-center font-mono text-xs text-muted-foreground">
-          {`${Math.round(zoom * 100)}%`}
-        </span>
+        <span className="min-w-10 text-center font-mono text-xs text-muted-foreground">{`${Math.round(zoom * 100)}%`}</span>
         <Button
           type="button"
           size="icon"
@@ -404,14 +391,7 @@ export function FlowCanvas({
         >
           <Plus className="size-3.5" />
         </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 cursor-pointer"
-          aria-label="Fit diagram"
-          onClick={fitView}
-        >
+        <Button type="button" size="icon" variant="ghost" className="size-7 cursor-pointer" aria-label="Fit diagram" onClick={fitView}>
           <Maximize2 className="size-3.5" />
         </Button>
       </div>
@@ -425,12 +405,12 @@ export function FlowCanvas({
       <svg
         ref={svgRef}
         className="size-full cursor-grab active:cursor-grabbing"
-        onPointerDown={event => {
+        onPointerDown={(event) => {
           if (event.button !== 0) return
           dragMovedRef.current = false
           setDrag({ mode: 'pan', startX: event.clientX, startY: event.clientY, originX: pan.x, originY: pan.y })
         }}
-        onClick={event => {
+        onClick={(event) => {
           if (suppressBackgroundClickRef.current) {
             suppressBackgroundClickRef.current = false
             return
@@ -455,7 +435,15 @@ export function FlowCanvas({
           <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--muted-foreground)" />
           </marker>
-          <marker id="flow-arrow-selected" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <marker
+            id="flow-arrow-selected"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--primary)" />
           </marker>
           <clipPath id="flow-clip-pill">
@@ -472,7 +460,7 @@ export function FlowCanvas({
         <rect width="100%" height="100%" fill="url(#flow-dot-grid)" pointerEvents="none" />
 
         <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-          {edges.map(edge => {
+          {edges.map((edge) => {
             const source = nodeById.get(edge.from)
             const target = nodeById.get(edge.to)
             if (!source || !target) return null
@@ -486,8 +474,8 @@ export function FlowCanvas({
                 key={edge.id}
                 className="cursor-pointer"
                 opacity={edgeDimmed ? 0.25 : 1}
-                onPointerDown={event => event.stopPropagation()}
-                onClick={event => {
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
                   event.stopPropagation()
                   onSelectNode?.(null)
                   onSelectEdge?.(edge.id)
@@ -527,26 +515,23 @@ export function FlowCanvas({
             )
           })}
 
-          {nodes.map(node => {
+          {nodes.map((node) => {
             const { w, h } = nodeSize(node.kind)
             const selected = node.id === selectedNodeId
             const isConnectingSource = node.id === connectingFromId
             const isConnectTarget = connectingFromId !== null && connectingFromId !== node.id
             const accent = kindAccentColor(node.kind)
             const fill = selected || isConnectingSource ? 'var(--selected)' : 'var(--card)'
-            const stroke = selected || isConnectingSource
-              ? 'var(--primary)'
-              : node.hasMissingLink
-                ? 'var(--destructive)'
-                : node.kind === 'subflow'
-                  ? 'var(--primary)'
-                  : 'var(--border)'
+            const stroke =
+              selected || isConnectingSource
+                ? 'var(--primary)'
+                : node.hasMissingLink
+                  ? 'var(--destructive)'
+                  : node.kind === 'subflow'
+                    ? 'var(--primary)'
+                    : 'var(--border)'
             const isPill = node.kind === 'start' || node.kind === 'end'
-            const clipUrl = isPill
-              ? 'url(#flow-clip-pill)'
-              : node.kind === 'decision'
-                ? 'url(#flow-clip-decision)'
-                : 'url(#flow-clip-card)'
+            const clipUrl = isPill ? 'url(#flow-clip-pill)' : node.kind === 'decision' ? 'url(#flow-clip-decision)' : 'url(#flow-clip-card)'
 
             return (
               <g
@@ -555,7 +540,7 @@ export function FlowCanvas({
                 className="cursor-pointer"
                 opacity={node.dimmed ? 0.3 : 1}
                 data-testid={`flow-node-${node.id}`}
-                onPointerDown={event => {
+                onPointerDown={(event) => {
                   event.stopPropagation()
                   dragMovedRef.current = false
                   if (connectingFromId && connectingFromId !== node.id) return
@@ -570,7 +555,7 @@ export function FlowCanvas({
                     })
                   }
                 }}
-                onClick={event => {
+                onClick={(event) => {
                   event.stopPropagation()
                   if (dragMovedRef.current) {
                     dragMovedRef.current = false
@@ -607,16 +592,7 @@ export function FlowCanvas({
                 )}
 
                 {node.kind === 'end' && (
-                  <rect
-                    x={4}
-                    y={4}
-                    width={w - 8}
-                    height={h - 8}
-                    rx={(h - 8) / 2}
-                    fill="none"
-                    stroke="var(--border)"
-                    strokeWidth={1}
-                  />
+                  <rect x={4} y={4} width={w - 8} height={h - 8} rx={(h - 8) / 2} fill="none" stroke="var(--border)" strokeWidth={1} />
                 )}
 
                 {node.kind === 'subflow' && (
@@ -638,14 +614,7 @@ export function FlowCanvas({
                   <circle cx={isPill ? 18 : 16} cy={isPill ? h / 2 : 19} r={4} fill={accent} />
 
                   {isPill ? (
-                    <text
-                      x={28}
-                      y={h / 2}
-                      dominantBaseline="central"
-                      fontSize={13}
-                      fontWeight={500}
-                      fill="var(--foreground)"
-                    >
+                    <text x={28} y={h / 2} dominantBaseline="central" fontSize={13} fontWeight={500} fill="var(--foreground)">
                       {truncate(node.label, 18)}
                     </text>
                   ) : (
@@ -663,12 +632,7 @@ export function FlowCanvas({
                         {node.kind === 'subflow' ? `${truncate(node.label, 21)} ↗` : truncate(node.label, 23)}
                       </text>
                       {node.meta && (
-                        <text
-                          x={14}
-                          y={63}
-                          fontSize={11}
-                          fill={node.hasMissingLink ? 'var(--destructive)' : 'var(--muted-foreground)'}
-                        >
+                        <text x={14} y={63} fontSize={11} fill={node.hasMissingLink ? 'var(--destructive)' : 'var(--muted-foreground)'}>
                           {truncate(node.meta, 26)}
                         </text>
                       )}
@@ -681,32 +645,38 @@ export function FlowCanvas({
         </g>
       </svg>
 
-      {selectedNode && renderNodeOverlay && (() => {
-        const { w, h } = nodeSize(selectedNode.kind)
-        return renderNodeOverlay(selectedNode, {
-          left: selectedNode.x * zoom + pan.x,
-          top: selectedNode.y * zoom + pan.y,
-          width: w * zoom,
-          height: h * zoom,
-          canvasWidth: canvasSize.width,
-          canvasHeight: canvasSize.height,
-        })
-      })()}
+      {selectedNode &&
+        renderNodeOverlay &&
+        (() => {
+          const { w, h } = nodeSize(selectedNode.kind)
+          return renderNodeOverlay(selectedNode, {
+            left: selectedNode.x * zoom + pan.x,
+            top: selectedNode.y * zoom + pan.y,
+            width: w * zoom,
+            height: h * zoom,
+            canvasWidth: canvasSize.width,
+            canvasHeight: canvasSize.height,
+          })
+        })()}
 
-      {selectedEdge && selectedEdgeSource && selectedEdgeTarget && renderEdgeOverlay && (() => {
-        const { midX, midY } = routeEdge(selectedEdgeSource, selectedEdgeTarget)
-        return renderEdgeOverlay(selectedEdge, {
-          x: midX * zoom + pan.x,
-          y: midY * zoom + pan.y,
-          canvasWidth: canvasSize.width,
-          canvasHeight: canvasSize.height,
-        })
-      })()}
+      {selectedEdge &&
+        selectedEdgeSource &&
+        selectedEdgeTarget &&
+        renderEdgeOverlay &&
+        (() => {
+          const { midX, midY } = routeEdge(selectedEdgeSource, selectedEdgeTarget)
+          return renderEdgeOverlay(selectedEdge, {
+            x: midX * zoom + pan.x,
+            y: midY * zoom + pan.y,
+            canvasWidth: canvasSize.width,
+            canvasHeight: canvasSize.height,
+          })
+        })()}
 
       {bottomDock && (
         <div
           className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3"
-          onPointerDown={event => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
         >
           <div className="pointer-events-auto">{bottomDock}</div>
         </div>

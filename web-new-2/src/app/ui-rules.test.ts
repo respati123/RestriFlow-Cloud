@@ -29,6 +29,8 @@ const USE_EFFECT_ALLOWED_FILES = new Set([
   resolve('src/features/portal/hooks/use-portal-realtime.ts'),
   resolve('src/features/portal/hooks/use-project-shortcuts.ts'),
   resolve('src/features/portal/hooks/use-auto-accept-invite.ts'),
+  resolve('src/features/stitchkit/hooks/use-stitchkit-doc.ts'),
+  resolve('src/features/stitchkit/hooks/use-editor-shortcuts.ts'),
 ])
 
 function parse(file: string) {
