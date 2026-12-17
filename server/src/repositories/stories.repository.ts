@@ -92,9 +92,9 @@ export async function countDesigns(db: SQL, storyId: string): Promise<number> {
 
 // The API docs as they are on main. With branches on, the workspace head no longer moves, so the tree is the main head.
 export async function findHeadSnapshot(db: SQL, workspaceId: string): Promise<unknown> {
-  const [mode] = await db`SELECT EXISTS (SELECT 1 FROM collection_branches WHERE workspace_id = ${workspaceId}) AS "usesBranches"`
+  const [mode] = await db`SELECT EXISTS (SELECT 1 FROM collection_branches WHERE workspace_id = ${workspaceId} AND collection_key IS NULL) AS "usesBranches"`
   if (mode.usesBranches) {
-    const [main]: Array<{ snapshot: unknown }> = await db`SELECT c.snapshot FROM collection_branches b JOIN commits c ON c.id = b.head_commit_id AND c.workspace_id = b.workspace_id WHERE b.workspace_id = ${workspaceId} AND b.name = 'main' AND b.deleted_at IS NULL`
+    const [main]: Array<{ snapshot: unknown }> = await db`SELECT c.snapshot FROM collection_branches b JOIN commits c ON c.id = b.head_commit_id AND c.workspace_id = b.workspace_id WHERE b.workspace_id = ${workspaceId} AND b.collection_key IS NULL AND b.name = 'main' AND b.deleted_at IS NULL`
     return { tree: main ? parseSnapshot(parseJson<unknown>(main.snapshot, [])).tree : [] }
   }
   const [row] = await db`SELECT c.snapshot FROM workspaces w JOIN commits c ON c.id = w.head_commit_id AND c.workspace_id = w.id WHERE w.id = ${workspaceId}`

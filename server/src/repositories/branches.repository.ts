@@ -40,23 +40,23 @@ function toRecord(row: BranchRow): BranchRecord {
 }
 
 export async function listBranches(db: SQL, workspaceId: string): Promise<BranchRecord[]> {
-  const rows: BranchRow[] = await db`SELECT id, workspace_id AS "workspaceId", name, description, head_commit_id AS "headCommitId", base_commit_id AS "baseCommitId", created_by AS "createdBy", created_at AS "createdAt", merged_at AS "mergedAt" FROM collection_branches WHERE workspace_id = ${workspaceId} AND deleted_at IS NULL ORDER BY created_at, id`
+  const rows: BranchRow[] = await db`SELECT id, workspace_id AS "workspaceId", name, description, head_commit_id AS "headCommitId", base_commit_id AS "baseCommitId", created_by AS "createdBy", created_at AS "createdAt", merged_at AS "mergedAt" FROM collection_branches WHERE workspace_id = ${workspaceId} AND collection_key IS NULL AND deleted_at IS NULL ORDER BY created_at, id`
   return rows.map(toRecord)
 }
 
 export async function countBranches(db: SQL, workspaceId: string): Promise<number> {
-  const [row] = await db`SELECT COUNT(*)::int AS total FROM collection_branches WHERE workspace_id = ${workspaceId}`
+  const [row] = await db`SELECT COUNT(*)::int AS total FROM collection_branches WHERE workspace_id = ${workspaceId} AND collection_key IS NULL`
   return Number(row.total)
 }
 
 export async function findBranch(db: SQL, workspaceId: string, branchId: string): Promise<BranchRecord | undefined> {
-  const [row]: BranchRow[] = await db`SELECT id, workspace_id AS "workspaceId", name, description, head_commit_id AS "headCommitId", base_commit_id AS "baseCommitId", created_by AS "createdBy", created_at AS "createdAt", merged_at AS "mergedAt" FROM collection_branches WHERE workspace_id = ${workspaceId} AND id = ${branchId} AND deleted_at IS NULL`
+  const [row]: BranchRow[] = await db`SELECT id, workspace_id AS "workspaceId", name, description, head_commit_id AS "headCommitId", base_commit_id AS "baseCommitId", created_by AS "createdBy", created_at AS "createdAt", merged_at AS "mergedAt" FROM collection_branches WHERE workspace_id = ${workspaceId} AND id = ${branchId} AND collection_key IS NULL AND deleted_at IS NULL`
   return row ? toRecord(row) : undefined
 }
 
 // Locks the branch row, so two pushes to the same branch cannot both advance its head.
 export async function lockBranch(db: SQL, workspaceId: string, branchId: string): Promise<BranchRecord | undefined> {
-  const [row]: BranchRow[] = await db`SELECT id, workspace_id AS "workspaceId", name, description, head_commit_id AS "headCommitId", base_commit_id AS "baseCommitId", created_by AS "createdBy", created_at AS "createdAt", merged_at AS "mergedAt" FROM collection_branches WHERE workspace_id = ${workspaceId} AND id = ${branchId} AND deleted_at IS NULL FOR UPDATE`
+  const [row]: BranchRow[] = await db`SELECT id, workspace_id AS "workspaceId", name, description, head_commit_id AS "headCommitId", base_commit_id AS "baseCommitId", created_by AS "createdBy", created_at AS "createdAt", merged_at AS "mergedAt" FROM collection_branches WHERE workspace_id = ${workspaceId} AND id = ${branchId} AND collection_key IS NULL AND deleted_at IS NULL FOR UPDATE`
   return row ? toRecord(row) : undefined
 }
 
@@ -77,6 +77,6 @@ export async function closeBranch(db: SQL, branchId: string): Promise<void> {
 
 // Deletes one branch. Its commits stay in the database.
 export async function softDeleteBranch(db: SQL, workspaceId: string, branchId: string): Promise<number> {
-  const rows = await db`UPDATE collection_branches SET deleted_at = now() WHERE workspace_id = ${workspaceId} AND id = ${branchId} AND deleted_at IS NULL RETURNING id`
+  const rows = await db`UPDATE collection_branches SET deleted_at = now() WHERE workspace_id = ${workspaceId} AND id = ${branchId} AND collection_key IS NULL AND deleted_at IS NULL RETURNING id`
   return rows.length
 }
