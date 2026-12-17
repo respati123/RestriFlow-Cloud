@@ -72,13 +72,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify both images exist in GHCR
+      - name: Verify the images exist in GHCR
+        env:
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
         run: |
-          for name in api web; do
-            ref="ghcr.io/${OWNER}/restriflow-cloud-${name}:${IMAGE_TAG}"
+          # restri-ui is released from its own repository, so its tag comes from PRODUCTION_ENV.
+          restri_ui_tag=$(printf '%s\n' "$PRODUCTION_ENV" | sed -n 's/^RESTRI_UI_TAG=//p' | head -n 1 | tr -d "\"'")
+          if ! printf '%s' "$restri_ui_tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Set RESTRI_UI_TAG in PRODUCTION_ENV to a restri-ui release tag such as v0.1.0."; exit 1
+          fi
+          for ref in "ghcr.io/${OWNER}/restriflow-cloud-api:${IMAGE_TAG}" "ghcr.io/${OWNER}/restriflow-cloud-web:${IMAGE_TAG}" "ghcr.io/${OWNER}/restriflow-restri-ui:${restri_ui_tag}"; do
             if ! docker manifest inspect "$ref" >/dev/null 2>&1; then
               echo "Image not found in GHCR: $ref"
-              echo "Push the tag ${IMAGE_TAG} first, and wait for its build to finish."
+              echo "Push the tag first, and wait for its build to finish."
               exit 1
             fi
           done
@@ -104,7 +110,7 @@ jobs:
           fi
           umask 077
           printf '%s\n' "$PRODUCTION_ENV" > "$RUNNER_TEMP/production.env"
-          for name in POSTGRES_PASSWORD CLOUD_WEB_PORT API_PORT PUBLIC_WEB_URL CORS_ORIGINS LOG_LEVEL DB_POOL_MAX DB_STATEMENT_TIMEOUT_MS SMTP_HOST SMTP_PORT SMTP_SECURE SMTP_USER SMTP_PASSWORD SMTP_FROM OIDC_SIGNING_KEY_B64 OIDC_SIGNING_KEY_ID DBDESIGN_URL STITCHKIT_URL; do
+          for name in POSTGRES_PASSWORD CLOUD_WEB_PORT API_PORT PUBLIC_WEB_URL CORS_ORIGINS LOG_LEVEL DB_POOL_MAX DB_STATEMENT_TIMEOUT_MS SMTP_HOST SMTP_PORT SMTP_SECURE SMTP_USER SMTP_PASSWORD SMTP_FROM OIDC_SIGNING_KEY_B64 OIDC_SIGNING_KEY_ID DBDESIGN_URL STITCHKIT_URL RESTRI_UI_TAG RESTRI_UI_POSTGRES_PASSWORD; do
             if ! grep -q "^${name}=" "$RUNNER_TEMP/production.env"; then
               echo "PRODUCTION_ENV is missing ${name}."; exit 1
             fi
@@ -125,14 +131,18 @@ jobs:
           smtp_user=$(extract_value SMTP_USER)
           smtp_password=$(extract_value SMTP_PASSWORD)
           oidc_signing_key=$(extract_value OIDC_SIGNING_KEY_B64)
+          restri_ui_password=$(extract_value RESTRI_UI_POSTGRES_PASSWORD)
           printf '%s' "$postgres_password" > "$RUNNER_TEMP/production-secrets/postgres_password"
           printf '%s' "$smtp_user" > "$RUNNER_TEMP/production-secrets/smtp_user"
           printf '%s' "$smtp_password" > "$RUNNER_TEMP/production-secrets/smtp_password"
           printf '%s' "$oidc_signing_key" > "$RUNNER_TEMP/production-secrets/oidc_signing_key_b64"
           DATABASE_URL=$(POSTGRES_PASSWORD="$postgres_password" node -e 'process.stdout.write("postgres://apidocs:" + encodeURIComponent(process.env.POSTGRES_PASSWORD) + "@postgres:5432/apidocs")')
           printf '%s' "$DATABASE_URL" > "$RUNNER_TEMP/production-secrets/database_url"
+          printf '%s' "$restri_ui_password" > "$RUNNER_TEMP/production-secrets/restri_ui_postgres_password"
+          restri_ui_database_url=$(RESTRI_UI_POSTGRES_PASSWORD="$restri_ui_password" node -e 'process.stdout.write("postgres://restri_ui:" + encodeURIComponent(process.env.RESTRI_UI_POSTGRES_PASSWORD) + "@restri-ui-db:5432/restri_ui")')
+          printf '%s' "$restri_ui_database_url" > "$RUNNER_TEMP/production-secrets/restri_ui_database_url"
           chmod 444 "$RUNNER_TEMP"/production-secrets/*
-          grep -vE '^(POSTGRES_PASSWORD|DATABASE_URL|SMTP_USER|SMTP_PASSWORD|OIDC_SIGNING_KEY_B64)=' "$RUNNER_TEMP/production.env" > "$RUNNER_TEMP/compose.env"
+          grep -vE '^(POSTGRES_PASSWORD|RESTRI_UI_POSTGRES_PASSWORD|DATABASE_URL|SMTP_USER|SMTP_PASSWORD|OIDC_SIGNING_KEY_B64)=' "$RUNNER_TEMP/production.env" > "$RUNNER_TEMP/compose.env"
 
           # Hash config and secrets so Swarm triggers a rolling update even when re-deploying the same image tag.
           config_hash=$(LC_ALL=C sha256sum "$RUNNER_TEMP/compose.env" "$RUNNER_TEMP"/production-secrets/* | sha256sum | cut -c1-12)
@@ -184,6 +194,25 @@ jobs:
           echo "Backup verified: $backup_file"
           REMOTE
 
+      - name: Pre-deploy restri-ui PostgreSQL backup
+        run: |
+          "$RUNNER_TEMP/vps" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          db_cid=$(docker ps --filter "label=com.docker.stack.namespace=api-docs-cloud" --filter "name=restri-ui-db" -q | head -n 1 || true)
+          if [ -z "$db_cid" ]; then
+            echo "No running restri-ui database found (first deploy?); skipping its backup."
+            exit 0
+          fi
+          mkdir -p "$HOME/api-docs-cloud/backups"
+          chmod 700 "$HOME/api-docs-cloud/backups"
+          backup_file="$HOME/api-docs-cloud/backups/restri-ui-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+          docker exec "$db_cid" pg_dump -U restri_ui restri_ui | gzip > "$backup_file"
+          chmod 600 "$backup_file"
+          gzip -t "$backup_file"
+          ls -1t "$HOME/api-docs-cloud/backups"/restri-ui-*.sql.gz | tail -n +8 | xargs -r rm -f
+          echo "Backup verified: $backup_file"
+          REMOTE
+
       - name: Deploy Docker Swarm stack with zero-downtime
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -221,13 +250,14 @@ jobs:
 
           dump_failure() {
             docker stack services api-docs-cloud || true
-            docker service ps --no-trunc api-docs-cloud_api api-docs-cloud_web || true
+            docker service ps --no-trunc api-docs-cloud_api api-docs-cloud_web api-docs-cloud_restri-ui || true
             for cid in $(docker ps -a --filter "label=com.docker.stack.namespace=api-docs-cloud" --filter "status=exited" -q | head -n 4); do
               echo "--- logs for exited container $cid ---"
               docker logs --tail=40 "$cid" || true
             done
             docker service logs --tail=60 api-docs-cloud_api || true
             docker service logs --tail=60 api-docs-cloud_web || true
+            docker service logs --tail=60 api-docs-cloud_restri-ui || true
           }
 
           if ! docker stack deploy --with-registry-auth --detach=false --prune --resolve-image changed -c docker-stack.prod.yml api-docs-cloud; then
@@ -237,8 +267,10 @@ jobs:
           fi
 
           # Docker Swarm exits 0 after an automatic rollback, so verify both app services actually converged on IMAGE_TAG.
-          for svc_short in api web; do
+          for svc_short in api web restri-ui; do
             svc="api-docs-cloud_${svc_short}"
+            want_tag="$IMAGE_TAG"
+            [ "$svc_short" = "restri-ui" ] && want_tag="$RESTRI_UI_TAG"
             update_state=$(docker service inspect "$svc" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}')
             spec_image=$(docker service inspect "$svc" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
             case "$update_state" in
@@ -249,9 +281,9 @@ jobs:
                 ;;
             esac
             case "$spec_image" in
-              *":${IMAGE_TAG}"|*":${IMAGE_TAG}@"*) ;;
+              *":${want_tag}"|*":${want_tag}@"*) ;;
               *)
-                echo "ERROR: ${svc} is on ${spec_image}, expected tag ${IMAGE_TAG}."
+                echo "ERROR: ${svc} is on ${spec_image}, expected tag ${want_tag}."
                 dump_failure
                 exit 1
                 ;;
