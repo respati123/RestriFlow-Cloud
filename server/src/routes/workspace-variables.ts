@@ -6,7 +6,7 @@ import { ok } from '@/lib/http'
 import { validateWorkspaceVariables } from '@/lib/validation'
 import { getWorkspaceVariables, putWorkspaceVariables } from '@/services/workspace-variables'
 
-// Workspace variables, read and written as one unit with a revision. They are independent of the collection branches.
+// Workspace variables, read and written as one unit with a revision. They are independent of branches.
 export async function handleWorkspaceVariables(
   ctx: AppContext,
   request: Request,

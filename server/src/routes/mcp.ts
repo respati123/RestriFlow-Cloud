@@ -12,7 +12,7 @@ import { findMcpReplay, releaseMcpReplay, reserveMcpReplay, saveMcpReplay } from
 import { bearerToken } from '@/services/auth'
 import { findAppLink, type AppName } from '@/repositories/app-links.repository'
 import { appRolesOf } from '@/services/app-access'
-import { appActorOf, APPS } from '@/services/app-integrations'
+import { appActorOf, APPS, stitchkitActorOf } from '@/services/app-integrations'
 import { broadcastPlanningChange, type PlanningScope } from '@/services/events'
 import { type AudienceTarget, commentTarget, planningAudience } from '@/services/planning-audience'
 import { addMcpChecklistItem, listMcpIssues, commentMcpIssue, draftMcpIssue, getMcpActiveSprint, guideIsFresh, listMcpBacklog, readMcpGuide, readMcpIssue, setMcpChecklistItemDone, updateMcpSubtaskStatus, writeMcpStoryDetails } from '@/services/mcp-access'
@@ -78,6 +78,7 @@ import {
   saveMcpTicketPlan,
 } from '@/services/mcp-standard'
 import { attachMcpDesign, linkMcpContract, linkMcpDataModel, requireAppWorkspace, readMcpStory, writeMcpTestCase } from '@/services/mcp-access'
+import { applyApiChanges, applyApiMerge, createApiBranch, deleteApiBranch, enableApiBranches, listApiBranches, previewApiChanges, previewApiMerge, pullApiBranch, pushApiBranch, readApiRequest } from '@/services/mcp-api-branches'
 import { authenticateMcpKey, commentMcpPlanning, draftMcpItem, draftMcpPrd, draftMcpTask, listMcpPlanning, listMcpWorkspaces, uploadMcpBrd } from '@/services/mcp-access'
 import { listMcpDocuments, readMcpReadableDocument } from '@/services/mcp-access'
 import { createMcpApiFolder } from '@/services/mcp-api-folders'
@@ -197,7 +198,7 @@ const REPLAYABLE = new Set<McpTool>([
   'epic_ui_design_attach',
 ])
 // story_write_details replaces the Definition of Done. Setting a status or a done flag twice changes nothing more.
-const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete'])
+const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete', 'api_branch_delete'])
 const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish'])
 
 type RpcRequest = { id?: string | number | null; method?: string; params?: unknown }
@@ -209,6 +210,9 @@ const workspaceId = { type: 'string', description: 'Workspace id from workspaces
 const commentBody = { type: 'string', description: 'The comment. Write @handle to mention a member; find handles with team_members_list.' }
 const parentId = { type: 'string', description: 'Id of the comment you answer, from discussion_read. Leave out to start a new thread.' }
 const clientRequestId = { type: 'string', maxLength: 100, description: 'Optional id you choose for this write. Send the same id when you retry after a timeout, and the first result comes back instead of a second copy.' }
+const maxBranchDescription = 500
+const apiOperations = { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', description: 'One change, with an action field such as create_request.' } }
+const apiMergeChoices = { type: 'object', additionalProperties: { type: 'string', enum: ['branch', 'main'] }, description: 'Optional. For a conflicting request id, "branch" or "main" overrides the default, which keeps the newer change.' }
 
 const ticketProperties = {
   role: { type: 'string', enum: ['backend', 'frontend', 'mobile', 'qa', 'ui_ux'], description: 'The role of the ticket. It gives the ticket its code, such as AUTH-001-BE-2.' },
@@ -374,21 +378,116 @@ const tools: Record<McpTool, ToolDefinition> = {
   ),
   api_requests_search: inWorkspace(
     'Search API requests',
-    { query: { type: 'string', description: 'Text found in the request name, url, or folder. Leave out to list the first 50.' }, method: { type: 'string', description: 'Only requests of this HTTP method, for example GET or POST.' } },
+    {
+      query: { type: 'string', description: 'Text found in the request name, url, or folder. Leave out to list the first 50.' },
+      method: { type: 'string', description: 'Only requests of this HTTP method, for example GET or POST.' },
+      branchId: { type: 'string', description: 'Search a branch instead of main. Leave out for main. Ids come from api_branch_list.' },
+    },
     [],
-    'Search the requests of the workspace API docs. Returns the id, name, method, url, path, folder, and folderId of each match, up to 50. Use the id with story_link_api_contract, and the folderId as parentId of api_folder_create.',
-    (db, p, a) => searchMcpApiRequests(db, p, a.workspaceId, { query: a.query, method: a.method }),
+    'Search the requests of the workspace API docs on main, or on a branch when branchId is given. Returns the id, name, method, url, path, folder, and folderId of each match, up to 50. Use the id with story_link_api_contract, and the folderId as parentId of api_folder_create or of a create_request change.',
+    (db, p, a) => searchMcpApiRequests(db, p, a.workspaceId, { query: a.query, method: a.method, branchId: a.branchId }),
   ),
   api_folder_create: inWorkspace(
     'Create a folder in the API docs',
     {
       name: { type: 'string', maxLength: 160, description: 'Folder name, for example Billing.' },
       parentId: { type: 'string', description: 'Id of the folder to put it in, from the folder ids of api_requests_search results. Leave out for the top level.' },
+      branchId: { type: 'string', description: 'The branch to write to. Required once branches are on; read the ids with api_branch_list.' },
       clientRequestId,
     },
     ['name'],
-    'Add an empty folder to the workspace API docs, at the top level or inside another folder. It is saved as a new version of the API docs, and the desktop app gets it on its next pull. Workspace owners and editors only.',
-    (_db, p, a, ctx) => createMcpApiFolder(ctx, p, a.workspaceId, { name: a.name, parentId: a.parentId }),
+    'Add an empty folder to the workspace API docs, at the top level or inside another folder. Without branches it is saved on main, and the desktop app gets it on its next pull. Once branches are on, it waits as a bundle on the branch given until api_branch_push commits it, and reaches main through api_merge_apply. Workspace owners and editors only; with a branch, also the backend or tech lead discipline.',
+    (_db, p, a, ctx) => createMcpApiFolder(ctx, p, a.workspaceId, { name: a.name, parentId: a.parentId, branchId: a.branchId }),
+  ),
+  api_branch_enable: inWorkspace(
+    'Turn on API docs branches',
+    { confirm: { type: 'boolean', description: 'Must be true. Branches cannot be turned off again.' } },
+    [],
+    'Turn on branches for the workspace API docs, like git: main holds the current API docs, and each branch is a copy of the whole workspace that can be changed and merged into main. Only the owner can do it. It cannot be undone, and desktop apps that are older than the branch version stop syncing this workspace. Send confirm: true only after the owner agreed.',
+    (db, p, a) => enableApiBranches(db, p, a.workspaceId, a),
+  ),
+  api_branch_create: inWorkspace(
+    'Create an API docs branch',
+    {
+      name: { type: 'string', maxLength: 60, description: 'Branch name, for example login-otp. Main is reserved.' },
+      description: { type: 'string', maxLength: maxBranchDescription, description: 'What the branch changes and why, in a sentence or two.' },
+      fromBranchId: { type: 'string', description: 'Branch to start from. Leave out to start from main.' },
+    },
+    ['name'],
+    'Open a branch of the workspace API docs, made from main or from another open branch. The branch behaves like a pull request: change it with api_changes_apply, check it with api_merge_preview, and merge it with api_merge_apply. Owner, or an editor with the backend or tech lead discipline.',
+    (db, p, a) => createApiBranch(db, p, a.workspaceId, a),
+  ),
+  api_branch_list: inWorkspace(
+    'List API docs branches',
+    {},
+    [],
+    'List the branches of the workspace API docs with their name, description, head, base, and whether they are merged. Main is listed too.',
+    (db, p, a) => listApiBranches(db, p, a.workspaceId, a),
+  ),
+  api_branch_delete: inWorkspace(
+    'Delete an API docs branch',
+    { branchId: text, confirm: { type: 'boolean', description: 'Must be true. The branch and its changes are no longer listed.' } },
+    ['branchId'],
+    'Delete one branch that is not merged yet. Main cannot be deleted. The history stays in the database but no tool or page shows it. Owner, or an editor with the backend or tech lead discipline. Send confirm: true only after the person agreed.',
+    (db, p, a) => deleteApiBranch(db, p, a.workspaceId, a),
+  ),
+  api_request_read: inWorkspace(
+    'Read an API request',
+    { requestId: { type: 'string', description: 'The request id from api_requests_search.' }, branchId: { type: 'string', description: 'Read it on a branch instead of main.' } },
+    ['requestId'],
+    'Read one request of the API docs as it is on main, or on the branch given. Literal secrets are masked as <redacted>. Write {{variable}} references instead of secrets when you change a request.',
+    (db, p, a) => readApiRequest(db, p, a.workspaceId, a),
+  ),
+  api_changes_preview: inWorkspace(
+    'Preview changes to a branch',
+    { branchId: text, operations: apiOperations },
+    ['branchId', 'operations'],
+    'Show what a list of changes would do to a branch, without saving anything. Each change is one of: create_folder (parentId, name, optional ref), create_request (parentId, request), update_request (requestId, patch), rename_folder (folderId, name), move_node (nodeId, parentId, index), deprecate_request (requestId, deprecated, reason), delete_node (nodeId). Requests take the fields name, method, url, body, headers, params, auth, documentation, responses, and deprecated. Scripts cannot be written. A secret must be a {{variable}} reference. A folder with a ref can be the parentId of a later change in the same list. Up to 100 changes.',
+    (db, p, a) => previewApiChanges(db, p, a.workspaceId, a),
+  ),
+  api_changes_apply: inWorkspace(
+    'Keep changes on a branch as a waiting bundle',
+    {
+      branchId: text,
+      operations: apiOperations,
+      expectedHeadCommitId: { type: ['string', 'null'], description: 'The headCommitId of the preview you show the person. The change is refused if the branch has moved since.' },
+    },
+    ['branchId', 'operations'],
+    'Keep the changes on a branch as one waiting bundle, after the person agreed to the preview. Nothing is committed here: call api_branch_push when the person asks for a commit. Owner, or an editor with the backend or tech lead discipline.',
+    (db, p, a) => applyApiChanges(db, p, a.workspaceId, a),
+  ),
+  api_branch_pull: inWorkspace(
+    'Read an API docs branch and its waiting changes',
+    { branchId: text },
+    ['branchId'],
+    'Read the head of a branch of the workspace API docs, its tree, and the changes that wait for a commit. Nothing is written. Read it before you change the branch, and pass headCommitId to api_branch_push.',
+    (db, p, a) => pullApiBranch(db, p, a.workspaceId, a),
+  ),
+  api_branch_push: inWorkspace(
+    'Commit the waiting changes of an API docs branch',
+    { branchId: text, expectedHeadCommitId: { type: ['string', 'null'], description: 'The headCommitId you read with api_branch_pull. The commit is refused if the branch has moved since.' } },
+    ['branchId'],
+    'Commit the changes waiting on a branch, one commit per change, oldest first. Only call it when the person asks for a commit. Desktop apps pull the commit after that. Owner, or an editor with the backend or tech lead discipline.',
+    (db, p, a, ctx) => pushApiBranch(db, p, a.workspaceId, ctx, a),
+  ),
+  api_merge_preview: inWorkspace(
+    'Preview a branch merge',
+    { branchId: text, choices: apiMergeChoices },
+    ['branchId'],
+    'Show what merging a branch into main would change, and the requests changed on both sides (conflicts). Each conflict already names its winner: the newer change. Pass choices only to override a winner. Returns mainHeadCommitId and branchHeadCommitId to pass to api_merge_apply.',
+    (db, p, a) => previewApiMerge(db, p, a.workspaceId, a),
+  ),
+  api_merge_apply: inWorkspace(
+    'Merge a branch into main',
+    {
+      branchId: text,
+      mainHeadCommitId: { type: ['string', 'null'], description: 'mainHeadCommitId from api_merge_preview.' },
+      branchHeadCommitId: { type: ['string', 'null'], description: 'branchHeadCommitId from api_merge_preview.' },
+      choices: apiMergeChoices,
+    },
+    ['branchId', 'mainHeadCommitId', 'branchHeadCommitId'],
+    'Merge a branch into main after the person agreed to the preview of the same heads, then close the branch. Refused when main or the branch moved since the preview. A conflict needs no choice: the newer change is kept unless choices override it. Owner, or an editor with the backend or tech lead discipline.',
+    (db, p, a, ctx) => applyApiMerge(db, p, a.workspaceId, ctx, a),
   ),
   notifications_list: {
     title: 'List my notifications',
@@ -779,8 +878,8 @@ const tools: Record<McpTool, ToolDefinition> = {
   session_revoke: outsideWorkspace('Sign out one of your sessions', { sessionId: text }, ['sessionId'], 'Sign out one of your own sessions by its id from sessions_list. The MCP keys stay active.', (db, p, a) => account.revokeMcpSession(db, p, a.sessionId)),
   me_name_set: outsideWorkspace('Change your name', { name: text }, ['name'], 'Change the name shown for your account in every workspace.', (db, p, a) => account.setMcpMyName(db, p, a.name)),
   apps_list: inWorkspace('List the linked apps', {}, [], 'Read which DBDesign and Stitchkit projects this workspace is linked to, and whether you can use them.', (_db, p, a, ctx) => account.listMcpLinkedApps(ctx, p, a.workspaceId)),
-  app_projects_available: inWorkspace('List app projects to link', { app: { type: 'string', enum: ['dbdesign', 'stitchkit'] } }, ['app'], 'List projects of DBDesign or Stitchkit that are not linked to this workspace yet (owner only).', (_db, p, a, ctx) => account.listMcpAvailableAppProjects(ctx, p, a.workspaceId, a.app)),
-  app_project_link: inWorkspace('Link an app project', { app: { type: 'string', enum: ['dbdesign', 'stitchkit'] }, appProjectId: text }, ['app', 'appProjectId'], 'Link a DBDesign or Stitchkit project to this workspace (owner only). The project must be one your app account can open.', (_db, p, a, ctx) => account.linkMcpAppProject(ctx, p, a.workspaceId, a)),
+  app_projects_available: inWorkspace('List app projects to link', { app: { type: 'string', enum: ['dbdesign'] } }, ['app'], 'List DBDesign projects that are not linked to this workspace yet (owner only). Stitchkit projects belong to their workspace and are never linked.', (_db, p, a, ctx) => account.listMcpAvailableAppProjects(ctx, p, a.workspaceId, a.app)),
+  app_project_link: inWorkspace('Link an app project', { app: { type: 'string', enum: ['dbdesign'] }, appProjectId: text }, ['app', 'appProjectId'], 'Link a DBDesign project to this workspace (owner only). The project must be one your app account can open.', (_db, p, a, ctx) => account.linkMcpAppProject(ctx, p, a.workspaceId, a)),
   app_project_unlink: inWorkspace('Unlink an app project', { linkId: text }, ['linkId'], 'Remove a link between this workspace and an app project (owner only). The app project itself is kept.', (_db, p, a, ctx) => account.unlinkMcpAppProject(ctx, p, a.workspaceId, a.linkId)),
   workspace_dbdesign_create: inWorkspace('Create the workspace DBDesign project', { name: text }, ['name'], 'Create a DBDesign project for this workspace and link it (owner only).', (_db, p, a, ctx) => account.createMcpDbdesignWorkspace(ctx, p, a.workspaceId, a.name)),
   workspace_dbdesign_trash: inWorkspace('Move the workspace DBDesign project to trash', {}, [], 'Soft delete the workspace DBDesign project (owner only). It can be restored with workspace_dbdesign_restore.', (_db, p, a, ctx) => account.setMcpDbdesignWorkspaceTrashed(ctx, p, a.workspaceId, 'workspace_dbdesign_trash')),
@@ -997,7 +1096,10 @@ export const BLOCKED_APP_TOOLS = new Set([
   'dbdesign_projects_trash',
   'dbdesign_project_invite',
   'stitchkit_create_project',
+  'stitchkit_duplicate_project',
 ])
+// Comments are open to every member who can read the app; the other Stitchkit changes need edit rights.
+const COMMENT_APP_TOOLS = new Set(['stitchkit_add_comment', 'stitchkit_reply_comment'])
 const APP_TOOLS_TTL_MS = 5 * 60_000
 type AppTool = { name: string; title?: string; description?: string; inputSchema?: { properties?: Record<string, unknown>; required?: string[] }; annotations?: Record<string, unknown> }
 const appToolCache = new Map<AppName, { at: number; tools: AppTool[] }>()
@@ -1012,7 +1114,11 @@ function appOfTool(name: string): AppName | null {
 async function appToolsOf(ctx: AppContext, app: AppName, principal: McpPrincipal): Promise<AppTool[]> {
   const cached = appToolCache.get(app)
   if (cached && Date.now() - cached.at < APP_TOOLS_TTL_MS) return cached.tools
-  const answer = await ctx.apps.mcp(app, await appActorOf(ctx.db, principal.userId), 'tools/list', {})
+  // restri-ui wants a workspace on every token. The tool list is the same in every workspace, so a workspace no one is in
+  // (portal ids are UUIDs) with the read-only member role is named here.
+  const actor = await appActorOf(ctx.db, principal.userId)
+  if (app === 'stitchkit') actor.workspace = { id: '_', role: 'member', uiUx: false }
+  const answer = await ctx.apps.mcp(app, actor, 'tools/list', {})
   const listed = (answer.result as { tools?: unknown } | undefined)?.tools
   if (answer.error || !Array.isArray(listed)) throw new AppError('APP_UNAVAILABLE')
   const tools = listed as AppTool[]
@@ -1043,7 +1149,7 @@ async function appToolList(ctx: AppContext, principal: McpPrincipal) {
       const name = `${APP_PREFIX[app]}${tool.name}`
       if (BLOCKED_APP_TOOLS.has(name)) continue
       // Changes are listed only to the members the app gives edit rights (Stitchkit: UI/UX).
-      if (!tool.annotations?.readOnlyHint && access[app] !== 'editor') continue
+      if (!tool.annotations?.readOnlyHint && !COMMENT_APP_TOOLS.has(name) && access[app] !== 'editor') continue
       listed.push({
         name,
         title: `${APP_LABEL[app]}: ${tool.title ?? tool.name}`,
@@ -1068,13 +1174,13 @@ async function callAppTool(ctx: AppContext, principal: McpPrincipal, name: strin
     if (BLOCKED_APP_TOOLS.has(name)) throw new AppError('MCP_PERMISSION_DENIED')
     const tools = await appToolsOf(ctx, app, principal)
     const readOnly = tools.find((tool) => `${APP_PREFIX[app]}${tool.name}` === name)?.annotations?.readOnlyHint === true
-    const workspaceId = await requireAppWorkspace(ctx.db, principal, app, forwarded.workspaceId, !readOnly)
-    // A tool that names a project may only touch a project linked to this workspace.
-    const link = typeof forwarded.projectId === 'string' ? await findAppLink(ctx.db, workspaceId, app, forwarded.projectId) : null
-    if (typeof forwarded.projectId === 'string' && !link) throw new AppError('APP_PROJECT_NOT_LINKED')
+    const workspaceId = await requireAppWorkspace(ctx.db, principal, app, forwarded.workspaceId, !readOnly && !COMMENT_APP_TOOLS.has(name))
+    // A DBDesign tool that names a project may only touch a project linked to this workspace. Stitchkit projects belong
+    // to one workspace in restri-ui, which refuses any id outside the workspace named in the token.
+    if (app === 'dbdesign' && typeof forwarded.projectId === 'string' && !(await findAppLink(ctx.db, workspaceId, app, forwarded.projectId))) throw new AppError('APP_PROJECT_NOT_LINKED')
     delete forwarded.workspaceId
     // DBDesign members come from the workspace roles, so the member's own account is the actor.
-    const actor = await appActorOf(ctx.db, principal.userId)
+    const actor = app === 'stitchkit' ? await stitchkitActorOf(ctx.db, principal.userId, workspaceId) : await appActorOf(ctx.db, principal.userId)
     const answer = await ctx.apps.mcp(app, actor, 'tools/call', { name: name.slice(APP_PREFIX[app].length), arguments: forwarded })
     if (answer.error) return textResult({ code: 'APP_TOOL_FAILED', error: answer.error.message }, true)
     return answer.result

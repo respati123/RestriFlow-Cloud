@@ -35,7 +35,8 @@ function mcpRequest(app: AppName, method: string, params: unknown): { headers: R
 
 // Calls DBDesign and Stitchkit for a member. Each request carries a 60-second service token for that member and that app,
 // so the app applies the member's own access. An app without an address, or a portal without OIDC keys, is not enabled.
-export function createAppsClient(options: { apps: Record<AppName, string | null>; keys: OidcKeys | null; fetchFn?: typeof fetch }) {
+// The Stitchkit editor lives in the portal (restri-ui has no pages), so its links open the portal's Design › UI.
+export function createAppsClient(options: { apps: Record<AppName, string | null>; keys: OidcKeys | null; portalUrl?: string; fetchFn?: typeof fetch }) {
   const fetchFn = options.fetchFn ?? fetch
 
   function baseOf(app: AppName): string {
@@ -78,27 +79,29 @@ export function createAppsClient(options: { apps: Record<AppName, string | null>
     },
 
     // Passes one request to the app for a member and returns the app's own status and body. The portal adds the service token only.
-    async forward(app: AppName, actor: OidcUser, method: string, path: string, body?: string): Promise<Response> {
+    // A stream (Stitchkit's live events) has no time limit; it ends when the browser leaves (signal) or the app closes it.
+    async forward(app: AppName, actor: OidcUser, method: string, path: string, body?: string | ArrayBuffer, extra: { contentType?: string; stream?: boolean; signal?: AbortSignal } = {}): Promise<Response> {
       const base = baseOf(app)
       const token = await (options.keys as OidcKeys).signServiceToken({ user: actor, audience: app })
       try {
         return await fetchFn(`${base}${path}`, {
           method,
-          headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+          headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': extra.contentType ?? 'application/json' }) },
           body,
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: extra.stream ? extra.signal : AbortSignal.timeout(TIMEOUT_MS),
         })
       } catch {
         throw new AppError('APP_UNAVAILABLE')
       }
     },
 
-    // Where the browser opens a project, or a screen inside a Stitchkit project.
-    openUrl(app: AppName, projectId: string, screenId?: string): string | null {
+    // Where the browser opens a project, or a screen inside a Stitchkit project (the portal's Design › UI of that workspace).
+    openUrl(app: AppName, projectId: string, at: { workspaceId?: string; screenId?: string } = {}): string | null {
       const base = options.apps[app]
       if (!base) return null
       if (app === 'dbdesign') return `${base}/project/${encodeURIComponent(projectId)}`
-      return `${base}/p/${encodeURIComponent(projectId)}${screenId ? `?screen=${encodeURIComponent(screenId)}` : ''}`
+      if (!options.portalUrl || !at.workspaceId) return null
+      return `${options.portalUrl}/w/${encodeURIComponent(at.workspaceId)}/design/ui/${encodeURIComponent(projectId)}${at.screenId ? `?screen=${encodeURIComponent(at.screenId)}` : ''}`
     },
 
     // Projects the member can open in the app. DBDesign answers { projects }, Stitchkit a plain list.

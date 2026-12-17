@@ -9,6 +9,7 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.json ./
 RUN bun install --production --frozen-lockfile
 COPY src ./src
+COPY shared ./shared
 COPY migrations ./migrations
 
 ENV PORT=3001

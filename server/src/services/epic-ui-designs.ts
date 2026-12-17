@@ -75,3 +75,16 @@ export async function approveEpicUiDesign(db: SQL, scope: IssueScope, actor: Act
   })
   return designsOf(db, scope, actor, epic.id)
 }
+
+// Moving to the portal's Stitchkit leaves approved epics pointing at screens of the old host. Their approval is dropped so UI/UX
+// attaches the screens again and the PM approves again. Without apply it only lists the epics.
+export async function markLegacyUiDesignsStale(db: SQL, legacyHost: string, options: { apply: boolean }): Promise<Array<{ id: string; title: string }>> {
+  const host = legacyHost.trim().toLowerCase()
+  if (!/^[a-z0-9.-]+(:\d+)?$/.test(host)) throw new Error('Pass a host such as stitchkit.example.com, without https://.')
+  const epics: Array<{ id: string; title: string }> = await db`
+    SELECT DISTINCT i.id, i.title FROM issues i JOIN story_designs d ON d.story_id = i.id
+    WHERE i.type = 'epic' AND i.design_approved_at IS NOT NULL
+      AND lower(substring(d.url from '^https?://([^/?#]+)')) = ${host}`
+  if (options.apply) for (const epic of epics) await setEpicUiDesignApproval(db, epic.id, null)
+  return epics
+}

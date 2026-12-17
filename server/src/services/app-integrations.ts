@@ -4,6 +4,7 @@ import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { type AppLinkRow, deleteAppLink, findAppLinkById, insertAppLink, listAppLinks, listLinkedWorkspaceIds, type AppName } from '@/repositories/app-links.repository'
 import { findRole } from '@/repositories/memberships.repository'
+import { listUserDisciplines } from '@/repositories/planning-audience.repository'
 import { findUserById, isAdminUser } from '@/repositories/users.repository'
 import { appRolesOf, requireWorkspaceApp, workspaceAppAllowedFor } from '@/services/app-access'
 import { syncDbdesignProject } from '@/services/dbdesign-members'
@@ -21,6 +22,14 @@ export async function appActorOf(db: SQL, userId: string): Promise<OidcUser> {
   const user = await findUserById(db, userId)
   if (!user) throw new AppError('ACCOUNT_NOT_FOUND')
   return { id: user.id, email: user.email, isAdmin: await isAdminUser(db, user.id), appRoles: await appRolesOf(db, user.id) }
+}
+
+// The member inside one workspace, for Stitchkit (restri-ui). Viewers never get here: they may not use Stitchkit at all.
+export async function stitchkitActorOf(db: SQL, userId: string, workspaceId: string): Promise<OidcUser> {
+  await requireWorkspaceApp(db, userId, workspaceId, 'stitchkit', false)
+  const role = (await findRole(db, workspaceId, userId)) as string
+  const uiUx = (await listUserDisciplines(db, workspaceId, userId)).includes('ui_ux')
+  return { ...(await appActorOf(db, userId)), workspace: { id: workspaceId, role, uiUx } }
 }
 
 async function requireMember(db: SQL, workspaceId: string, userId: string) {
@@ -48,13 +57,14 @@ export async function listWorkspaceApps(ctx: AppContext, workspaceId: string, us
       baseUrl: ctx.config.apps[app],
       links: links
         .filter((link) => link.app === app)
-        .map((link) => ({ id: link.id, projectId: link.appProjectId, name: link.appProjectName, url: ctx.apps.openUrl(app, link.appProjectId), linkedAt: link.createdAt })),
+        .map((link) => ({ id: link.id, projectId: link.appProjectId, name: link.appProjectName, url: ctx.apps.openUrl(app, link.appProjectId, { workspaceId }), linkedAt: link.createdAt })),
     })),
   }
 }
 
 // Projects the owner can open in the app and has not linked yet.
 export async function listAvailableAppProjects(ctx: AppContext, workspaceId: string, userId: string, app: AppName) {
+  if (app === 'stitchkit') throw new AppError('APP_LINK_NOT_SUPPORTED')
   await requireOwner(ctx.db, workspaceId, userId)
   const linked = new Set((await listAppLinks(ctx.db, workspaceId, app)).map((link) => link.appProjectId))
   const projects = await ctx.apps.listProjects(app, await appActorOf(ctx.db, userId))
@@ -63,6 +73,7 @@ export async function listAvailableAppProjects(ctx: AppContext, workspaceId: str
 
 // The owner may link only a project their own app account can open, so a link never points at something hidden.
 export async function linkAppProject(ctx: AppContext, workspaceId: string, userId: string, app: AppName, input: Record<string, unknown>) {
+  if (app === 'stitchkit') throw new AppError('APP_LINK_NOT_SUPPORTED')
   await requireOwner(ctx.db, workspaceId, userId)
   const appProjectId = typeof input.appProjectId === 'string' ? input.appProjectId.trim() : ''
   if (!appProjectId || appProjectId.length > 100) throw new AppError('APP_PROJECT_NOT_FOUND')
@@ -76,7 +87,7 @@ export async function linkAppProject(ctx: AppContext, workspaceId: string, userI
   const id = randomUUID()
   const added = await insertAppLink(ctx.db, { id, workspaceId, app, appProjectId, appProjectName: project.name.slice(0, 200) || appProjectId, createdBy: userId })
   if (!added) throw new AppError('PLANNING_CONFLICT')
-  return { id, app, projectId: appProjectId, name: project.name, url: ctx.apps.openUrl(app, appProjectId) }
+  return { id, app, projectId: appProjectId, name: project.name, url: ctx.apps.openUrl(app, appProjectId, { workspaceId }) }
 }
 
 // The workspace's members lose the project before the link is removed. A project DBDesign no longer has is unlinked anyway.
@@ -203,11 +214,51 @@ async function perLinkedProject<T>(ctx: AppContext, workspaceId: string, userId:
   )
 }
 
-// Screens of the Stitchkit projects linked to the workspace, for the story design picker.
-export function listLinkedStitchkitScreens(ctx: AppContext, workspaceId: string, userId: string) {
-  return perLinkedProject(ctx, workspaceId, userId, 'stitchkit', async (actor, projectId) =>
-    (await ctx.apps.stitchkitScreens(actor, projectId)).map((screen) => ({ ...screen, url: ctx.apps.openUrl('stitchkit', projectId, screen.id) })),
+// Screens of the workspace's Stitchkit projects, for the story design picker. restri-ui keeps each project in one
+// workspace, so the list comes from it, not from links. A project it cannot read shows with its error code.
+export async function listLinkedStitchkitScreens(ctx: AppContext, workspaceId: string, userId: string) {
+  await requireMember(ctx.db, workspaceId, userId)
+  if (!(await workspaceAppAllowedFor(ctx.db, userId, workspaceId, 'stitchkit', false))) return []
+  const actor = await stitchkitActorOf(ctx.db, userId, workspaceId)
+  const projects = await ctx.apps.listProjects('stitchkit', actor)
+  return Promise.all(
+    projects.map(async (project) => {
+      try {
+        const screens = await ctx.apps.stitchkitScreens(actor, project.id)
+        const items = screens.map((screen) => ({ ...screen, url: ctx.apps.openUrl('stitchkit', project.id, { workspaceId, screenId: screen.id }) }))
+        return { projectId: project.id, projectName: project.name, items, error: null as string | null }
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error
+        return { projectId: project.id, projectName: project.name, items: [], error: error.code as string }
+      }
+    }),
   )
+}
+
+// The editor's calls to restri-ui. The portal checks the member is in the workspace and may use Stitchkit; restri-ui
+// applies the write rules itself from the signed workspace role (owner or UI/UX change, every member reads and comments).
+const STITCHKIT_PARTS = new Set(['access', 'projects', 'pages', 'screens', 'nodes', 'components', 'comments', 'references', 'trash'])
+export const STITCHKIT_MAX_BODY = 8 * 1024 * 1024
+
+export async function forwardWorkspaceStitchkit(
+  ctx: AppContext,
+  workspaceId: string,
+  userId: string,
+  call: { method: string; rest: string; search: string; body?: ArrayBuffer; contentType?: string; signal?: AbortSignal },
+) {
+  if (!STITCHKIT_PARTS.has(call.rest.split('/')[0] ?? '') || call.rest.split('/').some((part) => part === '..' || part === '')) throw new AppError('ROUTE_NOT_FOUND')
+  if (call.body && call.body.byteLength > STITCHKIT_MAX_BODY) throw new AppError('APP_PAYLOAD_TOO_LARGE')
+  const actor = await stitchkitActorOf(ctx.db, userId, workspaceId)
+  const stream = call.method === 'GET' && /^projects\/[^/]+\/events$/.test(call.rest)
+  return ctx.apps.forward('stitchkit', actor, call.method, `/api/${call.rest}${call.search}`, call.body, { contentType: call.contentType, stream, signal: call.signal })
+}
+
+// The workspace is being deleted: its Stitchkit projects go to restri-ui's trash and are purged after 30 days.
+export async function trashWorkspaceStitchkit(ctx: AppContext, workspaceId: string, userId: string) {
+  if (!ctx.apps.enabled('stitchkit')) return
+  const actor = { ...(await appActorOf(ctx.db, userId)), workspace: { id: workspaceId, role: 'owner', uiUx: false } }
+  const answer = await ctx.apps.forward('stitchkit', actor, 'POST', '/api/workspace/trash')
+  if (!answer.ok) throw new AppError('APP_UNAVAILABLE')
 }
 
 // Tables of the DBDesign projects linked to the workspace, for the story data model picker.

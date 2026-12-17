@@ -7,14 +7,14 @@ import { insertCommit, listCommitsPage } from '@/repositories/commits.repository
 import { insertMembership } from '@/repositories/memberships.repository'
 import { findBranch, listBranches } from '@/repositories/branches.repository'
 import { insertWorkspace } from '@/repositories/workspaces.repository'
-import { branchHistoryPage, createBranch, enableCollectionBranches, listBranchesFor, pullBranch, pushBranch } from '@/services/branches'
+import { branchHistoryPage, createBranch, enableBranches, listBranchesFor, pullBranch, pushBranch } from '@/services/branches'
 import { databaseEnabled, openTestDatabase, seedUser } from '@/testing/database'
 import type { AuthUser, TreeNode } from '@/models/workspace'
 
 const folder = (id: string, name: string): TreeNode => ({ id, kind: 'folder', name, children: [] })
 const variables = { globals: [], environments: [] }
 
-// A workspace whose head already holds two top-level collections, as workspaces created before branches do.
+// A workspace whose head holds two top-level folders, as workspaces created before branches do.
 async function seedLegacyWorkspace(db: SQL, owner: AuthUser) {
   const workspaceId = randomUUID()
   const headId = randomUUID()
@@ -31,10 +31,10 @@ async function seedLegacyWorkspace(db: SQL, owner: AuthUser) {
   return { workspaceId, headId }
 }
 
-// The same workspace after its owner turns collection branches on.
+// The same workspace after its owner turns branches on.
 async function enabledWorkspace(db: SQL, owner: AuthUser) {
   const seeded = await seedLegacyWorkspace(db, owner)
-  await enableCollectionBranches(db, seeded.workspaceId, owner)
+  await enableBranches(db, seeded.workspaceId, owner)
   return seeded
 }
 
@@ -42,6 +42,12 @@ async function userWithRole(db: SQL, workspaceId: string, role: 'editor' | 'view
   const user = await seedUser(db)
   await insertMembership(db, { workspaceId, userId: user.id, role })
   return { id: user.id, email: user.email } satisfies AuthUser
+}
+
+async function mainOf(db: SQL, workspaceId: string) {
+  const main = (await listBranches(db, workspaceId)).find((branch) => branch.name === 'main')
+  if (!main) throw new Error('main branch missing')
+  return main
 }
 
 async function expectAppError(promise: Promise<unknown>, code: ErrorCode) {
@@ -54,7 +60,7 @@ async function expectAppError(promise: Promise<unknown>, code: ErrorCode) {
   return error as AppError
 }
 
-describe.skipIf(!databaseEnabled)('collection branches', () => {
+describe.skipIf(!databaseEnabled)('workspace branches', () => {
   let db: SQL
 
   beforeAll(async () => {
@@ -65,65 +71,70 @@ describe.skipIf(!databaseEnabled)('collection branches', () => {
     await db.close()
   })
 
-  test('enabling splits the head into one main branch per collection, and only once', async () => {
+  test('enabling makes main from the workspace head, and only once', async () => {
     const owner = await seedUser(db)
     const { workspaceId } = await seedLegacyWorkspace(db, { id: owner.id, email: owner.email })
 
-    await enableCollectionBranches(db, workspaceId, { id: owner.id, email: owner.email })
-    await enableCollectionBranches(db, workspaceId, { id: owner.id, email: owner.email })
+    await enableBranches(db, workspaceId, { id: owner.id, email: owner.email })
+    await enableBranches(db, workspaceId, { id: owner.id, email: owner.email })
 
     const branches = await listBranches(db, workspaceId)
-    expect(branches.map((branch) => [branch.collectionKey, branch.name]).sort()).toEqual([
-      ['orders', 'main'],
-      ['users', 'main'],
-    ])
-    for (const branch of branches) {
-      const page = await branchHistoryPage(db, workspaceId, branch.id, { id: owner.id, email: owner.email }, 10, null)
-      expect(page.items.length).toBe(1)
-    }
+    expect(branches.map((branch) => branch.name)).toEqual(['main'])
+    const page = await branchHistoryPage(db, workspaceId, branches[0].id, { id: owner.id, email: owner.email }, 10, null)
+    expect(page.items.length).toBe(1)
   })
 
   test('a branch push that reuses a commit id from another workspace is refused, and the branch head does not move', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const other = await seedLegacyWorkspace(db, owner)
     const mine = await seedLegacyWorkspace(db, owner)
-    await enableCollectionBranches(db, mine.workspaceId, owner)
-    const branch = (await listBranches(db, mine.workspaceId)).find((item) => item.collectionKey === 'users')
-    if (!branch) throw new Error('The users branch was not created.')
+    await enableBranches(db, mine.workspaceId, owner)
+    const main = await mainOf(db, mine.workspaceId)
 
     await expectAppError(
-      pushBranch(db, mine.workspaceId, branch.id, owner, [{ id: other.headId, parentIds: [branch.headCommitId ?? ''], message: 'steal', tree: [folder('users', 'Users')] }]),
+      pushBranch(db, mine.workspaceId, main.id, owner, [{ id: other.headId, parentIds: [main.headCommitId ?? ''], message: 'steal', tree: [folder('users', 'Users')] }]),
       'PUSH_COMMIT_INVALID',
     )
-    expect((await findBranch(db, mine.workspaceId, branch.id))?.headCommitId).toBe(branch.headCommitId)
+    expect((await findBranch(db, mine.workspaceId, main.id))?.headCommitId).toBe(main.headCommitId)
   })
 
-  test('a new branch starts at its collection’s main head and a name is unique per collection', async () => {
+  test('a new branch starts at the head of main, and a name is unique in the workspace', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId } = await enabledWorkspace(db, owner)
-    const main = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'users' && branch.name === 'main')
-    if (!main) throw new Error('main branch missing')
+    const main = await mainOf(db, workspaceId)
 
-    const feature = await createBranch(db, workspaceId, owner, { collectionKey: 'users', name: 'add-login' })
+    const feature = await createBranch(db, workspaceId, owner, { name: 'add-login' })
     expect(feature.headCommitId).toBe(main.headCommitId)
 
-    await expectAppError(createBranch(db, workspaceId, owner, { collectionKey: 'users', name: 'add-login' }), 'BRANCH_NAME_TAKEN')
-    await expectAppError(createBranch(db, workspaceId, owner, { collectionKey: 'users', name: '   ' }), 'BRANCH_NAME_INVALID')
-    await expectAppError(createBranch(db, workspaceId, owner, { collectionKey: 'missing', name: 'x' }), 'BRANCH_COLLECTION_NOT_FOUND')
+    await expectAppError(createBranch(db, workspaceId, owner, { name: 'add-login' }), 'BRANCH_NAME_TAKEN')
+    await expectAppError(createBranch(db, workspaceId, owner, { name: 'main' }), 'BRANCH_NAME_TAKEN')
+    await expectAppError(createBranch(db, workspaceId, owner, { name: '   ' }), 'BRANCH_NAME_INVALID')
+  })
+
+  test('a new branch can start from another open branch, and an unknown origin is refused', async () => {
+    const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
+    const { workspaceId } = await enabledWorkspace(db, owner)
+    const main = await mainOf(db, workspaceId)
+    const first = await createBranch(db, workspaceId, owner, { name: 'first' })
+    const commitId = randomUUID()
+    await pushBranch(db, workspaceId, first.id, owner, [{ id: commitId, parentIds: [main.headCommitId], message: 'On first', tree: [folder('users', 'Users v2')] }])
+
+    const second = await createBranch(db, workspaceId, owner, { name: 'second', fromBranchId: first.id })
+    expect(second.headCommitId).toBe(commitId)
+    await expectAppError(createBranch(db, workspaceId, owner, { name: 'third', fromBranchId: randomUUID() }), 'BRANCH_NOT_FOUND')
   })
 
   test('a push moves only its own branch, and the workspace head is left alone', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId, headId } = await enabledWorkspace(db, owner)
-    const usersMain = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'users' && branch.name === 'main')
-    const ordersMain = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'orders' && branch.name === 'main')
-    if (!usersMain || !ordersMain) throw new Error('main branches missing')
+    const main = await mainOf(db, workspaceId)
+    const feature = await createBranch(db, workspaceId, owner, { name: 'feature' })
 
     const commitId = randomUUID()
-    await pushBranch(db, workspaceId, usersMain.id, owner, [{ id: commitId, parentIds: [usersMain.headCommitId], message: 'Add user list', tree: [folder('users', 'Users v2')] }])
+    await pushBranch(db, workspaceId, feature.id, owner, [{ id: commitId, parentIds: [main.headCommitId], message: 'Add user list', tree: [folder('users', 'Users v2')] }])
 
-    expect((await findBranch(db, workspaceId, usersMain.id))?.headCommitId).toBe(commitId)
-    expect((await findBranch(db, workspaceId, ordersMain.id))?.headCommitId).toBe(ordersMain.headCommitId)
+    expect((await findBranch(db, workspaceId, feature.id))?.headCommitId).toBe(commitId)
+    expect((await findBranch(db, workspaceId, main.id))?.headCommitId).toBe(main.headCommitId)
     const workspaceHead = await db`SELECT head_commit_id AS "headCommitId" FROM workspaces WHERE id = ${workspaceId}`
     expect(workspaceHead[0].headCommitId).toBe(headId)
   })
@@ -131,25 +142,23 @@ describe.skipIf(!databaseEnabled)('collection branches', () => {
   test('a push from an old head is refused, and the remote head is returned', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId } = await enabledWorkspace(db, owner)
-    const ordersMain = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'orders' && branch.name === 'main')
-    if (!ordersMain) throw new Error('main branch missing')
-    await pushBranch(db, workspaceId, ordersMain.id, owner, [{ id: randomUUID(), parentIds: [ordersMain.headCommitId], message: 'First', tree: [folder('orders', 'Orders v2')] }])
+    const main = await mainOf(db, workspaceId)
+    await pushBranch(db, workspaceId, main.id, owner, [{ id: randomUUID(), parentIds: [main.headCommitId], message: 'First', tree: [folder('orders', 'Orders v2')] }])
 
     const stale = await expectAppError(
-      pushBranch(db, workspaceId, ordersMain.id, owner, [{ id: randomUUID(), parentIds: [ordersMain.headCommitId], message: 'Stale', tree: [folder('orders', 'Orders v3')] }]),
+      pushBranch(db, workspaceId, main.id, owner, [{ id: randomUUID(), parentIds: [main.headCommitId], message: 'Stale', tree: [folder('orders', 'Orders v3')] }]),
       'SYNC_REMOTE_ADVANCED',
     )
     expect((stale.details as { remote: { message: string } | null }).remote?.message).toBe('First')
   })
 
-  test('a push must carry only its own collection', async () => {
+  test('a push whose tree is not an API docs tree is refused', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId } = await enabledWorkspace(db, owner)
-    const usersMain = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'users' && branch.name === 'main')
-    if (!usersMain) throw new Error('main branch missing')
+    const main = await mainOf(db, workspaceId)
 
     await expectAppError(
-      pushBranch(db, workspaceId, usersMain.id, owner, [{ id: randomUUID(), parentIds: [usersMain.headCommitId], message: 'Wrong', tree: [folder('orders', 'Orders')] }]),
+      pushBranch(db, workspaceId, main.id, owner, [{ id: randomUUID(), parentIds: [main.headCommitId], message: 'Wrong', tree: { not: 'a tree' } }]),
       'PUSH_COMMIT_INVALID',
     )
   })
@@ -158,19 +167,18 @@ describe.skipIf(!databaseEnabled)('collection branches', () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId } = await enabledWorkspace(db, owner)
     const viewer = await userWithRole(db, workspaceId, 'viewer')
-    const usersMain = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'users' && branch.name === 'main')
-    if (!usersMain) throw new Error('main branch missing')
+    const main = await mainOf(db, workspaceId)
 
-    const pulled = await pullBranch(db, workspaceId, usersMain.id, viewer)
-    expect(pulled.tree.map((node) => node.id)).toEqual(['users'])
-    await expectAppError(createBranch(db, workspaceId, viewer, { collectionKey: 'users', name: 'nope' }), 'ROLE_NOT_ALLOWED')
+    const pulled = await pullBranch(db, workspaceId, main.id, viewer)
+    expect(pulled.tree.map((node) => node.id)).toEqual(['users', 'orders'])
+    await expectAppError(createBranch(db, workspaceId, viewer, { name: 'nope' }), 'ROLE_NOT_ALLOWED')
     await expectAppError(
-      pushBranch(db, workspaceId, usersMain.id, viewer, [{ id: randomUUID(), parentIds: [usersMain.headCommitId], message: 'Nope', tree: [folder('users', 'U')] }]),
+      pushBranch(db, workspaceId, main.id, viewer, [{ id: randomUUID(), parentIds: [main.headCommitId], message: 'Nope', tree: [folder('users', 'U')] }]),
       'ROLE_NOT_ALLOWED',
     )
   })
 
-  test('listing branches or reading one does not split a workspace, so legacy pushes still work', async () => {
+  test('listing branches or reading one does not change the workspace, so legacy pushes still work', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId, headId } = await seedLegacyWorkspace(db, owner)
     const viewer = await userWithRole(db, workspaceId, 'viewer')
@@ -189,8 +197,8 @@ describe.skipIf(!databaseEnabled)('collection branches', () => {
     const editor = await userWithRole(db, workspaceId, 'editor')
     const viewer = await userWithRole(db, workspaceId, 'viewer')
 
-    await expectAppError(enableCollectionBranches(db, workspaceId, editor), 'ROLE_NOT_ALLOWED')
-    await expectAppError(enableCollectionBranches(db, workspaceId, viewer), 'ROLE_NOT_ALLOWED')
+    await expectAppError(enableBranches(db, workspaceId, editor), 'ROLE_NOT_ALLOWED')
+    await expectAppError(enableBranches(db, workspaceId, viewer), 'ROLE_NOT_ALLOWED')
     expect(await listBranches(db, workspaceId)).toEqual([])
   })
 
@@ -198,20 +206,19 @@ describe.skipIf(!databaseEnabled)('collection branches', () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId } = await seedLegacyWorkspace(db, owner)
 
-    await expectAppError(createBranch(db, workspaceId, owner, { collectionKey: 'users', name: 'early' }), 'BRANCHES_NOT_ENABLED')
+    await expectAppError(createBranch(db, workspaceId, owner, { name: 'early' }), 'BRANCHES_NOT_ENABLED')
     expect(await listBranches(db, workspaceId)).toEqual([])
   })
 
   test('branch commits stay out of the workspace history', async () => {
     const owner = { id: (await seedUser(db)).id, email: 'owner@test.dev' }
     const { workspaceId } = await enabledWorkspace(db, owner)
-    const usersMain = (await listBranchesFor(db, workspaceId, owner)).find((branch) => branch.collectionKey === 'users' && branch.name === 'main')
-    if (!usersMain) throw new Error('main branch missing')
-    await pushBranch(db, workspaceId, usersMain.id, owner, [{ id: randomUUID(), parentIds: [usersMain.headCommitId], message: 'Branch only', tree: [folder('users', 'U')] }])
+    const main = await mainOf(db, workspaceId)
+    await pushBranch(db, workspaceId, main.id, owner, [{ id: randomUUID(), parentIds: [main.headCommitId], message: 'Branch only', tree: [folder('users', 'U')] }])
 
     const workspaceHistory = await listCommitsPage(db, { workspaceId, after: null, limit: 50 })
     expect(workspaceHistory.map((commit) => commit.message)).toEqual(['Legacy head'])
-    const branchHistory = await branchHistoryPage(db, workspaceId, usersMain.id, owner, 50, null)
+    const branchHistory = await branchHistoryPage(db, workspaceId, main.id, owner, 50, null)
     expect(branchHistory.items.map((commit) => commit.message)).toContain('Branch only')
   })
 })

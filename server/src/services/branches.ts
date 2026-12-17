@@ -5,9 +5,13 @@ import { cursorValues, encodeCursor, pageOf, type CursorKeys } from '@/lib/pagin
 import { parseSnapshot, validateTree } from '@/lib/validation'
 import type { AuthUser, Role } from '@/models/workspace'
 import { commitIdUsedElsewhere, findCommitInWorkspace, insertCommit, listCommitsPage, type CommitListRow } from '@/repositories/commits.repository'
-import { countBranches, findBranch, insertBranch, listBranches, lockBranch, setBranchHead, softDeleteCollectionBranches, type BranchRecord } from '@/repositories/branches.repository'
-import { findWorkspaceOwnerId, lockWorkspaceHead } from '@/repositories/workspaces.repository'
+import { countBranches, findBranch, insertBranch, listBranches, lockBranch, setBranchHead, softDeleteBranch, type BranchRecord } from '@/repositories/branches.repository'
+import { listUserDisciplines } from '@/repositories/planning-audience.repository'
+import { lockWorkspaceHead } from '@/repositories/workspaces.repository'
 import { requireRole } from '@/services/access'
+import { applyApiOperations, parseApiOperations } from '@/services/api-operations'
+import { listPendingChanges, markPendingChangeCommitted, markPendingChangeDelivered } from '@/repositories/branch-pending-changes.repository'
+import { stampSnapshot } from '@/services/tree-stamp'
 
 const readerRoles: Role[] = ['owner', 'editor', 'viewer']
 const writerRoles: Role[] = ['owner', 'editor']
@@ -21,64 +25,60 @@ export interface BranchPushCommit {
   tree: unknown
 }
 
-// A branch commit holds one collection: a tree with exactly one top-level node, whose id is the branch's collection key.
-function isCollectionTree(tree: unknown, collectionKey: string): boolean {
-  return validateTree(tree) && tree.length === 1 && tree[0].id === collectionKey
-}
-
-// Splits the current head into one main branch per top-level node. Runs once; later calls change nothing.
-// The split is attributed to the owner.
-async function ensureCollectionBranches(db: SQL, workspaceId: string): Promise<void> {
+// Turns branches on for the workspace. Main starts from the current workspace head, so the existing API docs are its first commit.
+// Runs once: a workspace that has branches is left as it is.
+export async function enableBranches(db: SQL, workspaceId: string, user: AuthUser): Promise<void> {
+  await requireRole(db, workspaceId, user.id, ['owner'])
   await db.begin(async (tx) => {
     const workspace = await lockWorkspaceHead(tx, workspaceId)
     if (!workspace) throw new AppError('WORKSPACE_NOT_FOUND')
     if ((await countBranches(tx, workspaceId)) > 0) return
-    const ownerId = await findWorkspaceOwnerId(tx, workspaceId)
-    if (!ownerId) throw new AppError('WORKSPACE_NOT_FOUND')
     const head = workspace.headCommitId ? await findCommitInWorkspace(tx, workspaceId, workspace.headCommitId) : undefined
-    const nodes = head ? parseSnapshot(head.snapshot).tree : []
-    for (const node of nodes) {
-      const branchId = randomUUID()
-      const collectionKey = String(node.id)
-      await insertBranch(tx, { id: branchId, workspaceId, collectionKey, name: mainName, headCommitId: null, createdBy: ownerId })
-      const commitId = randomUUID()
-      await insertCommit(tx, {
-        id: commitId,
-        workspaceId,
-        authorId: ownerId,
-        parentIds: head ? [head.id] : [],
-        message: `Split ${collectionKey} into its own branch`,
-        snapshot: { tree: [node] },
-        branchId,
-      })
-      await setBranchHead(tx, branchId, commitId)
-    }
+    const mainId = randomUUID()
+    await insertBranch(tx, { id: mainId, workspaceId, name: mainName, headCommitId: null, createdBy: user.id })
+    if (!head) return
+    const commitId = randomUUID()
+    await insertCommit(tx, {
+      id: commitId,
+      workspaceId,
+      authorId: user.id,
+      parentIds: [head.id],
+      message: 'Start branches from the workspace head',
+      snapshot: await stampSnapshot(tx, workspaceId, [head.id], { tree: parseSnapshot(head.snapshot).tree }),
+      branchId: mainId,
+    })
+    await setBranchHead(tx, mainId, commitId)
   })
 }
 
-// Only the owner can turn branches on. Reading never splits a workspace, so a read by any member cannot change how it syncs.
-export async function enableCollectionBranches(db: SQL, workspaceId: string, user: AuthUser): Promise<void> {
-  await requireRole(db, workspaceId, user.id, ['owner'])
-  await ensureCollectionBranches(db, workspaceId)
+// API docs branch writes (the MCP tools) are for the owner and for editors with the backend or tech lead discipline.
+export async function requireApiWriter(db: SQL, workspaceId: string, user: AuthUser): Promise<void> {
+  const role = await requireRole(db, workspaceId, user.id, writerRoles)
+  if (role === 'owner') return
+  const disciplines = await listUserDisciplines(db, workspaceId, user.id)
+  if (!disciplines.some((discipline) => discipline === 'backend' || discipline === 'tech_lead')) throw new AppError('MCP_PERMISSION_DENIED')
 }
 
-// Deletes a collection from the workspace. Its branches stay in the database, so the history is kept, but nothing lists or uses them.
-export async function deleteCollectionBranch(db: SQL, workspaceId: string, user: AuthUser, collectionKey: string): Promise<void> {
-  await requireRole(db, workspaceId, user.id, writerRoles)
-  if ((await softDeleteCollectionBranches(db, workspaceId, collectionKey)) === 0) throw new AppError('BRANCH_COLLECTION_NOT_FOUND')
+function cleanBranchName(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > maxNameLength) throw new AppError('BRANCH_NAME_INVALID')
+  return trimmed
 }
 
-// Adds a main branch for a collection that has none yet, so its first commit can be pushed.
-export async function addCollectionBranch(db: SQL, workspaceId: string, user: AuthUser, collectionKey: string): Promise<BranchRecord> {
+// The workspace's main branch. Every workspace with branches has one, and it is never deleted or merged away.
+export async function mainBranchOf(db: SQL, workspaceId: string): Promise<BranchRecord> {
+  const main = (await listBranches(db, workspaceId)).find((branch) => branch.name === mainName)
+  if (!main) throw new AppError('BRANCHES_NOT_ENABLED')
+  return main
+}
+
+// Deletes one branch. Main stays.
+export async function deleteBranch(db: SQL, workspaceId: string, user: AuthUser, branchId: string): Promise<void> {
   await requireRole(db, workspaceId, user.id, writerRoles)
-  if (!collectionKey.trim()) throw new AppError('BRANCH_NAME_INVALID')
-  if ((await countBranches(db, workspaceId)) === 0) throw new AppError('BRANCHES_NOT_ENABLED')
-  if ((await listBranches(db, workspaceId)).some((branch) => branch.collectionKey === collectionKey)) throw new AppError('BRANCH_NAME_TAKEN')
-  const id = randomUUID()
-  await insertBranch(db, { id, workspaceId, collectionKey, name: mainName, headCommitId: null, createdBy: user.id })
-  const created = await findBranch(db, workspaceId, id)
-  if (!created) throw new AppError('BRANCH_NOT_FOUND')
-  return created
+  const branch = await findBranch(db, workspaceId, branchId)
+  if (!branch) throw new AppError('BRANCH_NOT_FOUND')
+  if (branch.name === mainName) throw new AppError('BRANCH_MAIN_PROTECTED')
+  await softDeleteBranch(db, workspaceId, branchId)
 }
 
 export async function listBranchesFor(db: SQL, workspaceId: string, user: AuthUser): Promise<BranchRecord[]> {
@@ -86,36 +86,50 @@ export async function listBranchesFor(db: SQL, workspaceId: string, user: AuthUs
   return listBranches(db, workspaceId)
 }
 
-export async function createBranch(db: SQL, workspaceId: string, user: AuthUser, input: { collectionKey: string; name: string; fromBranchId?: string | null }): Promise<BranchRecord> {
+// A new branch starts at the head of the origin branch: main unless another open branch is named.
+export async function createBranch(
+  db: SQL,
+  workspaceId: string,
+  user: AuthUser,
+  input: { name: string; description?: string; fromBranchId?: string | null },
+): Promise<BranchRecord> {
   await requireRole(db, workspaceId, user.id, writerRoles)
-  const name = input.name.trim()
-  if (!name || name.length > maxNameLength) throw new AppError('BRANCH_NAME_INVALID')
-  if ((await countBranches(db, workspaceId)) === 0) throw new AppError('BRANCHES_NOT_ENABLED')
+  const name = cleanBranchName(input.name)
   const branches = await listBranches(db, workspaceId)
-  const sameCollection = branches.filter((branch) => branch.collectionKey === input.collectionKey)
-  const main = sameCollection.find((branch) => branch.name === mainName)
-  if (!main) throw new AppError('BRANCH_COLLECTION_NOT_FOUND')
-  const source = input.fromBranchId ? sameCollection.find((branch) => branch.id === input.fromBranchId) : main
+  const main = branches.find((branch) => branch.name === mainName)
+  if (!main) throw new AppError('BRANCHES_NOT_ENABLED')
+  if (name === mainName || branches.some((branch) => branch.name === name)) throw new AppError('BRANCH_NAME_TAKEN')
+  const source = input.fromBranchId ? branches.find((branch) => branch.id === input.fromBranchId && !branch.mergedAt) : main
   if (!source) throw new AppError('BRANCH_NOT_FOUND')
-  if (sameCollection.some((branch) => branch.name === name)) throw new AppError('BRANCH_NAME_TAKEN')
   const id = randomUUID()
-  await insertBranch(db, { id, workspaceId, collectionKey: input.collectionKey, name, headCommitId: source.headCommitId, createdBy: user.id })
+  await insertBranch(db, { id, workspaceId, name, description: input.description ?? '', headCommitId: source.headCommitId, baseCommitId: source.headCommitId, createdBy: user.id })
   const created = await findBranch(db, workspaceId, id)
   if (!created) throw new AppError('BRANCH_NOT_FOUND')
   return created
 }
 
-// The collection as it is at the branch head.
-export async function pullBranch(db: SQL, workspaceId: string, branchId: string, user: AuthUser) {
+// The API docs tree at the branch head. A desktop pull that asks for deliver also gets the tree with the waiting changes applied,
+// and those changes are marked delivered: they stay waiting until that desktop app pushes them as its own commit.
+export async function pullBranch(db: SQL, workspaceId: string, branchId: string, user: AuthUser, deliver = false) {
   await requireRole(db, workspaceId, user.id, readerRoles)
-  const branch = await findBranch(db, workspaceId, branchId)
-  if (!branch) throw new AppError('BRANCH_NOT_FOUND')
-  const head = branch.headCommitId ? await findCommitInWorkspace(db, workspaceId, branch.headCommitId) : undefined
-  return {
-    branch: { id: branch.id, collectionKey: branch.collectionKey, name: branch.name },
-    headCommitId: branch.headCommitId,
-    tree: head ? parseSnapshot(head.snapshot).tree : [],
-  }
+  return db.begin(async (tx) => {
+    const branch = await findBranch(tx, workspaceId, branchId)
+    if (!branch) throw new AppError('BRANCH_NOT_FOUND')
+    const head = branch.headCommitId ? await findCommitInWorkspace(tx, workspaceId, branch.headCommitId) : undefined
+    const tree = head ? parseSnapshot(head.snapshot).tree : []
+    const waiting = await listPendingChanges(tx, branch.id)
+    let pendingTree = tree
+    for (const change of waiting) {
+      pendingTree = applyApiOperations(pendingTree, parseApiOperations(change.operations))
+      if (deliver && !change.delivered) await markPendingChangeDelivered(tx, change.id)
+    }
+    return {
+      branch: { id: branch.id, name: branch.name },
+      headCommitId: branch.headCommitId,
+      tree,
+      ...(deliver ? { pendingTree, pendingIds: waiting.map((change) => change.id) } : {}),
+    }
+  })
 }
 
 export async function branchHistoryPage(db: SQL, workspaceId: string, branchId: string, user: AuthUser, limit: number, cursor: CursorKeys | null) {
@@ -128,26 +142,36 @@ export async function branchHistoryPage(db: SQL, workspaceId: string, branchId: 
 }
 
 // Accepts commits that start from the branch head. Commits accepted before a conflict stay saved, as the workspace push does.
-export async function pushBranch(db: SQL, workspaceId: string, branchId: string, user: AuthUser, commits: BranchPushCommit[]): Promise<string | null> {
+// The waiting changes a desktop app pulled must all be named in absorbPendingIds. They are committed by this push.
+export async function pushBranch(db: SQL, workspaceId: string, branchId: string, user: AuthUser, commits: BranchPushCommit[], absorbPendingIds: string[] = []): Promise<string | null> {
   await requireRole(db, workspaceId, user.id, writerRoles)
   const result = await db.begin(async (tx) => {
     const branch = await lockBranch(tx, workspaceId, branchId)
     if (!branch) throw new AppError('BRANCH_NOT_FOUND')
+    if (branch.mergedAt) throw new AppError('BRANCH_CLOSED')
+    const delivered = (await listPendingChanges(tx, branch.id)).filter((change) => change.delivered).map((change) => change.id)
+    if (!sameIds(delivered, absorbPendingIds)) throw new AppError('PUSH_PENDING_MISMATCH')
     let headId = branch.headCommitId
     for (const commit of commits) {
-      if (!isCollectionTree(commit.tree, branch.collectionKey)) throw new AppError('PUSH_COMMIT_INVALID')
+      if (!validateTree(commit.tree)) throw new AppError('PUSH_COMMIT_INVALID')
       const parents = commit.parentIds as string[]
       if (headId && !parents.includes(headId)) return { conflict: await remoteConflict(tx, workspaceId, headId) }
       if (!headId && parents.length > 0) return { conflict: null }
       if (await commitIdUsedElsewhere(tx, { id: commit.id, workspaceId, branchId })) throw new AppError('PUSH_COMMIT_INVALID')
-      await insertCommit(tx, { id: commit.id, workspaceId, authorId: user.id, parentIds: parents, message: commit.message, snapshot: { tree: commit.tree }, branchId })
+      await insertCommit(tx, { id: commit.id, workspaceId, authorId: user.id, parentIds: parents, message: commit.message, snapshot: await stampSnapshot(tx, workspaceId, parents, { tree: commit.tree }), branchId })
       headId = commit.id
       await setBranchHead(tx, branchId, headId)
     }
+    if (headId !== branch.headCommitId) for (const id of delivered) await markPendingChangeCommitted(tx, id, headId ?? '')
     return { headId }
   })
   if ('conflict' in result) throw new AppError('SYNC_REMOTE_ADVANCED', { details: { remote: result.conflict } })
   return result.headId
+}
+
+function sameIds(left: string[], right: string[]): boolean {
+  const set = new Set(left)
+  return set.size === new Set(right).size && right.every((id) => set.has(id))
 }
 
 async function remoteConflict(tx: SQL, workspaceId: string, headId: string) {

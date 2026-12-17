@@ -24,9 +24,9 @@ import { createIssue, getIssue, listIssuePage, updateIssue } from '@/services/is
 import { readinessOf } from '@/services/tickets'
 import { findIssue } from '@/repositories/issues.repository'
 import { searchCollectionRequests } from '@/services/collection-search'
+import { docsTree } from '@/services/branch-changes'
 import { listNotificationsPage } from '@/services/notifications'
 import { countUnreadNotifications, listUnreadNotifications, markAllNotificationsRead, markNotificationRead } from '@/repositories/notifications.repository'
-import { findHeadSnapshot } from '@/repositories/stories.repository'
 import { addPlanningComment, listPlanningComments, createPlanningDocument, createPlanningItem, createPlanningTaskDraft, getPlanningDocument, listPlanningDocuments, listPlanningItems, listPlanningTasks, type PlanningVia, type TargetKind } from '@/services/planning'
 
 
@@ -255,10 +255,10 @@ export async function writeMcpStoryDetails(
   return updateStoryDetails(db, id, storyId, principal.userId, { userStory: input.userStory, flow: input.flow, definitionOfDone: input.definitionOfDone }, via(principal, id))
 }
 
-export async function searchMcpApiRequests(db: SQL, principal: McpPrincipal, workspaceId: unknown, filter: { query?: unknown; method?: unknown }) {
+export async function searchMcpApiRequests(db: SQL, principal: McpPrincipal, workspaceId: unknown, filter: { query?: unknown; method?: unknown; branchId?: unknown }) {
   const id = await requireWorkspace(db, principal, 'api_requests_search', workspaceId)
-  if ((filter.query !== undefined && typeof filter.query !== 'string') || (filter.method !== undefined && typeof filter.method !== 'string')) throw new AppError('PLANNING_INPUT_INVALID')
-  return searchCollectionRequests(await findHeadSnapshot(db, id), { query: filter.query, method: filter.method })
+  if ((filter.query !== undefined && typeof filter.query !== 'string') || (filter.method !== undefined && typeof filter.method !== 'string') || (filter.branchId !== undefined && typeof filter.branchId !== 'string')) throw new AppError('PLANNING_INPUT_INVALID')
+  return searchCollectionRequests({ tree: await docsTree(db, id, filter.branchId) }, { query: filter.query, method: filter.method })
 }
 
 const NOTIFICATION_LIMIT = 50

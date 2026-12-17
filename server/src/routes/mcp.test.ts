@@ -220,22 +220,15 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       expect(all).toHaveLength(2)
     })
 
-    test('api_folder_create adds a folder to the workspace API docs as a new head commit', async () => {
+    test('api_folder_create on a workspace without branches is refused, and main does not move', async () => {
       const { owner, workspaceId, secret } = await team('folder', ['backend'])
+      const before = (await http.call('GET', `/api/workspaces/${workspaceId}/sync/pull`, { token: owner.token })).json.data as { workspace: { headCommitId: string } }
 
-      const top = result(await tool(secret, 'api_folder_create', { workspaceId, name: '  Billing ' }))
-      const nested = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Refunds', parentId: 'folder-orders' }))
-      const missing = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Lost', parentId: 'req-login' }))
+      const refused = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Billing' }))
 
-      expect(top.isError).toBe(false)
-      expect(top.value.folder).toEqual({ id: expect.any(String), name: 'Billing', parentId: null })
-      expect(nested.value.folder).toEqual({ id: expect.any(String), name: 'Refunds', parentId: 'folder-orders' })
-      expect(missing.value.code).toBe('API_FOLDER_NOT_FOUND')
-      const pulled = await http.call('GET', `/api/workspaces/${workspaceId}/sync/pull`, { token: owner.token })
-      const workspace = (pulled.json.data as { workspace: { headCommitId: string; tree: Array<{ id: string; name: string; children?: Array<{ name: string }> }> } }).workspace
-      expect(workspace.headCommitId).toBe(nested.value.headCommitId)
-      expect(workspace.tree.map((node) => node.name)).toEqual(['Login', 'Orders', 'Billing'])
-      expect(workspace.tree[1].children?.map((node) => node.name)).toEqual(['List orders', 'Refunds'])
+      expect(refused.value.code).toBe('BRANCHES_NOT_ENABLED')
+      const after = (await http.call('GET', `/api/workspaces/${workspaceId}/sync/pull`, { token: owner.token })).json.data as { workspace: { headCommitId: string } }
+      expect(after.workspace.headCommitId).toBe(before.workspace.headCommitId)
     })
 
     test('api_folder_create is refused to a workspace viewer', async () => {

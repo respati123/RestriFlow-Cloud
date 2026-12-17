@@ -4,10 +4,15 @@ import { AppError } from '@/lib/errors/app-error'
 import { bodyOf } from '@/lib/http-body'
 import { created, ok } from '@/lib/http'
 import { decodeCursor, readLimit } from '@/lib/pagination'
-import { addCollectionBranch, branchHistoryPage, deleteCollectionBranch, createBranch, enableCollectionBranches, listBranchesFor, pullBranch, pushBranch, type BranchPushCommit } from '@/services/branches'
+import { branchHistoryPage, createBranch, enableBranches, listBranchesFor, pullBranch, pushBranch, type BranchPushCommit } from '@/services/branches'
 import { broadcastWorkspaceChange } from '@/services/events'
+import { applyBranchMerge, branchDiff, previewBranchMerge } from '@/services/branch-merge'
 
 const maxPushCommits = 100
+
+function isHeadId(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
 
 export async function handleBranches(
   ctx: AppContext,
@@ -25,28 +30,29 @@ export async function handleBranches(
   }
 
   if (method === 'POST' && action === 'branches/enable') {
-    await enableCollectionBranches(db, workspaceId, user)
+    await enableBranches(db, workspaceId, user)
     return ok({ branches: await listBranchesFor(db, workspaceId, user) })
-  }
-
-  if (method === 'POST' && action === 'branches/collections') {
-    const body = await bodyOf(request)
-    if (typeof body.collectionKey !== 'string') throw new AppError('BRANCH_NAME_INVALID')
-    return created({ branch: await addCollectionBranch(db, workspaceId, user, body.collectionKey) })
   }
 
   if (method === 'POST' && action === 'branches') {
     const body = await bodyOf(request)
-    if (typeof body.collectionKey !== 'string' || typeof body.name !== 'string') throw new AppError('BRANCH_NAME_INVALID')
+    if (typeof body.name !== 'string') throw new AppError('BRANCH_NAME_INVALID')
     const fromBranchId = typeof body.fromBranchId === 'string' ? body.fromBranchId : null
-    return created({ branch: await createBranch(db, workspaceId, user, { collectionKey: body.collectionKey, name: body.name, fromBranchId }) })
+    return created({ branch: await createBranch(db, workspaceId, user, { name: body.name, fromBranchId }) })
   }
 
-  const collectionMatch = action.match(/^branches\/collections\/([^/]+)$/)
-  if (method === 'DELETE' && collectionMatch) {
-    const collectionKey = decodeURIComponent(collectionMatch[1])
-    await deleteCollectionBranch(db, workspaceId, user, collectionKey)
-    return ok({ collectionKey })
+  const diffMatch = action.match(/^branches\/([\w-]+)\/diff$/)
+  if (method === 'GET' && diffMatch) return ok(await branchDiff(db, workspaceId, user, diffMatch[1]))
+
+  // The app merges with the heads it previewed. A conflict goes to the newer change, so no choice is sent.
+  const mergeMatch = action.match(/^branches\/([\w-]+)\/merge$/)
+  if (method === 'GET' && mergeMatch) return ok(await previewBranchMerge(db, workspaceId, user, mergeMatch[1]))
+  if (method === 'POST' && mergeMatch) {
+    const body = await bodyOf(request)
+    if (!isHeadId(body.mainHeadCommitId) || !isHeadId(body.branchHeadCommitId)) throw new AppError('BRANCH_MERGE_INVALID')
+    const merged = await applyBranchMerge(db, workspaceId, user, { branchId: mergeMatch[1], mainHeadCommitId: body.mainHeadCommitId, branchHeadCommitId: body.branchHeadCommitId })
+    await broadcastWorkspaceChange(ctx, workspaceId, 'settings')
+    return ok(merged)
   }
 
   const match = action.match(/^branches\/([\w-]+)\/(pull|push|history)$/)
@@ -54,7 +60,7 @@ export async function handleBranches(
   const [, branchId, operation] = match
 
   if (method === 'GET' && operation === 'pull') {
-    return ok(await pullBranch(db, workspaceId, branchId, user))
+    return ok(await pullBranch(db, workspaceId, branchId, user, url.searchParams.get('deliver') === 'pending'))
   }
 
   if (method === 'GET' && operation === 'history') {
@@ -69,7 +75,11 @@ export async function handleBranches(
       if (typeof commit.id !== 'string' || !Array.isArray(commit.parentIds) || typeof commit.message !== 'string') throw new AppError('PUSH_COMMIT_INVALID')
       return { id: commit.id, parentIds: commit.parentIds as unknown[], message: commit.message, tree: commit.tree }
     })
-    const headCommitId = await pushBranch(db, workspaceId, branchId, user, commits)
+    const absorbPendingIds = body.absorbPendingIds === undefined ? [] : body.absorbPendingIds
+    if (!Array.isArray(absorbPendingIds) || absorbPendingIds.length > maxPushCommits || !absorbPendingIds.every((id) => typeof id === 'string')) {
+      throw new AppError('PUSH_PENDING_MISMATCH')
+    }
+    const headCommitId = await pushBranch(db, workspaceId, branchId, user, commits, absorbPendingIds as string[])
     // A branch push does not move the workspace head, so the event only says that the workspace changed.
     await broadcastWorkspaceChange(ctx, workspaceId, 'settings')
     return created({ headCommitId })

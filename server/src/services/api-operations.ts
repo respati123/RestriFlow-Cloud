@@ -1,0 +1,250 @@
+import { randomUUID } from 'node:crypto'
+import { AppError } from '@/lib/errors/app-error'
+import { isRecord, validateTree } from '@/lib/validation'
+import type { TreeNode } from '@/models/workspace'
+import { findLiteralSecret, hasRedactedMarker, isReference, isSensitiveName, redactedMarker } from '@/services/api-secrets'
+
+// The changes an agent sends for one collection. Each one is applied in order to the collection tree.
+export type ApiOperation =
+  | { action: 'create_folder'; parentId: string | null; name: string; ref?: string }
+  | { action: 'create_request'; parentId: string | null; request: Record<string, unknown> }
+  | { action: 'update_request'; requestId: string; patch: Record<string, unknown> }
+  | { action: 'rename_folder'; folderId: string; name: string }
+  | { action: 'move_node'; nodeId: string; parentId: string | null; index?: number }
+  | { action: 'deprecate_request'; requestId: string; deprecated: boolean; reason?: string }
+  | { action: 'delete_node'; nodeId: string }
+
+const maxOperations = 100
+const maxName = 160
+const operationFields: Record<ApiOperation['action'], string[]> = {
+  create_folder: ['action', 'parentId', 'name', 'ref'],
+  create_request: ['action', 'parentId', 'request'],
+  update_request: ['action', 'requestId', 'patch'],
+  rename_folder: ['action', 'folderId', 'name'],
+  move_node: ['action', 'nodeId', 'parentId', 'index'],
+  deprecate_request: ['action', 'requestId', 'deprecated', 'reason'],
+  delete_node: ['action', 'nodeId'],
+}
+// The request fields an agent may write. Scripts are not in the list: they run on the machine that opens the request.
+const requestFields = ['name', 'method', 'url', 'body', 'bodyMode', 'bodyFields', 'bodyVariables', 'bodyMimeType', 'bodyFileName', 'headers', 'params', 'pathParams', 'auth', 'documentation', 'responses', 'deprecated', 'deprecationReason']
+const scriptFields = ['preScript', 'postScript']
+
+const invalid = () => new AppError('BRANCH_OPERATION_INVALID')
+const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
+const isOptionalText = (value: unknown, max: number) => value === undefined || isText(value, max)
+
+// Checks the shape of the list and of each operation. What an operation does to the tree is checked by applyApiOperations.
+export function parseApiOperations(input: unknown): ApiOperation[] {
+  if (!Array.isArray(input) || input.length === 0 || input.length > maxOperations) throw invalid()
+  return input.map((raw) => {
+    if (!isRecord(raw) || typeof raw.action !== 'string' || !(raw.action in operationFields)) throw invalid()
+    const action = raw.action as ApiOperation['action']
+    if (Object.keys(raw).some((key) => !operationFields[action].includes(key))) throw invalid()
+    if (!operationShapeIsValid(action, raw)) throw invalid()
+    return raw as ApiOperation
+  })
+}
+
+function operationShapeIsValid(action: ApiOperation['action'], raw: Record<string, unknown>): boolean {
+  const parentOk = raw.parentId === undefined || raw.parentId === null || typeof raw.parentId === 'string'
+  switch (action) {
+    case 'create_folder':
+      return parentOk && isText(raw.name, maxName) && raw.name.trim() !== '' && (raw.ref === undefined || (isText(raw.ref, 64) && raw.ref.trim() !== ''))
+    case 'create_request':
+      return parentOk && isRecord(raw.request)
+    case 'update_request':
+      return typeof raw.requestId === 'string' && isRecord(raw.patch)
+    case 'rename_folder':
+      return typeof raw.folderId === 'string' && isText(raw.name, maxName) && raw.name.trim() !== ''
+    case 'move_node':
+      return typeof raw.nodeId === 'string' && parentOk && (raw.index === undefined || (Number.isInteger(raw.index) && (raw.index as number) >= 0))
+    case 'deprecate_request':
+      return typeof raw.requestId === 'string' && typeof raw.deprecated === 'boolean' && isOptionalText(raw.reason, 4096)
+    case 'delete_node':
+      return typeof raw.nodeId === 'string'
+  }
+}
+
+// Applies the operations to the API docs tree and returns the new tree. Throws on the first change that does not fit.
+// A folder created with a ref can be the parentId of a later operation in the same list: the ref names it before the server gives it an id.
+export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[]): TreeNode[] {
+  let next = structuredClone(tree)
+  const folderIds = new Map<string, string>()
+  for (const raw of operations) {
+    const operation = resolveRefs(raw, folderIds)
+    if (operation.action === 'create_folder' && operation.ref !== undefined) {
+      if (folderIds.has(operation.ref)) throw invalid()
+      const id = randomUUID()
+      folderIds.set(operation.ref, id)
+      next = applyOne(next, operation, id)
+    } else next = applyOne(next, operation)
+  }
+  if (!validateTree(next)) throw invalid()
+  return next
+}
+
+function resolveRefs(operation: ApiOperation, folderIds: Map<string, string>): ApiOperation {
+  if (!('parentId' in operation) || typeof operation.parentId !== 'string') return operation
+  const parentId = folderIds.get(operation.parentId)
+  return parentId ? { ...operation, parentId } : operation
+}
+
+function applyOne(tree: TreeNode[], operation: ApiOperation, folderId: string = randomUUID()): TreeNode[] {
+  switch (operation.action) {
+    case 'create_folder': {
+      const name = operation.name.trim()
+      if (operation.parentId === null) return [...tree, { id: folderId, kind: 'folder', name, children: [] }]
+      requireFolder(tree, operation.parentId)
+      return insertNode(tree, operation.parentId, { id: folderId, kind: 'folder', name, children: [] })
+    }
+    case 'create_request': {
+      if (operation.parentId === null) throw invalid()
+      requireFolder(tree, operation.parentId)
+      return insertNode(tree, operation.parentId, writeRequest(undefined, operation.request))
+    }
+    case 'update_request': {
+      const before = findNode(tree, operation.requestId)
+      if (!before || before.kind !== 'request') throw new AppError('API_REQUEST_NOT_FOUND')
+      return replaceNode(tree, operation.requestId, writeRequest(before, operation.patch))
+    }
+    case 'rename_folder': {
+      const folder = findNode(tree, operation.folderId)
+      if (!folder || folder.kind !== 'folder') throw new AppError('API_FOLDER_NOT_FOUND')
+      return replaceNode(tree, operation.folderId, { ...folder, name: operation.name.trim() })
+    }
+    case 'move_node': {
+      const node = findNode(tree, operation.nodeId)
+      if (!node || operation.parentId === null) throw invalid()
+      requireFolder(tree, operation.parentId)
+      if (node.kind === 'folder' && (node.id === operation.parentId || findNode(node.children, operation.parentId))) throw invalid()
+      const removed = removeNode(tree, operation.nodeId)
+      return insertNode(removed, operation.parentId, node, operation.index)
+    }
+    case 'deprecate_request': {
+      const before = findNode(tree, operation.requestId)
+      if (!before || before.kind !== 'request') throw new AppError('API_REQUEST_NOT_FOUND')
+      const reason = operation.reason?.trim()
+      const updated: TreeNode = {
+        ...before,
+        deprecated: operation.deprecated,
+        deprecationReason: operation.deprecated && reason ? reason : undefined,
+      }
+      return replaceNode(tree, operation.requestId, updated)
+    }
+    case 'delete_node': {
+      if (!findNode(tree, operation.nodeId)) throw invalid()
+      return removeNode(tree, operation.nodeId)
+    }
+  }
+}
+
+// The request as it will be stored. Fields the agent does not send keep their stored value, including scripts.
+function writeRequest(previous: TreeNode | undefined, input: Record<string, unknown>): TreeNode {
+  for (const key of Object.keys(input)) {
+    if (scriptFields.includes(key)) throw new AppError('BRANCH_SCRIPT_NOT_ALLOWED')
+    if (!requestFields.includes(key)) throw invalid()
+  }
+  const stored = previous?.kind === 'request' ? previous : undefined
+  const storedFields: Record<string, unknown> | undefined = stored
+  if (!stored && !(typeof input.name === 'string' && typeof input.method === 'string' && typeof input.url === 'string')) throw invalid()
+  const checked: Record<string, unknown> = { ...input }
+  for (const field of ['headers', 'params', 'pathParams', 'bodyFields'] as const) {
+    if (input[field] !== undefined) checked[field] = checkSecretItems(input[field], storedFields?.[field])
+  }
+  if (input.auth !== undefined) checked.auth = checkAuth(input.auth, stored?.auth)
+  for (const field of ['url', 'body', 'documentation', 'bodyVariables'] as const) {
+    if (typeof input[field] === 'string') checkText(input[field])
+  }
+  if (input.responses !== undefined) {
+    if (!Array.isArray(input.responses) || input.responses.some((item) => !isRecord(item) || typeof item.statusCode !== 'string' || typeof item.description !== 'string' || !Array.isArray(item.content))) throw invalid()
+    checkText(JSON.stringify(input.responses))
+  }
+  const base = stored ?? { id: randomUUID(), kind: 'request' as const, name: '', method: 'GET', url: '', body: '' }
+  const node = {
+    ...base,
+    ...checked,
+    id: base.id,
+    kind: 'request' as const,
+    name: typeof checked.name === 'string' ? checked.name.trim() : base.name,
+    method: typeof checked.method === 'string' ? checked.method.toUpperCase() : base.method,
+  }
+  if (!node.name || !validateTree([node])) throw invalid()
+  return node as TreeNode
+}
+
+// A value written in a sensitive field is a {{reference}}, or the marker that stands for the stored value.
+function checkSecretItems(items: unknown, previous: unknown): unknown {
+  if (!Array.isArray(items)) return items
+  const stored = new Map(Array.isArray(previous) ? previous.filter(isRecord).map((item) => [String(item.id), item] as const) : [])
+  return items.map((raw) => {
+    if (!isRecord(raw)) return raw
+    const item = { ...raw, id: typeof raw.id === 'string' && raw.id ? raw.id : randomUUID() }
+    if (typeof raw.name !== 'string' || !isSensitiveName(raw.name) || typeof raw.value !== 'string') return item
+    if (raw.value !== redactedMarker) return { ...item, value: checkLiteral(raw.value) }
+    const old = stored.get(item.id)
+    if (!old || typeof old.value !== 'string') throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
+    return { ...item, value: old.value }
+  })
+}
+
+const secretFieldByAuth: Record<string, string> = { bearer: 'token', basic: 'password', 'api-key': 'value' }
+
+function checkAuth(auth: unknown, previous: unknown): unknown {
+  if (!isRecord(auth) || typeof auth.type !== 'string' || !(auth.type in secretFieldByAuth)) return auth
+  const field = secretFieldByAuth[auth.type]
+  const value = auth[field]
+  if (typeof value !== 'string') return auth
+  if (value !== redactedMarker) return { ...auth, [field]: checkLiteral(value) }
+  const old = isRecord(previous) && previous.type === auth.type ? previous[field] : undefined
+  if (typeof old !== 'string') throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
+  return { ...auth, [field]: old }
+}
+
+function checkLiteral(value: string): string {
+  if (value === '' || isReference(value) || /^\s*(Bearer|Basic)\s+\{\{[^{}]+\}\}\s*$/.test(value)) return value
+  throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
+}
+
+function checkText(value: string): void {
+  if (hasRedactedMarker(value) || findLiteralSecret(value) !== null) throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
+}
+
+function findNode(nodes: TreeNode[], id: string): TreeNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node
+    if (node.kind === 'folder') {
+      const nested = findNode(node.children, id)
+      if (nested) return nested
+    }
+  }
+  return undefined
+}
+
+function requireFolder(tree: TreeNode[], id: string): void {
+  const folder = findNode(tree, id)
+  if (!folder || folder.kind !== 'folder') throw new AppError('API_FOLDER_NOT_FOUND')
+}
+
+function replaceNode(nodes: TreeNode[], id: string, replacement: TreeNode): TreeNode[] {
+  return nodes.map((node) => {
+    if (node.id === id) return replacement
+    if (node.kind !== 'folder') return node
+    return { ...node, children: replaceNode(node.children, id, replacement) }
+  })
+}
+
+function insertNode(nodes: TreeNode[], parentId: string, node: TreeNode, index?: number): TreeNode[] {
+  return nodes.map((current) => {
+    if (current.kind !== 'folder') return current
+    if (current.id !== parentId) return { ...current, children: insertNode(current.children, parentId, node, index) }
+    const children = [...current.children]
+    children.splice(index === undefined ? children.length : Math.min(index, children.length), 0, node)
+    return { ...current, children }
+  })
+}
+
+function removeNode(nodes: TreeNode[], id: string): TreeNode[] {
+  return nodes
+    .filter((node) => node.id !== id)
+    .map((node) => (node.kind === 'folder' ? { ...node, children: removeNode(node.children, id) } : node))
+}

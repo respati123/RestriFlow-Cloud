@@ -129,6 +129,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (variablesResponse) return variablesResponse
   const kitResponse = await handleWorkspaceKitRoutes(ctx, request, url, method, workspaceId, action, user)
   if (kitResponse) return kitResponse
+  // Stitchkit's live events can be quiet for longer than Bun's 10-second idle limit.
+  if (/^apps\/stitchkit\/api\/projects\/[^/]+\/events$/.test(action)) server?.timeout(request, 0)
   const appResponse = await handleAppRoutes(ctx, request, method, workspaceId, action, user)
   if (appResponse) return appResponse
 

@@ -19,31 +19,43 @@ describe('mergeTreeSnapshots', () => {
     changedRequest.url = '/items'
     const result = mergeTreeSnapshots(base, local, remote)
     const folder = result.tree[0]
-    expect(result.unresolved).toHaveLength(0)
+    expect(result.conflicts).toHaveLength(0)
     if (folder.kind !== 'folder') throw new Error('Expected a folder')
     expect(folder.children[0].name).toBe('Get one item')
     const mergedRequest = folder.children[1]
     expect(mergedRequest.kind === 'request' && mergedRequest.url).toBe('/items')
   })
 
-  test('reports a same-request conflict and accepts the remote choice', () => {
+  test('a same-request conflict goes to the newer change', () => {
     const local = structuredClone(base)
     const remote = structuredClone(base)
     const localFolder = local[0]
     const remoteFolder = remote[0]
     if (localFolder.kind !== 'folder' || remoteFolder.kind !== 'folder') throw new Error('Expected folders')
-    localFolder.children[0].name = 'Local name'
-    remoteFolder.children[0].name = 'Cloud name'
-    const unresolved = mergeTreeSnapshots(base, local, remote)
-    expect(unresolved.unresolved.map((item) => item.id)).toEqual(['get'])
-    const resolved = mergeTreeSnapshots(base, local, remote, { get: 'remote' })
-    const folder = resolved.tree[0]
+    localFolder.children[0] = { ...localFolder.children[0], name: 'Local name', updatedAt: '2026-12-01T10:00:00.000Z' }
+    remoteFolder.children[0] = { ...remoteFolder.children[0], name: 'Cloud name', updatedAt: '2026-12-02T10:00:00.000Z' }
+    const result = mergeTreeSnapshots(base, local, remote)
+    expect(result.conflicts.map((item) => [item.id, item.winner])).toEqual([['get', 'remote']])
+    const folder = result.tree[0]
     if (folder.kind !== 'folder') throw new Error('Expected a folder')
     expect(folder.children[0].name).toBe('Cloud name')
-    expect(resolved.unresolved).toHaveLength(0)
   })
 
-  test('reports edit versus delete as a conflict', () => {
+  test('a caller choice overrides the newer change', () => {
+    const local = structuredClone(base)
+    const remote = structuredClone(base)
+    const localFolder = local[0]
+    const remoteFolder = remote[0]
+    if (localFolder.kind !== 'folder' || remoteFolder.kind !== 'folder') throw new Error('Expected folders')
+    localFolder.children[0] = { ...localFolder.children[0], name: 'Local name', updatedAt: '2026-12-01T10:00:00.000Z' }
+    remoteFolder.children[0] = { ...remoteFolder.children[0], name: 'Cloud name', updatedAt: '2026-12-02T10:00:00.000Z' }
+    const resolved = mergeTreeSnapshots(base, local, remote, { get: 'local' })
+    const folder = resolved.tree[0]
+    if (folder.kind !== 'folder') throw new Error('Expected a folder')
+    expect(folder.children[0].name).toBe('Local name')
+  })
+
+  test('an edit that meets a delete keeps the edit', () => {
     const local = structuredClone(base)
     const remote = structuredClone(base)
     const localFolder = local[0]
@@ -52,8 +64,22 @@ describe('mergeTreeSnapshots', () => {
     localFolder.children[0].name = 'Updated locally'
     remoteFolder.children = remoteFolder.children.filter((item) => item.id !== 'get')
     const result = mergeTreeSnapshots(base, local, remote)
-    expect(result.unresolved.map((item) => item.id)).toEqual(['get'])
-    expect(result.conflicts[0].local?.id).toBe('get')
+    expect(result.conflicts.map((item) => item.id)).toEqual(['get'])
+    expect(result.conflicts[0].winner).toBe('local')
     expect(result.conflicts[0].remote).toBeNull()
+    const folder = result.tree[0]
+    if (folder.kind !== 'folder') throw new Error('Expected a folder')
+    expect(folder.children[0].name).toBe('Updated locally')
+  })
+
+  test('a changed time alone is not a change', () => {
+    const stamped = structuredClone(base)
+    const local = structuredClone(stamped)
+    const remote = structuredClone(stamped)
+    const remoteFolder = remote[0]
+    if (remoteFolder.kind !== 'folder') throw new Error('Expected a folder')
+    remoteFolder.children[0] = { ...remoteFolder.children[0], updatedAt: '2026-12-02T10:00:00.000Z' }
+    const result = mergeTreeSnapshots(stamped, local, remote)
+    expect(result.conflicts).toHaveLength(0)
   })
 })

@@ -9,6 +9,7 @@ import { resetAppToolCacheForTests } from '@/routes/mcp'
 type Seen = {
   audience?: unknown
   subject?: unknown
+  claims?: Record<string, unknown>
   failToolsList?: boolean
   calls: Array<{ name: string; args: Record<string, unknown> }>
   syncs: Array<{ projectId: string; members: Array<{ sub: string; email: string; role: string }> }>
@@ -24,7 +25,7 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
   const tools =
     kind === 'dbdesign'
       ? [{ name: 'dbdesign_project_get', annotations: { readOnlyHint: true }, inputSchema:{ properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'dbdesign_project_create', inputSchema: { properties: {} } }]
-      : [{ name: 'get_project', annotations: { readOnlyHint: true }, inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'create_screen', inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'create_project', inputSchema: { properties: {} } }]
+      : [{ name: 'get_project', annotations: { readOnlyHint: true }, inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'apply_design', inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'add_comment', inputSchema: { properties: { projectId: { type: 'string' } }, required: ['projectId'] } }, { name: 'duplicate_project', inputSchema: { properties: { projectId: { type: 'string' } } } }, { name: 'create_project', inputSchema: { properties: {} } }]
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -32,6 +33,7 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
       seen.audience = token ? decodeJwt(token).aud : undefined
       const url = new URL(request.url)
       seen.subject = token ? decodeJwt(token).sub : undefined
+      seen.claims = token ? decodeJwt(token) : undefined
       seen.requests.push(`${request.method} ${url.pathname}${url.search}`)
       // DBDesign's own rule: the creator owns a project, synced members have the role the portal gave them, anyone else is not found.
       const roleFor = (sub: unknown) => {
@@ -74,6 +76,14 @@ function fakeApp(kind: 'dbdesign' | 'stitchkit') {
           { id: 'db2', name: 'analytics', dialect: 'mysql', deletedAt: null, tables: [{ id: 't2', name: 'events' }] },
           { id: 'db3', name: 'old', dialect: 'sqlite', deletedAt: '2026-12-01T00:00:00.000Z', tables: [{ id: 't3', name: 'gone' }] },
         ] } } })
+      }
+      if (kind === 'stitchkit' && url.pathname === '/api/projects/s1/events') {
+        return new Response('event: snapshot\ndata: {}\n\n', { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } })
+      }
+      if (kind === 'stitchkit' && url.pathname === '/api/workspace/trash' && request.method === 'POST') return Response.json({ projects: 1 })
+      if (kind === 'stitchkit' && url.pathname === '/api/projects' && request.method === 'POST') {
+        seen.created.push(await request.json())
+        return Response.json({ id: 's2', name: 'Baru' }, { status: 201 })
       }
       if (url.pathname === '/api/projects') {
         return kind === 'dbdesign' ? Response.json({ projects: [{ id: 'd1', name: 'Toko' }, { id: 'd2', name: 'Gudang' }] }) : Response.json([{ id: 's1', name: 'Kopi' }])
@@ -290,14 +300,14 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect(dbdesign.seen.subject).toBe(member.user.id)
   })
 
-  test('the pickers list screens and tables of the linked projects only', async () => {
+  test('the pickers list the workspace Stitchkit screens and the tables of the linked DBDesign projects only', async () => {
     const { owner, member, workspaceId } = await team('apps-pickers', ['backend'])
-    await link(owner, workspaceId, 'stitchkit', 's1')
     await link(owner, workspaceId, 'dbdesign', 'd1')
     const screens = await http.call('GET', `/api/workspaces/${workspaceId}/apps/stitchkit/screens`, { token: member.token })
-    expect(screens.json.data).toEqual({
-      projects: [{ projectId: 's1', projectName: 'Kopi', items: [{ id: 'sc1', name: 'Masuk', url: `${stitchkit.base}/p/s1?screen=sc1` }], error: null }],
-    })
+    const picked = (screens.json.data as { projects: Array<{ projectId: string; items: Array<{ id: string; url: string }>; error: string | null }> }).projects
+    expect(picked.map((project) => [project.projectId, project.items.map((item) => item.id), project.error])).toEqual([['s1', ['sc1'], null]])
+    expect(picked[0].items[0].url).toMatch(new RegExp(`/w/${workspaceId}/design/ui/s1\\?screen=sc1$`))
+    expect(stitchkit.seen.claims).toMatchObject({ workspace_id: workspaceId, workspace_role: 'editor', ui_ux: false })
     const tables = await http.call('GET', `/api/workspaces/${workspaceId}/apps/dbdesign/tables`, { token: member.token })
     expect(tables.json.data).toEqual({ projects: [{ projectId: 'd1', projectName: 'Toko', items: [{ id: 't1', name: 'orders' }], error: null }] })
   })
@@ -363,7 +373,7 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     expect(names).toContain('dbdesign_project_get')
     expect(names).toContain('story_link_data_model')
     expect(names).not.toContain('dbdesign_project_create')
-    expect(names).not.toContain('stitchkit_create_screen')
+    expect(names).not.toContain('stitchkit_apply_design')
 
     const call = (name: string, args: Record<string, unknown>) => http.mcp(secret, 'tools/call', { name, arguments: args })
     const ok = await call('dbdesign_project_get', { workspaceId, projectId: 'd1' })
@@ -372,7 +382,7 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
 
     const notLinked = await call('dbdesign_project_get', { workspaceId, projectId: 'd2' })
     expect(JSON.parse((notLinked.json.result as { content: Array<{ text: string }> }).content[0].text).code).toBe('APP_PROJECT_NOT_LINKED')
-    const noRole = await call('stitchkit_create_screen', { workspaceId, projectId: 's1' })
+    const noRole = await call('stitchkit_apply_design', { workspaceId, projectId: 's1' })
     expect(JSON.parse((noRole.json.result as { content: Array<{ text: string }> }).content[0].text).code).toBe('MCP_PERMISSION_DENIED')
     const blocked = await call('dbdesign_project_create', { workspaceId })
     expect(JSON.parse((blocked.json.result as { content: Array<{ text: string }> }).content[0].text).code).toBe('MCP_PERMISSION_DENIED')
@@ -384,18 +394,90 @@ describe.skipIf(!databaseEnabled)('DBDesign and Stitchkit integration', () => {
     const secret = ((await http.call('POST', '/api/me/mcp-keys', { token: member.token, body: { name: 'Laptop', validDays: 30 } })).json.data as { secret: string }).secret
     const names = (((await http.mcp(secret, 'tools/list')).json.result as { tools: Array<{ name: string }> }).tools).map((item) => item.name)
     expect(names).toContain('stitchkit_get_project')
-    expect(names).not.toContain('stitchkit_create_screen')
+    expect(names).not.toContain('stitchkit_apply_design')
     const read = await http.mcp(secret, 'tools/call', { name: 'stitchkit_get_project', arguments: { workspaceId, projectId: 's1' } })
     expect(JSON.parse((read.json.result as { content: Array<{ text: string }> }).content[0].text)).toEqual({ called: 'get_project' })
-    const write = await http.mcp(secret, 'tools/call', { name: 'stitchkit_create_screen', arguments: { workspaceId, projectId: 's1' } })
+    const write = await http.mcp(secret, 'tools/call', { name: 'stitchkit_apply_design', arguments: { workspaceId, projectId: 's1' } })
     expect(JSON.parse((write.json.result as { content: Array<{ text: string }> }).content[0].text).code).toBe('MCP_PERMISSION_DENIED')
+  })
+
+  test('Stitchkit: a member without edit rights may comment, but not change screens or copy projects', async () => {
+    const { owner, member, workspaceId } = await team('apps-stitch-comment', ['backend'])
+    await link(owner, workspaceId, 'stitchkit', 's1')
+    const secret = ((await http.call('POST', '/api/me/mcp-keys', { token: member.token, body: { name: 'Laptop', validDays: 30 } })).json.data as { secret: string }).secret
+    const names = (((await http.mcp(secret, 'tools/list')).json.result as { tools: Array<{ name: string }> }).tools).map((item) => item.name)
+    expect(names).toContain('stitchkit_add_comment')
+    expect(names).not.toContain('stitchkit_apply_design')
+    expect(names).not.toContain('stitchkit_duplicate_project')
+    const comment = await http.mcp(secret, 'tools/call', { name: 'stitchkit_add_comment', arguments: { workspaceId, projectId: 's1' } })
+    expect(JSON.parse((comment.json.result as { content: Array<{ text: string }> }).content[0].text)).toEqual({ called: 'add_comment' })
+    const copy = await http.mcp(secret, 'tools/call', { name: 'stitchkit_duplicate_project', arguments: { workspaceId, projectId: 's1' } })
+    expect(JSON.parse((copy.json.result as { content: Array<{ text: string }> }).content[0].text).code).toBe('MCP_PERMISSION_DENIED')
   })
 
   test('Stitchkit: a UI/UX member may change screens through MCP', async () => {
     const { owner, member, workspaceId } = await team('apps-stitch-write', ['ui_ux'])
     await link(owner, workspaceId, 'stitchkit', 's1')
     const secret = ((await http.call('POST', '/api/me/mcp-keys', { token: member.token, body: { name: 'Laptop', validDays: 30 } })).json.data as { secret: string }).secret
-    const write = await http.mcp(secret, 'tools/call', { name: 'stitchkit_create_screen', arguments: { workspaceId, projectId: 's1' } })
-    expect(JSON.parse((write.json.result as { content: Array<{ text: string }> }).content[0].text)).toEqual({ called: 'create_screen' })
+    const write = await http.mcp(secret, 'tools/call', { name: 'stitchkit_apply_design', arguments: { workspaceId, projectId: 's1' } })
+    expect(JSON.parse((write.json.result as { content: Array<{ text: string }> }).content[0].text)).toEqual({ called: 'apply_design' })
+  })
+
+  test('Stitchkit projects are never linked: they belong to the workspace in restri-ui', async () => {
+    const { owner, workspaceId } = await team('apps-stitch-nolink', [])
+    const linked = await link(owner, workspaceId, 'stitchkit', 's1')
+    expect([linked.status, linked.json.code]).toEqual([400, 'APP_LINK_NOT_SUPPORTED'])
+    const available = await http.call('GET', `/api/workspaces/${workspaceId}/apps/stitchkit/available`, { token: owner.token })
+    expect(available.json.code).toBe('APP_LINK_NOT_SUPPORTED')
+  })
+
+  test('the editor proxy passes allowed calls on with the workspace in the token, and refuses the rest', async () => {
+    const { owner, member, workspaceId } = await team('apps-stitch-proxy', ['ui_ux'])
+    const api = `/api/workspaces/${workspaceId}/apps/stitchkit/api`
+    const listed = await http.call('GET', `${api}/projects?x=1`, { token: member.token })
+    expect([listed.status, listed.json]).toEqual([200, [{ id: 's1', name: 'Kopi' }] as unknown as Record<string, unknown>])
+    expect(stitchkit.seen.requests.at(-1)).toBe('GET /api/projects?x=1')
+    expect(stitchkit.seen.claims).toMatchObject({ aud: 'stitchkit', sub: member.user.id, workspace_id: workspaceId, workspace_role: 'editor', ui_ux: true })
+
+    const made = await http.call('POST', `${api}/projects`, { token: owner.token, body: { name: 'Baru' } })
+    expect(made.status).toBe(201)
+    expect(stitchkit.seen.claims).toMatchObject({ workspace_role: 'owner', ui_ux: false })
+
+    // restri-ui answers this one, so only the allowlist keeps a member from trashing the whole workspace.
+    expect((await http.call('POST', `${api}/workspace/trash`, { token: owner.token, body: {} })).status).toBe(404)
+    expect(stitchkit.seen.requests).not.toContain('POST /api/workspace/trash')
+    const big = await http.call('POST', `${api}/projects/s1/references`, { token: member.token, body: { data: 'x'.repeat(8 * 1024 * 1024 + 1) } })
+    expect([big.status, big.json.code]).toEqual([413, 'APP_PAYLOAD_TOO_LARGE'])
+
+    const viewer = await http.signUp('apps-stitch-viewer')
+    await http.inviteAndAccept(owner, workspaceId, viewer, 'viewer')
+    expect((await http.call('GET', `${api}/projects`, { token: viewer.token })).json.code).toBe('APP_ACCESS_DENIED')
+    const stranger = await http.signUp('apps-stitch-stranger')
+    expect((await http.call('GET', `${api}/projects`, { token: stranger.token })).status).toBe(403)
+  })
+
+  test('the live event stream passes through unbuffered', async () => {
+    const { member, workspaceId } = await team('apps-stitch-sse', [])
+    const stream = await http.call('GET', `/api/workspaces/${workspaceId}/apps/stitchkit/api/projects/s1/events`, { token: member.token })
+    expect(stream.status).toBe(200)
+    expect(stream.headers.get('content-type')).toBe('text/event-stream')
+    expect(stream.headers.get('x-accel-buffering')).toBe('no')
+  })
+
+  test('Stitchkit MCP calls carry the workspace named in the call', async () => {
+    const { member, workspaceId } = await team('apps-stitch-claims', ['ui_ux'])
+    const secret = ((await http.call('POST', '/api/me/mcp-keys', { token: member.token, body: { name: 'Laptop', validDays: 30 } })).json.data as { secret: string }).secret
+    await http.mcp(secret, 'tools/call', { name: 'stitchkit_apply_design', arguments: { workspaceId, projectId: 's9' } })
+    expect(stitchkit.seen.calls.at(-1)).toEqual({ name: 'apply_design', args: { projectId: 's9' } })
+    expect(stitchkit.seen.claims).toMatchObject({ workspace_id: workspaceId, workspace_role: 'editor', ui_ux: true })
+  })
+
+  test('deleting a workspace sends its Stitchkit projects to the trash', async () => {
+    const { owner, workspaceId } = await team('apps-stitch-delete', [])
+    const name = 'apps-stitch-delete space'
+    const removed = await http.call('DELETE', `/api/workspaces/${workspaceId}`, { token: owner.token, body: { confirmName: name } })
+    expect(removed.status).toBe(204)
+    expect(stitchkit.seen.requests).toContain('POST /api/workspace/trash')
+    expect(stitchkit.seen.claims).toMatchObject({ workspace_id: workspaceId, workspace_role: 'owner' })
   })
 })
