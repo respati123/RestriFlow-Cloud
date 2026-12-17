@@ -20,11 +20,13 @@ export function KitView({ scope }: { scope: KitScope }) {
   const publish = usePublishKit(scope)
   return (
     <ProjectStack className="gap-4">
-      <ProjectRow className="flex-wrap items-start justify-between gap-4">
-        <ProjectStack className="min-w-0 gap-1">
-          <FieldTitle>{t(workspace ? 'kit.workspaceTitle' : 'kit.adminTitle')}</FieldTitle>
-          <FieldDescription>{t(workspace ? 'kit.workspaceDescription' : 'kit.adminDescription')}</FieldDescription>
-        </ProjectStack>
+      <ProjectRow className="flex-wrap items-start justify-end gap-4">
+        {!workspace && (
+          <ProjectStack className="min-w-0 gap-1">
+            <FieldTitle>{t('kit.adminTitle')}</FieldTitle>
+            <FieldDescription>{t('kit.adminDescription')}</FieldDescription>
+          </ProjectStack>
+        )}
         {bundle.data?.canManage && (
           <ProjectStack className="shrink-0 items-end gap-2">
             <Button type="button" size="sm" onClick={() => publish.mutate()} disabled={publish.isPending}>

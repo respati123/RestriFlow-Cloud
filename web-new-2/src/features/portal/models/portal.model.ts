@@ -129,7 +129,24 @@ export interface CollectionBranch {
   id: string
   collectionKey: string
   name: string
+  description?: string
   headCommitId: string | null
+  mergedAt?: string | null
+}
+
+export interface BranchChange {
+  id: string
+  name: string
+  status: 'added' | 'modified' | 'deleted'
+  method?: string
+  folder?: string
+}
+
+export interface BranchDiff {
+  branch: { id: string; collectionKey: string; name: string; description: string }
+  mainHeadCommitId: string | null
+  branchHeadCommitId: string | null
+  changes: BranchChange[]
 }
 
 export interface Member {

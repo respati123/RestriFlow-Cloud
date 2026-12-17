@@ -122,6 +122,10 @@
   },
   "collections": {
     "allMethods": "Semua",
+    "branchChanges": "Lihat perubahan dibanding main",
+    "branchMain": "main",
+    "branchPicker": "Cabang",
+    "branchReadOnly": "Melihat {{branch}}. Belum digabung ke main, hanya baca.",
     "clearFilters": "Hapus filter",
     "collapse": "Tutup {{name}}",
     "deprecatedOnly": "Usang",
@@ -169,7 +173,7 @@
     "project": "Rencanakan epic, spec, product flow, tiket, papan kerja, dan lini masa proyek.",
     "settings": "Kelola detail workspace.",
     "team": "Kelola anggota dan undangan workspace.",
-    "uiStitchkit": "Koneksi desain workspace akan segera hadir di aplikasi ini.",
+    "uiStitchkit": "Layar, komponen, dan token yang didesain bersama oleh anggota dan agen.",
     "mcpCatalog": "Tool yang bisa dipanggil agen AI lewat MCP, untuk RestriFlow dan DBDesign.",
     "databaseDocs": "Fungsi setiap tabel dan kolom, beserta index, check, dan relasinya. Diisi oleh AI agent lewat MCP.",
     "skills": "Aturan, skill, dan workflow untuk tiap role, untuk dipasang di proyek lokalmu.",
@@ -430,7 +434,8 @@
     "searchRequestPlaceholder": "Cari berdasarkan nama atau URL…",
     "searchWorkspacesPlaceholder": "Cari workspace…",
     "workspaceFallback": "Workspace",
-    "workspaces": "Workspace"
+    "workspaces": "Workspace",
+    "closeTab": "Tutup {{title}}"
   },
   "sidebar": {
     "accountMenu": "Menu akun",
@@ -457,7 +462,8 @@
     "searchPlaceholder": "Cari…",
     "selectAll": "Pilih semua baris",
     "selectRow": "Pilih baris",
-    "showing": "Menampilkan {{from}}–{{to}} dari {{total}}"
+    "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
+    "status": "Status"
   },
   "team": {
     "account": "Akun",
@@ -506,10 +512,19 @@
   "workspace": {
     "adminRequired": "Akses administrator diperlukan",
     "adminRequiredDescription": "Administrasi kunci MCP hanya tersedia untuk administrator.",
+    "branchDiffDescription": "Yang diubah cabang ini dibanding main. Gabungkan untuk memasukkan perubahan ini ke main.",
+    "branchDiffEmpty": "Tidak ada perbedaan dengan main",
+    "branchDiffEmptyDescription": "Cabang ini sama dengan main. Perubahan yang disimpan di cabang ini akan muncul di sini.",
+    "branchDiffStatus": {
+      "added": "Ditambah",
+      "modified": "Diubah",
+      "deleted": "Dihapus"
+    },
+    "branchDiffTitle": "Perubahan dibanding main",
     "branchesHint": "Perubahan tersimpan tersedia per cabang koleksi. Buka riwayat untuk memilih cabang.",
+    "changedEndpoints": "Endpoint berubah",
     "chooseBranchAria": "Pilih cabang koleksi",
     "choosePlaceholder": "Pilih cabang",
-    "changedEndpoints": "Endpoint berubah",
     "collapseAll": "Tutup semua",
     "collectionBranch": "Cabang koleksi",
     "commitDiffLoading": "Memuat detail commit…",
@@ -536,10 +551,10 @@
     "historyFor": "Riwayat untuk {{branch}}",
     "lastUpdate": "Pembaruan terakhir",
     "latestChange": "Perubahan tersimpan terakhir",
+    "loadingMembersAria": "Memuat anggota workspace",
     "loadMoreChanges": "Muat perubahan lainnya",
     "loadRecentAria": "Memuat perubahan terbaru",
     "loadSnapshotToView": "Muat snapshot workspace untuk melihat riwayatnya.",
-    "loadingMembersAria": "Memuat anggota workspace",
     "members": "Anggota workspace",
     "membersError": "Anggota workspace tidak dapat dimuat.",
     "noBranchChanges": "Belum ada perubahan di cabang ini",
@@ -1704,8 +1719,6 @@
     "showOptional": "Tampilkan {{count}} parameter opsional"
   },
   "kit": {
-    "workspaceTitle": "Agent kit",
-    "workspaceDescription": "Aturan, skill, dan workflow untuk tiap role. Unduh satu role ke proyekmu, atau pasang dengan CLI restriflow.",
     "adminTitle": "Agent kit default",
     "adminDescription": "Kit yang dipakai setiap workspace sebagai awal. Owner workspace bisa meng-override item mana pun dengan nama yang sama.",
     "roles": {
@@ -1794,6 +1807,338 @@
     "notices": {
       "title": "Default berubah",
       "role": "Default untuk {{role}} berubah. Workspace ini tetap memakai teksnya sendiri. Bandingkan default, lalu pertahankan atau ganti teksmu."
+    }
+  },
+  "stitchkit": {
+    "common": {
+      "cancel": "Batal",
+      "retry": "Coba lagi"
+    },
+    "unavailable": {
+      "title": "Editor UI sedang tidak tersedia",
+      "description": "Server desain tidak menjawab. Bagian portal lain tetap berjalan. Coba lagi sebentar lagi."
+    },
+    "projects": {
+      "intro": "Proyek desain workspace ini. Agen dan anggota bekerja di kanvas yang sama.",
+      "name": "Nama",
+      "contents": "Isi",
+      "updated": "Diperbarui",
+      "counts": "{{screens}} layar, {{components}} komponen",
+      "create": "Proyek baru",
+      "createTitle": "Proyek desain baru",
+      "createDescription": "Proyek menyimpan layar, komponen, dan token satu produk.",
+      "emptyTitle": "Belum ada proyek desain",
+      "emptyEditor": "Buat proyek di sini, atau minta agen membuatnya lewat MCP. Proyeknya langsung muncul di daftar ini.",
+      "emptyMember": "Owner atau anggota UI/UX belum membuat proyek desain.",
+      "loadFailed": "Proyek desain tidak bisa dimuat.",
+      "actions": "Aksi untuk {{name}}",
+      "duplicate": "Duplikat",
+      "delete": "Hapus",
+      "deleteTitle": "Hapus “{{name}}”?",
+      "deleteDescription": "Proyek masuk ke tempat sampah dan bisa dipulihkan selama 30 hari."
+    },
+    "editor": {
+      "toolbar": "Alat kanvas",
+      "share": "Bagikan ke epic",
+      "code": "Kode",
+      "back": "Semua proyek desain",
+      "new": "Baru",
+      "flows": "Alur",
+      "viewOnly": "Hanya lihat",
+      "light": "Mode terang",
+      "dark": "Mode gelap",
+      "deleted": "Proyek ini sudah dihapus."
+    },
+    "status": {
+      "connecting": "Menyambung…",
+      "open": "Langsung",
+      "saving": "Menyimpan…",
+      "closed": "Terputus, mencoba lagi"
+    },
+    "add": {
+      "mobile": "Layar mobile",
+      "tablet": "Layar tablet",
+      "desktop": "Layar desktop",
+      "component": "Komponen"
+    },
+    "devices": {
+      "mobile": "Mobile {{width}}×{{height}}",
+      "tablet": "Tablet {{width}}×{{height}}",
+      "desktop": "Desktop {{width}}×{{height}}",
+      "custom": "Ukuran khusus"
+    },
+    "actions": {
+      "add": "Tambah",
+      "copy": "Salin",
+      "cut": "Potong",
+      "paste": "Tempel",
+      "duplicate": "Duplikat",
+      "delete": "Hapus",
+      "rename": "Ganti nama",
+      "focus": "Fokus",
+      "focusScreen": "Fokus ke layar",
+      "copyId": "Salin ID",
+      "copyIds": "Salin ID {{count}} elemen",
+      "copyProjectId": "Salin ID proyek",
+      "group": "Kelompokkan",
+      "makeComponent": "Jadikan komponen…",
+      "editMaster": "Edit master",
+      "detach": "Lepas instance",
+      "moveToPage": "Pindahkan ke halaman",
+      "deleteScreen": "Hapus layar",
+      "showAll": "Tampilkan semua",
+      "undo": "Urungkan",
+      "redo": "Ulangi",
+      "addComment": "Tambah komentar",
+      "copyAs": "Salin sebagai",
+      "generate": "Buat",
+      "viewCode": "Lihat kode",
+      "reload": "Muat ulang",
+      "device": "Perangkat"
+    },
+    "canvas": {
+      "label": "Kanvas desain",
+      "menu": "Menu kanvas",
+      "zoomIn": "Perbesar",
+      "zoomOut": "Perkecil",
+      "resetZoom": "Kembalikan zoom ke 100%",
+      "aiBuilding": "AI sedang menyusun",
+      "base": "Komponen dasar",
+      "pattern": "Pola",
+      "patterns": "Pola",
+      "usedIn": "dipakai di {{count}} layar",
+      "unused": "belum dipakai"
+    },
+    "layers": {
+      "instance": "Instance",
+      "toggle": "Buka atau tutup"
+    },
+    "pages": {
+      "title": "Halaman",
+      "label": "Halaman",
+      "actions": "Aksi halaman",
+      "create": "Halaman baru",
+      "createTitle": "Halaman baru",
+      "rename": "Ganti nama halaman",
+      "renameTitle": "Ganti nama halaman",
+      "delete": "Hapus halaman",
+      "name": "Nama halaman",
+      "defaultName": "Halaman {{n}}",
+      "deleteTitle": "Hapus halaman “{{name}}”?",
+      "deleteDescription": "Halaman beserta {{count}} layar dan komponennya masuk ke tempat sampah."
+    },
+    "newScreen": {
+      "name": "Layar {{n}}",
+      "title": "Layar baru",
+      "hint": "Pilih elemen di kanvas lalu ubah di kanan, atau minta agen lewat MCP."
+    },
+    "newComponent": {
+      "name": "Komponen {{n}}",
+      "title": "Judul",
+      "description": "Deskripsi singkat",
+      "titleName": "Judul",
+      "descriptionName": "Deskripsi"
+    },
+    "rename": {
+      "title": "Ganti nama",
+      "label": "Nama"
+    },
+    "componentize": {
+      "title": "Jadikan komponen",
+      "name": "Nama komponen",
+      "default": "Komponen baru"
+    },
+    "deleteScreen": {
+      "title": "Hapus “{{name}}”?",
+      "description": "Masuk ke tempat sampah proyek ini dan bisa dipulihkan."
+    },
+    "empty": {
+      "title": "Kanvas masih kosong",
+      "hint": "Pakai Baru untuk menambah layar atau komponen, atau minta agen lewat MCP. Hasilnya muncul di sini secara langsung.",
+      "viewer": "Belum ada yang didesain di proyek ini."
+    },
+    "errors": {
+      "conflict": "Orang lain, misalnya agen, baru saja mengubah elemen itu. Perubahanmu tidak disimpan."
+    },
+    "toast": {
+      "copied": "{{count}} elemen disalin",
+      "copiedWhat": "{{what}} disalin",
+      "copyFailed": "Gagal menyalin",
+      "clipboardEmpty": "Clipboard kosong. Salin elemen dulu dengan Ctrl+C.",
+      "pickTarget": "Pilih layar atau elemen tujuan dulu.",
+      "elementIds": "ID elemen",
+      "projectId": "ID proyek",
+      "screenId": "ID layar",
+      "componentId": "ID komponen"
+    },
+    "agent": {
+      "copied": "Instruksi disalin. Tempel ke agen AI yang terhubung ke MCP Stitchkit.",
+      "copyFailed": "Instruksi tidak bisa disalin",
+      "line": {
+        "brief": "Brief: {{brief}}",
+        "design": "Baca dulu aturan desain: read_design_md dengan id {{id}}.",
+        "noScreen": "Tidak ada layar yang dipilih. Agen membuat layar baru.",
+        "project": "Design project: {{name}} (id {{id}}).",
+        "references": "Lihat gambar referensi dengan list_reference_images dan get_reference_image. Pakai token dan komponen yang sudah ada di proyek.",
+        "rev": "Kirim expectedRev atau expectedVersion pada setiap perubahan, supaya edit pengguna tidak tertimpa.",
+        "screen": "Layar yang dipilih: {{name}} (id {{id}})."
+      },
+      "presets": {
+        "variations": "Buat 3 variasi dari layar “{{name}}”. Pertahankan token dan komponennya.",
+        "redesign": "Desain ulang layar “{{name}}” dengan isi yang sama, memakai token dan komponen proyek."
+      }
+    },
+    "epic": {
+      "attach": "Lampirkan",
+      "attached": "Layar sudah ditautkan ke epic.",
+      "description": "Epic mendapat tautan ke layar ini sebagai UI design-nya. Persetujuan UI design-nya dicabut sampai PM menyetujui lagi.",
+      "epic": "Epic",
+      "linkTitle": "Judul tautan",
+      "noEpics": "Proyek planning ini belum punya epic.",
+      "note": "Catatan (opsional)",
+      "pickEpic": "Pilih epic",
+      "pickProject": "Pilih proyek planning",
+      "planningProject": "Proyek planning",
+      "title": "Tempel ke epic: {{name}}"
+    },
+    "export": {
+      "copied": "Disalin",
+      "copyFailed": "Tidak bisa menyalin",
+      "copyHtml": "Salin HTML",
+      "copyReact": "Salin React",
+      "copyTokens": "Salin token",
+      "description": "Kode dan berkas untuk layar yang dipilih, dan seluruh proyek sebagai unduhan.",
+      "downloadHtml": "Unduh HTML",
+      "downloadProject": "Unduh proyek",
+      "downloadReact": "Unduh React",
+      "noScreen": "Pilih layar untuk mengekspor kodenya.",
+      "project": "Proyek",
+      "screen": "Layar",
+      "title": "Ekspor",
+      "tokens": "Token"
+    },
+    "history": {
+      "current": "Sekarang",
+      "empty": "Belum ada riwayat.",
+      "noScreen": "Pilih layar untuk melihat riwayatnya.",
+      "nodes": "{{count}} elemen",
+      "restore": "Pulihkan",
+      "screen": "Layar: {{name}}"
+    },
+    "more": {
+      "epic": "Tempel ke epic",
+      "export": "Ekspor",
+      "label": "Lainnya",
+      "references": "Referensi",
+      "releases": "Rilis",
+      "tokens": "Token dan aturan",
+      "trash": "Tempat sampah"
+    },
+    "variants": {
+      "axis": "Berbeda di",
+      "cost": "Harganya",
+      "enable": "Tiga varian per layar",
+      "disable": "Matikan varian",
+      "label": "Varian",
+      "pick": "Pilih",
+      "picked": "Varian {{n}} dipilih. Layar sekarang berisi varian itu.",
+      "round": "Ronde {{n}}",
+      "wins": "Menang bila"
+    },
+    "references": {
+      "badType": "Pakai gambar PNG, JPEG, WebP, atau GIF.",
+      "delete": "Hapus {{name}}",
+      "description": "PNG, JPEG, WebP, atau GIF hingga 8 MB. Agen membacanya sebagai referensi visual.",
+      "empty": "Belum ada referensi.",
+      "size": "{{kb}} KB",
+      "title": "Referensi",
+      "tooLarge": "Gambar lebih dari 8 MB.",
+      "upload": "Unggah gambar"
+    },
+    "releases": {
+      "components": "Komponen",
+      "counts": "{{screens}} layar, {{components}} komponen",
+      "create": "Buat rilis",
+      "description": "Rilis adalah salinan proyek yang diberi nomor. Memulihkan satu rilis menjadikannya keadaan terbaru.",
+      "diffCounts": "Ditambah {{added}} · dihapus {{removed}} · diubah {{changed}}",
+      "empty": "Belum ada rilis.",
+      "from": "Dari",
+      "noNotes": "Tanpa catatan",
+      "notes": "Catatan rilis",
+      "pickVersion": "Pilih versi",
+      "restore": "Pulihkan",
+      "restoreConfirm": "Pulihkan versi {{version}}",
+      "screens": "Layar",
+      "title": "Rilis",
+      "to": "Ke",
+      "tokensChanged": "Token yang berubah: {{list}}",
+      "version": "Versi {{version}}"
+    },
+    "tabs": {
+      "history": "Riwayat",
+      "layers": "Layer"
+    },
+    "tokens": {
+      "copyFailed": "Tidak bisa menyalin",
+      "description": "Token desain, DESIGN.md proyek, dan aturan untuk komponen.",
+      "designMd": "DESIGN.md",
+      "exportAction": "Ekspor",
+      "exported": "Token disalin.",
+      "format": "Format",
+      "formatTailwind": "Tailwind",
+      "formatW3c": "W3C",
+      "import": "Impor token",
+      "importAction": "Impor",
+      "importPlaceholder": "Tempel token W3C atau Tailwind di sini",
+      "imported": "Token diimpor. {{count}} entri dilewati.",
+      "invalidJson": "Token bukan JSON yang valid.",
+      "rules": "Aturan komponen",
+      "save": "Simpan",
+      "title": "Token dan aturan",
+      "tokens": "Token (JSON)"
+    },
+    "trash": {
+      "description": "Layar, halaman, dan proyek yang dihapus. Memulihkan akan mengembalikannya.",
+      "empty": "Tempat sampah kosong.",
+      "purge": "Hapus permanen",
+      "purgeConfirm": "Hapus permanen",
+      "restore": "Pulihkan",
+      "title": "Tempat sampah",
+      "types": {
+        "page": "Halaman",
+        "project": "Proyek",
+        "screen": "Layar"
+      }
+    },
+    "tools": {
+      "select": "Pilih (V)",
+      "hand": "Tangan: seret untuk geser (H)",
+      "comment": "Komentar"
+    },
+    "frame": {
+      "variations": "Variasi",
+      "redesign": "Desain ulang"
+    },
+    "canvasComment": {
+      "placeholder": "Tambah komentar",
+      "send": "Kirim komentar",
+      "more": "Aksi komentar",
+      "close": "Tutup",
+      "resolve": "Selesaikan"
+    },
+    "code": {
+      "title": "Lihat kode: {{name}}",
+      "description": "Layar sebagai dokumen HTML mandiri. Tailwind berjalan dari CDN, dengan token proyek di theme-nya.",
+      "html": "HTML",
+      "css": "CSS Tailwind",
+      "copy": "Salin kode",
+      "download": "Unduh HTML",
+      "noTheme": "Tidak ada token desain: Tailwind memakai default-nya."
+    },
+    "redesign": {
+      "start": "Redesign dari note ini",
+      "placeholder": "Jelaskan redesign untuk note ini",
+      "brief": "Redesign untuk note {{id}} (“{{note}}”): {{request}}"
     }
   }
 }

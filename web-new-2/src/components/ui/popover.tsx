@@ -1,6 +1,6 @@
-import * as React from "react"
-import { Popover as PopoverPrimitive } from "radix-ui"
-import { cn } from "cn"
+import { cn } from 'cn'
+import { Popover as PopoverPrimitive } from 'radix-ui'
+import type * as React from 'react'
 
 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />
@@ -14,12 +14,7 @@ function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitiv
   return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
 }
 
-function PopoverContent({
-  className,
-  align = "center",
-  sideOffset = 8,
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+function PopoverContent({ className, align = 'center', sideOffset = 8, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
@@ -27,8 +22,8 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-60 rounded-lg border bg-popover p-2 text-popover-foreground shadow-md outline-none duration-200 data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
-          className
+          'z-50 w-60 rounded-lg border bg-popover p-2 text-popover-foreground shadow-md outline-none duration-200 data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0',
+          className,
         )}
         {...props}
       />
@@ -36,4 +31,4 @@ function PopoverContent({
   )
 }
 
-export { Popover, PopoverAnchor, PopoverTrigger, PopoverContent }
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger }

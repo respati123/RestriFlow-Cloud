@@ -6,7 +6,7 @@ import i18n from '@/shared/i18n'
 import type { ApiNode, AppNotification, WorkspaceSection } from '../models/portal.model'
 import { portalService as service } from '../services/portal.service'
 import { notificationMessage } from '../utils/notification-message.utils'
-import { findRequestById, type PortalRoute, readRoute, routeUrl } from '../utils/portal-route'
+import { findRequestById, type PortalRoute, readRoute, routeUrl, type WorkspacePage } from '../utils/portal-route'
 import { portalKeys } from './portal.keys'
 import { useAdminUsersViewModel } from './use-admin-users.viewmodel'
 import { useAdminWorkspacesViewModel } from './use-admin-workspaces.viewmodel'
@@ -31,6 +31,38 @@ function getLocationSnapshot() {
   return `${window.location.pathname}${window.location.search}`
 }
 
+// Workspace tabs the user has opened, per workspace id. Session storage keeps them across a reload.
+const OPEN_TABS_KEY = 'portal.openTabs'
+type OpenTabs = Record<string, WorkspacePage[]>
+
+function readOpenTabs(): OpenTabs {
+  try {
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(OPEN_TABS_KEY) ?? '{}')
+    return parsed !== null && typeof parsed === 'object' ? (parsed as OpenTabs) : {}
+  } catch {
+    return {}
+  }
+}
+
+// A page opened by URL or reload never goes through navigate, so its tab is recorded here.
+function readOpenTabsFor(route: PortalRoute): OpenTabs {
+  const tabs = readOpenTabs()
+  if (route.page !== 'workspace') return tabs
+  const list = tabs[route.workspaceId] ?? []
+  if (list.includes(route.tab)) return tabs
+  const next = { ...tabs, [route.workspaceId]: [...list, route.tab] }
+  writeOpenTabs(next)
+  return next
+}
+
+function writeOpenTabs(tabs: OpenTabs) {
+  try {
+    sessionStorage.setItem(OPEN_TABS_KEY, JSON.stringify(tabs))
+  } catch {
+    // Storage can be full or blocked; the tabs then last only until the next reload.
+  }
+}
+
 export function usePortalViewModel() {
   const client = useQueryClient()
   const params = new URLSearchParams(location.search)
@@ -53,6 +85,7 @@ export function usePortalViewModel() {
   const [search, setSearch] = useState('')
   const [name, setName] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [tabsByWorkspace, setTabsByWorkspace] = useState<OpenTabs>(() => readOpenTabsFor(route))
   // A commit is picked on one URL. Any move away, browser Back and Forward included, drops the pick.
   const [commitPick, setCommitPick] = useState<{ at: string; id: string } | null>(null)
   const selectedCommitId = commitPick?.at === currentLocation ? commitPick.id : null
@@ -60,6 +93,16 @@ export function usePortalViewModel() {
   const workspaceId = route.page === 'workspace' ? route.workspaceId : ''
   const designProjectId = route.page === 'workspace' ? route.designProjectId : undefined
   const docsTableId = route.page === 'workspace' ? route.tableId : undefined
+  // The current tab always shows, even when the stored list has not seen it yet (a link or Back).
+  const currentTab = route.page === 'workspace' ? route.tab : null
+  const storedTabs = workspaceId ? (tabsByWorkspace[workspaceId] ?? []) : []
+  const workspaceTabs = currentTab && !storedTabs.includes(currentTab) ? [...storedTabs, currentTab] : storedTabs
+  const designScreenId = route.page === 'workspace' ? route.screenId : undefined
+  // Opening a project pushes history; following the selected screen only replaces the URL, so Back leaves the editor.
+  const openDesign = (designProjectId: string | undefined, screenId?: string, replace = false) => {
+    if (route.page === 'workspace')
+      navigate({ page: 'workspace', workspaceId: route.workspaceId, tab: 'design-ui', designProjectId, screenId }, replace)
+  }
   const setDocsTable = (tableId: string | undefined) => {
     if (route.page === 'workspace') navigate({ ...route, tableId })
   }
@@ -121,6 +164,16 @@ export function usePortalViewModel() {
     enabled: authenticated && !!workspaceId,
     staleTime: 30000,
   })
+  // Keeps the tab being left and the tab being opened, so each one stays in the tab bar.
+  const rememberTabs = (id: string, tabs: WorkspacePage[]) =>
+    setTabsByWorkspace((prev) => {
+      const list = prev[id] ?? []
+      const added = tabs.filter((tab) => !list.includes(tab))
+      if (added.length === 0) return prev
+      const next = { ...prev, [id]: [...list, ...added] }
+      writeOpenTabs(next)
+      return next
+    })
   // Moves to a route and writes its URL. Browser back/forward updates route via useSyncExternalStore.
   // search keeps the query of a link the route alone cannot rebuild, such as the project and issue of a notification.
   const navigate = (next: PortalRoute, replace = false, search = '') => {
@@ -128,6 +181,10 @@ export function usePortalViewModel() {
     if (replace) window.history.replaceState({}, '', url)
     else window.history.pushState({}, '', url)
     window.dispatchEvent(new Event('portal-locationchange'))
+    if (next.page === 'workspace') {
+      const leaving = route.page === 'workspace' && route.workspaceId === next.workspaceId ? [route.tab] : []
+      rememberTabs(next.workspaceId, [...leaving, next.tab])
+    }
     setSampleSelected(null)
     if (next.page !== 'account' || next.section !== 'mcp-key') mcpKeys.keys.clearSecret()
   }
@@ -139,6 +196,20 @@ export function usePortalViewModel() {
     setSelectedCommitId(null)
     navigate(id ? { page: 'workspace', workspaceId: id, tab: 'overview' } : { page: 'directory' })
     setSearch('')
+  }
+  // Closing the open tab moves to its left neighbour. The stored list is set last, so the navigation above cannot re-add the closed tab.
+  const closeTab = (tab: WorkspacePage) => {
+    if (!workspaceId || workspaceTabs.length < 2) return
+    const left = workspaceTabs.filter((item) => item !== tab)
+    if (tab === currentTab) {
+      const index = workspaceTabs.indexOf(tab)
+      navigate({ page: 'workspace', workspaceId, tab: left[Math.max(0, index - 1)] })
+    }
+    setTabsByWorkspace((prev) => {
+      const next = { ...prev, [workspaceId]: left }
+      writeOpenTabs(next)
+      return next
+    })
   }
   const setTab = (section: WorkspaceSection) => {
     setSelectedCommitId(null)
@@ -156,8 +227,18 @@ export function usePortalViewModel() {
     if (!workspaceId) return
     navigate({ page: 'workspace', workspaceId, tab: section })
   }
+  // The collection tree shows main by default. Picking a branch shows that branch's tree, read only.
+  const [treeBranchId, setTreeBranchIdState] = useState('')
+  const branchTree = useQuery({
+    queryKey: portalKeys.branchTree(workspaceId, treeBranchId),
+    queryFn: () => service.branchTree(workspaceId, treeBranchId),
+    enabled: authenticated && !!workspaceId && !!treeBranchId && snapshot.data?.usesBranches === true,
+    staleTime: 30000,
+  })
+  const collectionQuery = treeBranchId ? branchTree : snapshot
+  const collectionTree = treeBranchId ? (branchTree.data?.tree ?? []) : (snapshot.data?.tree ?? [])
   const selected: ApiNode | null =
-    sampleSelected ?? findRequestById(snapshot.data?.tree ?? [], route.page === 'workspace' ? route.requestId : undefined)
+    sampleSelected ?? findRequestById(collectionTree, route.page === 'workspace' ? route.requestId : undefined)
   const setSelected = (node: ApiNode | null) => {
     if (route.page !== 'workspace') return
     if (node?.id.startsWith('sample-')) {
@@ -170,6 +251,15 @@ export function usePortalViewModel() {
   const setBranchId = (value: string) => {
     setSelectedCommitId(null)
     if (route.page === 'workspace') navigate({ ...route, branchId: value }, true)
+  }
+  const setTreeBranchId = (value: string) => {
+    setTreeBranchIdState(value)
+    if (route.page === 'workspace') navigate({ ...route, requestId: undefined }, true)
+  }
+  const openBranchChanges = () => {
+    if (route.page !== 'workspace' || !treeBranchId) return
+    setSelectedCommitId(null)
+    navigate({ page: 'workspace', workspaceId: route.workspaceId, tab: 'history', branchId: treeBranchId })
   }
   const openProjectLink = (search: string) => {
     setSelectedCommitId(null)
@@ -199,6 +289,12 @@ export function usePortalViewModel() {
     queryFn: ({ pageParam }) => service.branchHistory(workspaceId, branchId, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: authenticated && !!workspaceId && !!branchId && snapshot.data?.usesBranches === true,
+    staleTime: 30000,
+  })
+  const branchDiff = useQuery({
+    queryKey: portalKeys.branchDiff(workspaceId, branchId),
+    queryFn: () => service.branchDiff(workspaceId, branchId),
     enabled: authenticated && !!workspaceId && !!branchId && snapshot.data?.usesBranches === true,
     staleTime: 30000,
   })
@@ -294,6 +390,8 @@ export function usePortalViewModel() {
     authenticated,
     mode,
     designProjectId,
+    designScreenId,
+    openDesign,
     docsTableId,
     setDocsTable,
     changeMode,
@@ -312,6 +410,8 @@ export function usePortalViewModel() {
     openNotification,
     tab,
     setTab,
+    workspaceTabs,
+    closeTab,
     search,
     setSearch,
     name,
@@ -334,7 +434,13 @@ export function usePortalViewModel() {
     branches,
     branchId,
     setBranchId,
+    treeBranchId,
+    setTreeBranchId,
+    openBranchChanges,
+    collectionQuery,
+    collectionTree,
     branchHistory,
+    branchDiff,
     selectedCommitId,
     setSelectedCommitId,
     selectedCommitDetail,

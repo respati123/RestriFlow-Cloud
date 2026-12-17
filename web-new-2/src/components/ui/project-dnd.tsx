@@ -1,13 +1,13 @@
-import * as React from "react"
-import { cn } from "cn"
+import { cn } from 'cn'
+import * as React from 'react'
 
-export const ISSUE_DND_MIME = "application/x-project-issue"
+export const ISSUE_DND_MIME = 'application/x-project-issue'
 
 function readDraggedIssueId(dataTransfer: DataTransfer | null): string | null {
   if (!dataTransfer) return null
   const custom = dataTransfer.getData(ISSUE_DND_MIME)
   if (custom) return custom
-  const plain = dataTransfer.getData("text/plain")
+  const plain = dataTransfer.getData('text/plain')
   return plain || null
 }
 
@@ -18,7 +18,7 @@ function DraggableIssueSurface({
   onDragStart,
   onDragEnd,
   ...props
-}: React.ComponentProps<"div"> & {
+}: React.ComponentProps<'div'> & {
   issueId: string
   disabled?: boolean
 }) {
@@ -28,22 +28,22 @@ function DraggableIssueSurface({
     <div
       data-slot="draggable-issue"
       draggable={!disabled}
-      onDragStart={event => {
+      onDragStart={(event) => {
         if (disabled) {
           event.preventDefault()
           return
         }
         event.dataTransfer.setData(ISSUE_DND_MIME, issueId)
-        event.dataTransfer.setData("text/plain", issueId)
-        event.dataTransfer.effectAllowed = "move"
+        event.dataTransfer.setData('text/plain', issueId)
+        event.dataTransfer.effectAllowed = 'move'
         setDragging(true)
         onDragStart?.(event)
       }}
-      onDragEnd={event => {
+      onDragEnd={(event) => {
         setDragging(false)
         onDragEnd?.(event)
       }}
-      className={cn(dragging && "opacity-50", className)}
+      className={cn(dragging && 'opacity-50', className)}
       {...props}
     />
   )
@@ -56,7 +56,7 @@ function IssueDropZone({
   activeClassName,
   children,
   ...props
-}: React.ComponentProps<"div"> & {
+}: React.ComponentProps<'div'> & {
   onDropIssue: (issueId: string) => void
   disabled?: boolean
   activeClassName?: string
@@ -67,24 +67,24 @@ function IssueDropZone({
   return (
     <div
       data-slot="issue-drop-zone"
-      data-drag-active={active ? "true" : undefined}
-      onDragEnter={event => {
+      data-drag-active={active ? 'true' : undefined}
+      onDragEnter={(event) => {
         if (disabled) return
         event.preventDefault()
         dragDepthRef.current += 1
         if (dragDepthRef.current === 1) setActive(true)
       }}
-      onDragOver={event => {
+      onDragOver={(event) => {
         if (disabled) return
         event.preventDefault()
-        event.dataTransfer.dropEffect = "move"
+        event.dataTransfer.dropEffect = 'move'
       }}
       onDragLeave={() => {
         if (disabled) return
         dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
         if (dragDepthRef.current === 0) setActive(false)
       }}
-      onDrop={event => {
+      onDrop={(event) => {
         if (disabled) return
         event.preventDefault()
         dragDepthRef.current = 0
@@ -92,11 +92,7 @@ function IssueDropZone({
         const issueId = readDraggedIssueId(event.dataTransfer)
         if (issueId) onDropIssue(issueId)
       }}
-      className={cn(
-        "transition-colors duration-150",
-        active && (activeClassName ?? "ring-2 ring-primary/35 bg-selected/50"),
-        className
-      )}
+      className={cn('transition-colors duration-150', active && (activeClassName ?? 'ring-2 ring-primary/35 bg-selected/50'), className)}
       {...props}
     >
       {children}

@@ -4,6 +4,7 @@ import type {
   AdminUser,
   AdminWorkspace,
   ApiNode,
+  BranchDiff,
   CollectionBranch,
   Commit,
   CommitDetail,
@@ -85,13 +86,16 @@ export const portalService = {
     if (!workspace?.usesBranches) return workspace
 
     const { branches } = data<{ branches: CollectionBranch[] }>(await request(`/api/workspaces/${encodeURIComponent(id)}/branches`))
+    // Only main is the collection as it is. A branch shows up in the tree once it is merged into main.
     const trees = await Promise.all(
-      branches.map(
-        async (branch) =>
-          data<{ tree: ApiNode[] }>(
-            await request(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branch.id)}/pull`),
-          ).tree,
-      ),
+      branches
+        .filter((branch) => branch.name === 'main')
+        .map(
+          async (branch) =>
+            data<{ tree: ApiNode[] }>(
+              await request(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branch.id)}/pull`),
+            ).tree,
+        ),
     )
 
     return { ...workspace, tree: trees.flat(), branches }
@@ -122,6 +126,12 @@ export const portalService = {
 
   history: (id: string, cursor?: string | null) =>
     page<Commit>(`/api/workspaces/${encodeURIComponent(id)}/sync/history`, 'commits', cursor),
+
+  branchDiff: async (id: string, branchId: string) =>
+    data<BranchDiff>(await request(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branchId)}/diff`)),
+
+  branchTree: async (id: string, branchId: string) =>
+    data<{ tree: ApiNode[] }>(await request(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branchId)}/pull`)),
 
   branchHistory: (id: string, branchId: string, cursor?: string | null) =>
     page<Commit>(`/api/workspaces/${encodeURIComponent(id)}/branches/${encodeURIComponent(branchId)}/history`, 'commits', cursor),

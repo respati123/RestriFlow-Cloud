@@ -6,7 +6,7 @@ import type { ApiNode, WorkspaceSection } from '../models/portal.model'
 // /w/:id                            workspace overview
 // /w/:id/api/collections[/:request] collections, with an optional selected request
 // /w/:id/api/history[?branch=:id]   history, with an optional collection branch
-// /w/:id/design/ui                  UI · Stitchkit
+// /w/:id/design/ui[/:project][?screen=:id] UI · Stitchkit, with an optional open project and screen
 // /w/:id/design/database[/:project] Database · DBDesign, with an optional open diagram
 // /w/:id/design/docs[/:table]      database documentation, with an optional selected table
 // /w/:id/projects, /team, /settings, /skills
@@ -33,6 +33,7 @@ export type PortalRoute =
       requestId?: string
       branchId?: string
       designProjectId?: string
+      screenId?: string
       tableId?: string
     }
 
@@ -73,7 +74,11 @@ export function routeUrl(route: PortalRoute): string {
     const query = route.branchId ? `?branch=${encodeURIComponent(route.branchId)}` : ''
     return `${base}/api/history${query}`
   }
-  if (route.tab === 'design-ui') return `${base}/design/ui`
+  if (route.tab === 'design-ui') {
+    if (!route.designProjectId) return `${base}/design/ui`
+    const query = route.screenId ? `?screen=${encodeURIComponent(route.screenId)}` : ''
+    return `${base}/design/ui/${encodeURIComponent(route.designProjectId)}${query}`
+  }
   if (route.tab === 'design-database') {
     return route.designProjectId ? `${base}/design/database/${encodeURIComponent(route.designProjectId)}` : `${base}/design/database`
   }
@@ -99,6 +104,10 @@ function readWorkspaceRoute(id: string, rest: string[], search: string): PortalR
   if (rest[0] === 'design') {
     const tab = DESIGN_TABS[rest[1] ?? ''] ?? 'design-ui'
     if (tab === 'design-docs' && rest[2]) return { page: 'workspace', workspaceId, tab, tableId: rest[2] }
+    if (tab === 'design-ui' && rest[2]) {
+      const screenId = new URLSearchParams(search).get('screen') ?? undefined
+      return { page: 'workspace', workspaceId, tab, designProjectId: rest[2], screenId }
+    }
     return tab === 'design-database' && rest[2]
       ? { page: 'workspace', workspaceId, tab, designProjectId: rest[2] }
       : { page: 'workspace', workspaceId, tab }

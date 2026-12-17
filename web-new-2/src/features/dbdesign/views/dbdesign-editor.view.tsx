@@ -246,7 +246,7 @@ export function DbdesignEditor({ workspaceId, canManage }: { workspaceId: string
 
   return (
     // tabIndex lets a click inside the editor focus it, so its key handler gets the shortcuts.
-    <ProjectStack className="h-[calc(100svh-3.5rem)] min-h-[32rem] gap-3 outline-none" tabIndex={-1} onKeyDown={onKeyDown}>
+    <ProjectStack className="h-[calc(100svh-6.25rem)] min-h-[32rem] gap-3 outline-none" tabIndex={-1} onKeyDown={onKeyDown}>
       {project.error && (
         <Alert variant="destructive">
           <AlertTitle>{t('dbdesign.editor.loadFailed')}</AlertTitle>

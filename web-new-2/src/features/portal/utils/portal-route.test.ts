@@ -11,6 +11,16 @@ describe('portal routes', () => {
     expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'collections' })).toBe('/w/w-1/api/collections')
     expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'history' })).toBe('/w/w-1/api/history')
     expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'design-ui' })).toBe('/w/w-1/design/ui')
+    expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'design-ui', designProjectId: 'p-1', screenId: 's-1' })).toBe(
+      '/w/w-1/design/ui/p-1?screen=s-1',
+    )
+    expect(readRoute('/w/w-1/design/ui/p-1', '?screen=s-1')).toEqual({
+      page: 'workspace',
+      workspaceId: WS,
+      tab: 'design-ui',
+      designProjectId: 'p-1',
+      screenId: 's-1',
+    })
     expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'design-database' })).toBe('/w/w-1/design/database')
     expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'design-docs' })).toBe('/w/w-1/design/docs')
     expect(routeUrl({ page: 'workspace', workspaceId: WS, tab: 'design-docs', tableId: 't1' })).toBe('/w/w-1/design/docs/t1')

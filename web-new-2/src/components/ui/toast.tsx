@@ -1,10 +1,10 @@
-import * as React from "react"
-import { Toast as ToastPrimitive } from "radix-ui"
-import { Bell, CircleAlert, CircleCheck, X } from "lucide-react"
-import { cn } from "cn"
-import { toneText } from "@/components/ui/tone"
+import { cn } from 'cn'
+import { Bell, CircleAlert, CircleCheck, X } from 'lucide-react'
+import { Toast as ToastPrimitive } from 'radix-ui'
+import * as React from 'react'
+import { toneText } from '@/components/ui/tone'
 
-type ToastKind = "success" | "error" | "notification"
+type ToastKind = 'success' | 'error' | 'notification'
 
 interface ToastItem {
   id: number
@@ -33,25 +33,25 @@ function push(kind: ToastKind, message: string, onOpen?: () => void) {
   const text = message.trim()
   if (!text) return
   // The same message twice in a row, such as a retried request failing again, shows once.
-  if (items.some(item => item.kind === kind && item.message === text)) return
+  if (items.some((item) => item.kind === kind && item.message === text)) return
   items = [...items, { id: nextId++, kind, message: text, onOpen }].slice(-MAX_ITEMS)
   emit()
 }
 
 function dismiss(id: number) {
-  items = items.filter(item => item.id !== id)
+  items = items.filter((item) => item.id !== id)
   emit()
 }
 
 const toast = {
-  success: (message: string) => push("success", message),
-  error: (message: string) => push("error", message),
-  notify: (message: string, options: { onOpen?: () => void } = {}) => push("notification", message, options.onOpen),
+  success: (message: string) => push('success', message),
+  error: (message: string) => push('error', message),
+  notify: (message: string, options: { onOpen?: () => void } = {}) => push('notification', message, options.onOpen),
 }
 
 function useToasts(): ToastItem[] {
   return React.useSyncExternalStore(
-    listener => {
+    (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
@@ -86,22 +86,23 @@ function Toaster({ closeLabel, regionLabel }: { closeLabel: string; regionLabel:
     if (!node) return
     // scrollHeight is the natural height even while a stacked toast is clipped to the front one.
     const height = node.scrollHeight
-    setHeights(current => (current[id] === height ? current : { ...current, [id]: height }))
+    setHeights((current) => (current[id] === height ? current : { ...current, [id]: height }))
   }, [])
 
   const newestFirst = [...toasts].reverse()
   const frontHeight = heights[newestFirst[0]?.id] ?? 56
   let expandedTop = 0
-  const offsets = newestFirst.map(item => {
+  const offsets = newestFirst.map((item) => {
     const top = expandedTop
     expandedTop += (heights[item.id] ?? 56) + GAP
     return top
   })
-  const stackHeight = newestFirst.length === 0
-    ? 0
-    : expanded
-      ? expandedTop - GAP
-      : frontHeight + Math.min(newestFirst.length - 1, STACK_VISIBLE - 1) * STACK_OFFSET
+  const stackHeight =
+    newestFirst.length === 0
+      ? 0
+      : expanded
+        ? expandedTop - GAP
+        : frontHeight + Math.min(newestFirst.length - 1, STACK_VISIBLE - 1) * STACK_OFFSET
 
   return (
     <ToastPrimitive.Provider swipeDirection="right" label={regionLabel}>
@@ -109,17 +110,17 @@ function Toaster({ closeLabel, regionLabel }: { closeLabel: string; regionLabel:
         const { icon: Icon, className: iconClass } = ICON[item.kind]
         const hidden = !expanded && index >= STACK_VISIBLE
         // Radix sets the swipe offset as a CSS variable; it leads the transform so a swiped toast follows the pointer.
-        const swipe = "translateX(var(--radix-toast-swipe-move-x, 0px))"
+        const swipe = 'translateX(var(--radix-toast-swipe-move-x, 0px))'
         const transform = expanded
           ? `${swipe} translateY(${offsets[index]}px)`
           : `${swipe} translateY(${index * STACK_OFFSET}px) scale(${1 - index * 0.05})`
         return (
           <ToastPrimitive.Root
             key={item.id}
-            ref={node => measure(item.id, node)}
+            ref={(node) => measure(item.id, node)}
             duration={DURATION[item.kind]}
-            type={item.kind === "error" ? "foreground" : "background"}
-            onOpenChange={open => {
+            type={item.kind === 'error' ? 'foreground' : 'background'}
+            onOpenChange={(open) => {
               if (!open) dismiss(item.id)
             }}
             onMouseEnter={stayOpen}
@@ -134,21 +135,21 @@ function Toaster({ closeLabel, regionLabel }: { closeLabel: string; regionLabel:
               transform,
               zIndex: 100 - index,
               opacity: hidden ? 0 : 1,
-              pointerEvents: hidden ? "none" : undefined,
+              pointerEvents: hidden ? 'none' : undefined,
               // Collapsed, the toasts behind take the front one's height so their edges peek out below it.
               height: !expanded && index > 0 ? frontHeight : undefined,
             }}
             className={cn(
-              "absolute inset-x-0 top-0 flex origin-top items-start gap-2 overflow-hidden rounded-lg border border-border bg-popover p-3 pr-2 text-sm text-popover-foreground shadow-lg",
-              "transition-[transform,opacity,height] duration-200 ease-out",
+              'absolute inset-x-0 top-0 flex origin-top items-start gap-2 overflow-hidden rounded-lg border border-border bg-popover p-3 pr-2 text-sm text-popover-foreground shadow-lg',
+              'transition-[transform,opacity,height] duration-200 ease-out',
               // A toast peeking out behind the front one shows only its edge, not its text.
-              "data-[peek]:[&>*]:opacity-0 [&>*]:transition-opacity [&>*]:duration-150",
-              "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2",
-              "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150",
-              "data-[swipe=move]:transition-none data-[swipe=end]:animate-out data-[swipe=end]:fade-out-0"
+              'data-[peek]:[&>*]:opacity-0 [&>*]:transition-opacity [&>*]:duration-150',
+              'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2',
+              'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150',
+              'data-[swipe=move]:transition-none data-[swipe=end]:animate-out data-[swipe=end]:fade-out-0',
             )}
           >
-            <Icon className={cn("mt-0.5 size-4 shrink-0", iconClass)} aria-hidden />
+            <Icon className={cn('mt-0.5 size-4 shrink-0', iconClass)} aria-hidden />
             {item.onOpen ? (
               <ToastPrimitive.Action asChild altText={item.message}>
                 <button

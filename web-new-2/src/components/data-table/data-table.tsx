@@ -1,14 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Search } from 'lucide-react'
+import { type ReactNode, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Skeleton } from '@/components/ui/skeleton'
 
 // One table for every list in the portal. Rows are paged on the client; a server cursor adds a "Load more" button.
 export interface DataColumn<T> {
@@ -89,8 +89,8 @@ export function DataTable<T>({
   const start = (currentPage - 1) * pageSize
   const pageRows = rows.slice(start, start + pageSize)
   const pageIds = pageRows.map(getRowId)
-  const allOnPageSelected = pageIds.length > 0 && pageIds.every(id => selectedIds.includes(id))
-  const someSelected = pageIds.some(id => selectedIds.includes(id))
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
+  const someSelected = pageIds.some((id) => selectedIds.includes(id))
 
   const windowPages = useMemo(() => {
     const first = Math.max(1, Math.min(currentPage - 2, pageCount - 4))
@@ -99,10 +99,10 @@ export function DataTable<T>({
   }, [currentPage, pageCount])
 
   const toggleOne = (id: string) =>
-    onSelectedIdsChange?.(selectedIds.includes(id) ? selectedIds.filter(item => item !== id) : [...selectedIds, id])
+    onSelectedIdsChange?.(selectedIds.includes(id) ? selectedIds.filter((item) => item !== id) : [...selectedIds, id])
   const toggleAllOnPage = () => {
     if (!onSelectedIdsChange) return
-    const rest = selectedIds.filter(id => !pageIds.includes(id))
+    const rest = selectedIds.filter((id) => !pageIds.includes(id))
     onSelectedIdsChange(allOnPageSelected ? rest : [...rest, ...pageIds])
   }
 
@@ -122,7 +122,7 @@ export function DataTable<T>({
           autoComplete="off"
           className="h-9 pl-9"
           value={search.value}
-          onChange={event => search.onChange(event.target.value)}
+          onChange={(event) => search.onChange(event.target.value)}
           data-testid={testId ? `${testId}-search` : undefined}
         />
       </div>
@@ -150,7 +150,7 @@ export function DataTable<T>({
             <div className="flex min-w-0 flex-row flex-wrap items-center justify-between gap-3">
               <Tabs value={filterValue} onValueChange={onFilterChange}>
                 <TabsList aria-label={title ? String(title) : undefined}>
-                  {filterTabs.map(tab => (
+                  {filterTabs.map((tab) => (
                     <TabsTrigger key={tab.value} value={tab.value}>
                       {tab.label}
                     </TabsTrigger>
@@ -187,7 +187,7 @@ export function DataTable<T>({
                     />
                   </TableHead>
                 )}
-                {columns.map(column => (
+                {columns.map((column) => (
                   <TableHead key={column.id} className={column.className}>
                     {column.header}
                   </TableHead>
@@ -196,21 +196,17 @@ export function DataTable<T>({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pageRows.map(row => {
+              {pageRows.map((row) => {
                 const id = getRowId(row)
                 const selected = selectedIds.includes(id)
                 return (
                   <TableRow key={id} data-state={selected ? 'selected' : undefined} data-testid={getRowTestId?.(row)}>
                     {selectable && (
                       <TableCell className="pl-4">
-                        <Checkbox
-                          aria-label={t('table.selectRow')}
-                          checked={selected}
-                          onCheckedChange={() => toggleOne(id)}
-                        />
+                        <Checkbox aria-label={t('table.selectRow')} checked={selected} onCheckedChange={() => toggleOne(id)} />
                       </TableCell>
                     )}
-                    {columns.map(column => (
+                    {columns.map((column) => (
                       <TableCell key={column.id} className={column.className}>
                         {column.cell(row)}
                       </TableCell>
@@ -219,12 +215,18 @@ export function DataTable<T>({
                       <TableCell className="pr-4 text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="size-8 cursor-pointer" aria-label={t('table.moreActions')} data-testid={testId ? `${testId}-row-actions` : undefined}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 cursor-pointer"
+                              aria-label={t('table.moreActions')}
+                              data-testid={testId ? `${testId}-row-actions` : undefined}
+                            >
                               <MoreHorizontal aria-hidden="true" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent>
-                            {rowActions!(row).map(action => (
+                            {rowActions!(row).map((action) => (
                               <DropdownMenuItem
                                 key={action.id}
                                 variant={action.destructive ? 'destructive' : 'default'}
@@ -261,7 +263,7 @@ export function DataTable<T>({
               >
                 <ChevronLeft aria-hidden="true" />
               </Button>
-              {windowPages.map(number => (
+              {windowPages.map((number) => (
                 <Button
                   key={number}
                   variant={number === currentPage ? 'outline' : 'ghost'}
@@ -286,7 +288,13 @@ export function DataTable<T>({
               </Button>
             </nav>
             {hasMore && onLoadMore && (
-              <Button variant="outline" className="cursor-pointer" disabled={loadingMore} onClick={onLoadMore} data-testid={testId ? `${testId}-load-more` : undefined}>
+              <Button
+                variant="outline"
+                className="cursor-pointer"
+                disabled={loadingMore}
+                onClick={onLoadMore}
+                data-testid={testId ? `${testId}-load-more` : undefined}
+              >
                 {loadingMore ? t('common.loadingEllipsis') : t('table.loadMore')}
               </Button>
             )}

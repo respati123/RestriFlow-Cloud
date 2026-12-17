@@ -8,6 +8,8 @@ export const portalKeys = {
   detail: (id: string, section: string) => ['portal', id, section] as const,
   requestBacklinks: (id: string, requestId: string) => ['portal', id, 'request-backlinks', requestId] as const,
   branchHistory: (id: string, branchId: string) => ['portal', id, 'branch-history', branchId] as const,
+  branchDiff: (id: string, branchId: string) => ['portal', id, 'branch-diff', branchId] as const,
+  branchTree: (id: string, branchId: string) => ['portal', id, 'branch-tree', branchId] as const,
   commitDetail: (id: string, commitId: string) => ['portal', id, 'commit', commitId] as const,
   myMcpKeys: ['portal', 'my-mcp-keys'] as const,
   adminMcpKeys: (search: string) => ['portal', 'admin-mcp-keys', search] as const,
