@@ -184,6 +184,27 @@ jobs:
           echo "Backup verified: $backup_file"
           REMOTE
 
+      # POSTGRES_PASSWORD only takes effect when the volume is first created, so set the new one on the existing database
+      # before the api rolls onto the new DATABASE_URL. psql reads the mounted secret file and connects without a password.
+      - name: Sync PostgreSQL password with PRODUCTION_ENV
+        run: |
+          "$RUNNER_TEMP/vps" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          pg_cid=$(docker ps --filter "label=com.docker.stack.namespace=api-docs-cloud" --filter "name=postgres" -q | head -n 1 || true)
+          if [ -z "$pg_cid" ]; then
+            echo "No running PostgreSQL container; it will be created with the password from PRODUCTION_ENV."
+            exit 0
+          fi
+          host_sum=$(sha256sum < "$HOME/api-docs-cloud/secrets/postgres_password" | cut -d' ' -f1)
+          pg_sum=$(docker exec "$pg_cid" sh -c 'sha256sum < /run/secrets/postgres_password' | cut -d' ' -f1)
+          if [ "$host_sum" != "$pg_sum" ]; then
+            echo "The PostgreSQL container does not see the new password file; not changing the password."; exit 1
+          fi
+          docker exec -i "$pg_cid" sh -c \
+            'pw=$(cat /run/secrets/postgres_password); echo "ALTER USER apidocs PASSWORD :'\''pw'\'';" | psql -q -v ON_ERROR_STOP=1 -U apidocs -d apidocs -v pw="$pw"'
+          echo "Database password matches PRODUCTION_ENV."
+          REMOTE
+
       - name: Deploy Docker Swarm stack with zero-downtime
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
