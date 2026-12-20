@@ -18,6 +18,17 @@ describe('readDesktopLoginRequest', () => {
     })
   })
 
+  it('accepts the restriflow:// custom-scheme redirect for the GPUI desktop client', () => {
+    const restriflowRedirect = valid.replace('api-docs%3A%2F%2Fauth%2Ffinish', 'restriflow%3A%2F%2Fauth%2Ffinish')
+    expect(readDesktopLoginRequest(restriflowRedirect)).toEqual({
+      state: 'abc',
+      publicKey: 'key',
+      redirect: 'restriflow://auth/finish',
+      client: 'desktop',
+      valid: true,
+    })
+  })
+
   it('rejects any other redirect', () => {
     expect(readDesktopLoginRequest(valid.replace('api-docs%3A%2F%2Fauth%2Ffinish', 'https%3A%2F%2Fevil.test')).valid).toBe(false)
   })
@@ -52,6 +63,7 @@ describe('readDesktopLoginRequest', () => {
 describe('desktopSignInLink', () => {
   it('builds the custom-scheme link with state and box', () => {
     expect(desktopSignInLink('abc', 'box+1')).toBe('api-docs://auth/finish?state=abc&box=box%2B1')
+    expect(desktopSignInLink('abc', 'box+1', 'restriflow://auth/finish')).toBe('restriflow://auth/finish?state=abc&box=box%2B1')
   })
 
   it('returns to the command line loopback with state and box', () => {

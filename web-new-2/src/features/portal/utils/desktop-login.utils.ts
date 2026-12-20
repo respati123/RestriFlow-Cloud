@@ -1,5 +1,6 @@
-// The desktop app sends the custom-scheme address it registered. Only that exact address is accepted.
-const desktopSignInRedirect = 'api-docs://auth/finish'
+// Both the Electron (`api-docs://`) and Rust GPUI (`restriflow://`) desktop apps register custom-scheme redirects.
+const defaultDesktopSignInRedirect = 'api-docs://auth/finish'
+const allowedDesktopRedirects = new Set([defaultDesktopSignInRedirect, 'restriflow://auth/finish'])
 
 // The command line listens on 127.0.0.1 for the browser to come back to. Only that exact shape is accepted.
 const loopbackRedirect = /^http:\/\/127\.0\.0\.1:(\d{4,5})\/callback$/
@@ -24,11 +25,11 @@ export function readDesktopLoginRequest(search: string): DesktopLoginRequest | n
     publicKey,
     redirect,
     client: loopback ? 'cli' : 'desktop',
-    valid: state !== '' && publicKey !== '' && (redirect === desktopSignInRedirect || loopback),
+    valid: state !== '' && publicKey !== '' && (allowedDesktopRedirects.has(redirect) || loopback),
   }
 }
 
-export function desktopSignInLink(state: string, box: string, redirect = desktopSignInRedirect): string {
+export function desktopSignInLink(state: string, box: string, redirect = defaultDesktopSignInRedirect): string {
   const link = new URL(redirect)
   link.searchParams.set('state', state)
   link.searchParams.set('box', box)
