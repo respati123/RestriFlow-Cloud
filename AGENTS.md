@@ -21,7 +21,8 @@ Nothing in `web/` may import from `server/`, and nothing in `server/` may import
 
 - Start every change from an up-to-date `main`, on a branch: `feat/<scope>-<desc>`, `fix/...`, `test/...`, `refactor/...`, `chore/...`.
 - Never commit directly to `main`. Never force-push `main`, and never move or delete a pushed tag.
-- Conventional Commits. One logical change per commit, with its tests.
+- Conventional Commits, `type(scope): summary`. One logical change per commit, with its tests. The type decides the release: `feat` is a minor version, `fix`/`perf`/`refactor`/`revert` a patch, and `docs`/`test`/`chore`/`ci`/`style`/`build` no release. `type!:` or a `BREAKING CHANGE:` footer is a minor version while the version is 0.x. `style` is formatting only; a visual UI change is `feat` or `fix`. A change only in `.github/` is `ci`. The `commit-format` check on every pull request rejects other messages.
+- After a pull request is merged, delete its branch (remote is deleted by GitHub; locally `git checkout main && git pull --ff-only && git branch -d <branch> && git fetch --prune`) and start the next work from an up-to-date `main`.
 - Stage explicit paths, then read `git diff --cached --name-status` before committing. A file staged earlier goes into the next commit.
 - Read `git log` before any `git reset`. Rewrite only your own unpushed commits.
 - Never drop a stash you did not create.
@@ -62,7 +63,7 @@ PUBLIC_WEB_URL=http://localhost:5174 TEST_DATABASE_URL=postgres://apidocs:<passw
 A change the desktop app or the MCP package depends on goes in this order:
 
 1. Server first. Keep the old behavior working, so clients already installed do not break.
-2. Merge, tag, and deploy the server.
+2. Merge, release, and approve the deploy of the server (`restriflow-ship` skill).
 3. Check it in production.
 4. Merge the client.
 
@@ -70,18 +71,22 @@ Say this order in both pull request descriptions. A merge to `main` does not rea
 
 ## Release and deploy
 
-Four separate steps, in order:
+Checks run on **pull requests only**. `main` is protected: the required checks must pass and the branch must be up to date, so a merge is not checked a second time. A merge to `main` does not build images and does not reach production.
 
-1. **Push or PR to `main`** runs checks only: typecheck, lint, tests, and the web build. No images are built.
-2. **Push a tag `vX.Y.Z`** on the merge commit (`git tag v0.1.5 <sha> && git push origin v0.1.5`) re-runs the checks at that tag, smoke-tests the API container, then builds and pushes the `api` and `web` images to GHCR tagged `vX.Y.Z`. The web app version shown in the UI comes from the tag, not from `package.json`.
-3. **Deploy** is manual: Actions → Cloud Deploy → Run workflow, enter the version (for example `0.1.5`), and type `deploy`. It refuses a version whose images are not in GHCR. Rollback is the same step with an older version.
-4. **Check production:** sign in on the portal, and sign in from the desktop app.
+| Step | What runs |
+|---|---|
+| Pull request | `check` (typecheck, lint, tests, build, API route tests with Postgres), `secret-scan`, `commit-format`, `images` (builds and scans both images, only when a Dockerfile, a lockfile, `web-new-2/docker/`, or `server/migrations/` changed), and `e2e` (Playwright, with every `/api` call mocked) |
+| Release | Run **Cloud Release** by hand (`restriflow-ship release`), from `main`. It checks that the last merged pull request passed CI, runs `semantic-release` (the next version comes from the commits since the last tag, creates the tag `vX.Y.Z` and the GitHub release), builds, scans, and smoke-tests the `api` and `web` images once, pushes them to GHCR, and starts the deploy |
+| Deploy | The `production` GitHub Environment has a required reviewer, so the deploy waits for **Approve**. Then it backs up PostgreSQL, deploys the Swarm stack with `start-first` and automatic rollback, and health-checks the VPS and the public URL |
+| Check production | Sign in on the portal, and sign in from the desktop app |
 
-The production GitHub Environment's `PRODUCTION_ENV` secret remains the source for deploy configuration. The workflow keeps non-secret settings in the VPS `.env` and mounts credentials as Compose secrets under `/run/secrets` in only the containers that need them. Rollbacks to older tags use that tag's legacy `.env`-based Compose configuration.
+- **Dry run:** `Cloud Release` with `dry_run` on (the default) shows the next version, builds and scans the images, and creates no tag, pushes nothing, and deploys nothing. The tag is the only source of the version; `version` in `package.json` is not used. The web app version shown in the UI comes from the tag.
+- **Redeploy or roll back:** run **Cloud Deploy** with a version (for example `0.2.4`, at least `0.1.40`). Both images must exist in GHCR. A migration that already ran is not undone, so the older API runs on the newer schema; keep each release's migrations backward compatible (only add).
+- **Failed image build after the tag exists:** re-run the failed jobs. Do not move or delete the tag.
+- `e2e` is not a required check until `scroll-areas.spec.ts` (it looks for a test id that no longer exists) passes. Then add it to the required checks and to `REQUIRED` in `cloud-release.yml`.
+- Dependabot opens weekly pull requests for the pinned GitHub Actions and the Docker base images.
 
-`restri-ui` (the Stitchkit server, `../restri-ui`) is released from its own repository with its own `vX.Y.Z` tag. Its tag is `RESTRI_UI_TAG` in `PRODUCTION_ENV`, together with `RESTRI_UI_POSTGRES_PASSWORD`; the deploy refuses to run without them or when the image is not in GHCR.
-
-The tag is the release. Nothing deploys on its own.
+The `PRODUCTION_ENV` secret of the production GitHub Environment remains the source for deploy configuration. The workflow keeps non-secret settings in the VPS `.env` and mounts credentials as Compose secrets under `/run/secrets` in only the containers that need them.
 
 ## OpenID Connect (sign-in for other apps)
 
