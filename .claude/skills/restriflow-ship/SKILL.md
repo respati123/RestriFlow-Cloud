@@ -31,12 +31,12 @@ Changes only in `.github/` are `ci:`, not `fix:`.
 1. Stay on the current branch (see rules). Run what CI runs, from `cloud/`: `bun run cloud:typecheck && bun run cloud:lint && bun run cloud:test && bun run api:typecheck && bun run cloud:build`, plus `bun run api:test` with `TEST_DATABASE_URL` set (see `DEV-SETUP.md`). If `web-new-2` user flows changed, run `cd web-new-2 && bunx playwright test`.
 2. Check messages: `git log --no-merges --format=%s origin/main..HEAD | .github/scripts/check-commit-format.sh`.
 3. When the user asks to push: `git push -u origin HEAD`, then `gh pr create --base main` with a body written by the `pr` skill. No tool-generated footer.
-4. Watch: `gh pr checks --watch`. Required: `check`, `secret-scan`, `commit-format`, `images`. `e2e` is informational until `scroll-areas.spec.ts` is fixed. On failure: `gh run view <id> --log-failed`.
+4. Watch: `gh pr checks --watch`. Required: `check`, `secret-scan`, `commit-format`, `images`. On failure: `gh run view <id> --log-failed`.
 5. When the user says merge: `gh pr merge --merge`. Then clean up: `git checkout main && git pull --ff-only && git branch -d <branch> && git fetch --prune`. If `-d` refuses, ask; never use `-D`. GitHub already deletes the remote branch.
 
 ## release
 
-1. `git fetch`; the local `main` must equal `origin/main`. Check CI of the last merged PR: `GITHUB_REPOSITORY=respati123/RestriFlow-Cloud REQUIRED="check secret-scan commit-format images" GH_TOKEN=$(gh auth token) .github/scripts/verify-ci.sh origin/main`.
+1. `git fetch`; the local `main` must equal `origin/main`. Check CI of the last merged PR: `GITHUB_REPOSITORY=respati123/RestriFlow-Cloud REQUIRED="check secret-scan commit-format images" GH_TOKEN=$(gh auth token) .github/scripts/verify-ci.sh "$(git rev-parse origin/main)"`.
 2. Migration warning: `git diff --diff-filter=A --name-only "$(git describe --tags --abbrev=0)"..origin/main -- server/migrations | xargs -r grep -inE 'drop |rename '`. Any hit means a rollback to the previous version is unsafe: tell the user. A migration must only add during one release (the old and new API run together during the update).
 3. Dry run: `gh workflow run cloud-release.yml -f dry_run=true`, then `gh run watch`. Show the user the next version (job summary) and the release notes (`gh run view <id> --log | grep -A40 "Release note"`). It builds and scans the images but creates no tag and pushes nothing. "No release" means only docs/test/chore/ci/style/build commits since the last tag.
 4. Ask the user "release vX.Y.Z?" and wait for yes. Then `gh workflow run cloud-release.yml -f dry_run=false` and `gh run watch`.
