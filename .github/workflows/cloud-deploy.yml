@@ -1,15 +1,19 @@
 name: Cloud Deploy
 run-name: deploy-v${{ inputs.version }}
 
+# Called by Cloud Release after the images are pushed, and run by hand to redeploy or roll back to an older version.
+# The approval is the required reviewer on the production environment, so nothing reaches the VPS before someone approves the run.
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       version:
         description: 'Version to deploy, without the v prefix (for example 0.1.40)'
         required: true
         type: string
-      confirm:
-        description: 'Type deploy to confirm'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to deploy, without the v prefix (for example 0.1.40)'
         required: true
         type: string
 
@@ -37,11 +41,7 @@ jobs:
       - name: Validate inputs and secrets
         env:
           VERSION: ${{ inputs.version }}
-          CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "$CONFIRM" != "deploy" ]; then
-            echo "Type 'deploy' in the confirm field to deploy."; exit 1
-          fi
           if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "version must look like 0.1.40 (digits and dots only)."; exit 1
           fi
@@ -318,5 +318,5 @@ jobs:
             echo "- **Status**: \`${JOB_STATUS}\`"
             echo "- **URL**: ${PUBLIC_WEB_URL:-n/a}"
             echo "- **Strategy**: Docker Swarm \`start-first\` with automatic rollback on failed healthcheck"
-            echo "- **Rollback**: Run **Cloud Deploy** manually with the previous version (e.g. \`0.1.39\` is pre-Swarm; use tags \`>= 0.1.40\` for Swarm stacks)."
+            echo "- **Rollback**: Run **Cloud Deploy** manually with the previous version (use tags \`>= 0.1.40\` for Swarm stacks). A migration that already ran is not undone, so the older API runs on the newer schema."
           } >> "$GITHUB_STEP_SUMMARY"
