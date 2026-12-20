@@ -1,0 +1,18 @@
+# Keeps the SHA-pinned actions and the base images current. The prefixes keep the commits Conventional (build and ci never release by themselves).
+# bun dependencies are left out: Dependabot does not read bun.lock yet.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+  - package-ecosystem: docker
+    directories:
+      - /server
+      - /web-new-2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
