@@ -52,12 +52,15 @@ jobs:
           node-version: 24
       - name: Install semantic-release
         # Installed next to .releaserc.json because the commit-analyzer loads the conventionalcommits preset from the repository folder.
-        run: npm install --no-save --no-package-lock --ignore-scripts semantic-release@25.0.9 conventional-changelog-conventionalcommits@10.4.3
+        # The preset must stay below 10: version 10 needs conventional-changelog-writer 9, and semantic-release 25 ships writer 8.
+        run: npm install --no-save --no-package-lock --ignore-scripts semantic-release@25.0.9 conventional-changelog-conventionalcommits@9.3.1
       - name: Pick the next version and tag it
         id: release
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          # Without pipefail a failed semantic-release hides behind tee, and the images get built without a tag.
+          set -o pipefail
           flags=()
           if [ "$DRY_RUN" = "true" ]; then flags+=(--dry-run); fi
           npx semantic-release "${flags[@]}" | tee release.log
@@ -67,6 +70,10 @@ jobs:
             echo "### No release" >> "$GITHUB_STEP_SUMMARY"
             echo "No commit since the last tag needs a new version (only docs, test, chore, ci, style, or build)." >> "$GITHUB_STEP_SUMMARY"
           else
+            if [ "$DRY_RUN" != "true" ]; then
+              GH_TOKEN=$GITHUB_TOKEN gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null \
+                || { echo "semantic-release did not create the tag v$version."; exit 1; }
+            fi
             echo "released=true" >> "$GITHUB_OUTPUT"
             echo "version=$version" >> "$GITHUB_OUTPUT"
             echo "### Next version: v$version$([ "$DRY_RUN" = "true" ] && echo ' (dry run, no tag created)')" >> "$GITHUB_STEP_SUMMARY"
