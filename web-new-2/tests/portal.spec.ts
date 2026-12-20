@@ -104,3 +104,22 @@ test('invite registration, password reset, empty workspace and keyboard dialog',
  await page.keyboard.press('Escape')
  await expect(page.getByTestId('workspace-create-dialog')).not.toBeVisible()
 })
+
+test('desktop login accepts restriflow:// redirect and rejects untrusted redirects', async ({ page }) => {
+ await page.route('**/api/**', route => {
+   const path = new URL(route.request().url()).pathname
+   if (path === '/api/me') return route.fulfill({ json: { data: { user: { id: 'test', email: 'fixture@example.test' } } } })
+   if (path === '/api/desktop-login/approve') return route.fulfill({ json: { data: { box: 'sealed-box-value' } } })
+   return route.fulfill({ json: { data: {} } })
+ })
+
+ await page.goto('/?desktopLoginState=state-1&redirect=https%3A%2F%2Fevil.test%2Fcb&pk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+ await expect(page.getByTestId('desktop-login-invalid')).toBeVisible()
+ await expect(page.getByTestId('desktop-login-approve-button')).toBeDisabled()
+
+ await page.goto('/?desktopLoginState=state-1&redirect=restriflow%3A%2F%2Fauth%2Ffinish&pk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+ await expect(page.getByTestId('desktop-login-invalid')).toHaveCount(0)
+ await expect(page.getByTestId('desktop-login-approve-button')).toBeEnabled()
+ await page.getByTestId('desktop-login-approve-button').click()
+ await expect(page.getByTestId('desktop-login-done')).toBeVisible()
+})
