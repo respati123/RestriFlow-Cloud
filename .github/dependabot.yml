@@ -1,4 +1,4 @@
-# Keeps the SHA-pinned actions and the base images current. The prefixes keep the commits Conventional (build and ci never release by themselves).
+# Keeps the SHA-pinned actions and the base images current. The prefixes keep the commits Conventional. Actions are `ci` (no release); a Docker base image ships inside the image, so it is `fix` and releases a patch.
 # bun dependencies are left out: Dependabot does not read bun.lock yet.
 version: 2
 updates:
@@ -15,4 +15,4 @@ updates:
     schedule:
       interval: weekly
     commit-message:
-      prefix: build
+      prefix: fix
