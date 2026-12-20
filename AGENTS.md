@@ -84,7 +84,7 @@ Checks run on **pull requests only**. `main` is protected: the required checks m
 - **Redeploy or roll back:** run **Cloud Deploy** with a version (for example `0.2.4`, at least `0.1.40`). Both images must exist in GHCR. A migration that already ran is not undone, so the older API runs on the newer schema; keep each release's migrations backward compatible (only add).
 - **Failed image build after the tag exists:** re-run the failed jobs. Do not move or delete the tag.
 - CI does not run Playwright. Run `cd web-new-2 && bunx playwright test` locally when a user flow changed. `scroll-areas.spec.ts` fails today because it looks for a test id that no longer exists.
-- Dependabot opens weekly pull requests for the pinned GitHub Actions and the Docker base images.
+- Dependabot opens weekly pull requests for the pinned GitHub Actions (`ci`, no release) and the Docker base images (`fix`, because they change the images, so each one is a patch release).
 
 The `PRODUCTION_ENV` secret of the production GitHub Environment remains the source for deploy configuration. The workflow keeps non-secret settings in the VPS `.env` and mounts credentials as Compose secrets under `/run/secrets` in only the containers that need them.
 
