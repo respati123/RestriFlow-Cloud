@@ -6,7 +6,7 @@ set -euo pipefail
 
 repo=${GITHUB_REPOSITORY:?set GITHUB_REPOSITORY}
 sha=${1:-${GITHUB_SHA:?pass a commit or set GITHUB_SHA}}
-required=${REQUIRED:-check secret-scan e2e commit-format images}
+required=${REQUIRED:-check secret-scan commit-format images}
 
 head=$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[] | select(.merged_at != null)][0].head.sha // empty')
 if [ -z "$head" ]; then

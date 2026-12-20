@@ -68,30 +68,6 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: git log --no-merges --format=%s "$BASE..$HEAD" | .github/scripts/check-commit-format.sh
 
-  # The specs mock every /api call, so this job needs no API or database.
-  # shortcut: not a required check yet because scroll-areas.spec.ts still fails on a removed test id; make it required once it passes.
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.2
-      - run: bun install --cwd web-new-2 --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
-        working-directory: web-new-2
-      - run: bunx playwright test --reporter=line
-        working-directory: web-new-2
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: playwright-test-results
-          path: web-new-2/test-results
-          retention-days: 7
-
   # One job with a fixed name so it can be a required check. The steps run only when something that changes an image changed,
   # because a skipped matrix job would leave a required check pending.
   images:

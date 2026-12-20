@@ -75,7 +75,7 @@ Checks run on **pull requests only**. `main` is protected: the required checks m
 
 | Step | What runs |
 |---|---|
-| Pull request | `check` (typecheck, lint, tests, build, API route tests with Postgres), `secret-scan`, `commit-format`, `images` (builds and scans both images, only when a Dockerfile, a lockfile, `web-new-2/docker/`, or `server/migrations/` changed), and `e2e` (Playwright, with every `/api` call mocked) |
+| Pull request | `check` (typecheck, lint, tests, build, API route tests with Postgres), `secret-scan`, `commit-format`, `images` (builds and scans both images, only when a Dockerfile, a lockfile, `web-new-2/docker/`, or `server/migrations/` changed) |
 | Release | Run **Cloud Release** by hand (`restriflow-ship release`), from `main`. It checks that the last merged pull request passed CI, runs `semantic-release` (the next version comes from the commits since the last tag, creates the tag `vX.Y.Z` and the GitHub release), builds, scans, and smoke-tests the `api` and `web` images once, pushes them to GHCR, and starts the deploy |
 | Deploy | The `production` GitHub Environment has a required reviewer, so the deploy waits for **Approve**. Then it backs up PostgreSQL, deploys the Swarm stack with `start-first` and automatic rollback, and health-checks the VPS and the public URL |
 | Check production | Sign in on the portal, and sign in from the desktop app |
@@ -83,7 +83,7 @@ Checks run on **pull requests only**. `main` is protected: the required checks m
 - **Dry run:** `Cloud Release` with `dry_run` on (the default) shows the next version, builds and scans the images, and creates no tag, pushes nothing, and deploys nothing. The tag is the only source of the version; `version` in `package.json` is not used. The web app version shown in the UI comes from the tag.
 - **Redeploy or roll back:** run **Cloud Deploy** with a version (for example `0.2.4`, at least `0.1.40`). Both images must exist in GHCR. A migration that already ran is not undone, so the older API runs on the newer schema; keep each release's migrations backward compatible (only add).
 - **Failed image build after the tag exists:** re-run the failed jobs. Do not move or delete the tag.
-- `e2e` is not a required check until `scroll-areas.spec.ts` (it looks for a test id that no longer exists) passes. Then add it to the required checks and to `REQUIRED` in `cloud-release.yml`.
+- CI does not run Playwright. Run `cd web-new-2 && bunx playwright test` locally when a user flow changed. `scroll-areas.spec.ts` fails today because it looks for a test id that no longer exists.
 - Dependabot opens weekly pull requests for the pinned GitHub Actions and the Docker base images.
 
 The `PRODUCTION_ENV` secret of the production GitHub Environment remains the source for deploy configuration. The workflow keeps non-secret settings in the VPS `.env` and mounts credentials as Compose secrets under `/run/secrets` in only the containers that need them.

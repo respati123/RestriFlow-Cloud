@@ -45,7 +45,6 @@ jobs:
       - name: CI passed on the pull request that produced this commit
         env:
           GH_TOKEN: ${{ github.token }}
-          # shortcut: e2e is left out until scroll-areas.spec.ts passes; add it here and in branch protection then.
           REQUIRED: check secret-scan commit-format images
         run: .github/scripts/verify-ci.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
