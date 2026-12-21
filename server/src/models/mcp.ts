@@ -137,6 +137,11 @@ export const MCP_TOOLS = [
   'kit_item_save',
   'kit_item_delete',
   'kit_version_check',
+  'knowledge_read',
+  'knowledge_export',
+  'knowledge_history',
+  'knowledge_save',
+  'knowledge_delete',
 ] as const
 export type McpTool = (typeof MCP_TOOLS)[number]
 
@@ -183,6 +188,9 @@ export const MCP_READ_TOOLS: readonly McpTool[] = [
   'kit_bundle',
   'kit_stack_read',
   'kit_version_check',
+  'knowledge_read',
+  'knowledge_export',
+  'knowledge_history',
 ]
 
 export function isReadTool(tool: McpTool): boolean {
@@ -254,6 +262,12 @@ const memberTools: McpTool[] = [
   'kit_bundle',
   'kit_stack_read',
   'kit_version_check',
+  'knowledge_read',
+  'knowledge_export',
+  'knowledge_history',
+  // The service checks who may write which page.
+  'knowledge_save',
+  'knowledge_delete',
 ]
 
 // Documents the role may read: the PM and tech lead read all of them, backend the BRD and approved PRDs.

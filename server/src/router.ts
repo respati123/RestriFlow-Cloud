@@ -34,6 +34,7 @@ import { handleAdminWorkspaceRoutes } from '@/routes/admin-workspaces'
 import { handleMcpCatalogRoutes } from '@/routes/mcp-catalog'
 import { handleAdminUserRoutes } from '@/routes/admin-users'
 import { handleAdminKitRoutes, handleWorkspaceKitRoutes } from '@/routes/kit-items'
+import { handleKnowledgeRoutes } from '@/routes/knowledge'
 import { handleMcpKeyRoutes } from '@/routes/mcp-keys'
 import { handleNotificationRoutes } from '@/routes/notifications'
 import { handlePlanningRoutes } from '@/routes/planning'
@@ -129,6 +130,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (variablesResponse) return variablesResponse
   const kitResponse = await handleWorkspaceKitRoutes(ctx, request, url, method, workspaceId, action, user)
   if (kitResponse) return kitResponse
+  const knowledgeResponse = await handleKnowledgeRoutes(ctx, request, url, method, workspaceId, action, user)
+  if (knowledgeResponse) return knowledgeResponse
   // Stitchkit's live events can be quiet for longer than Bun's 10-second idle limit.
   if (/^apps\/stitchkit\/api\/projects\/[^/]+\/events$/.test(action)) server?.timeout(request, 0)
   const appResponse = await handleAppRoutes(ctx, request, method, workspaceId, action, user)

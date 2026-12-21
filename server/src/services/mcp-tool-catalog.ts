@@ -22,6 +22,7 @@ export const MCP_CATEGORIES = [
   { id: 'account', title: 'Your account and sessions' },
   { id: 'apps', title: 'Linked apps' },
   { id: 'kit', title: 'Agent kit' },
+  { id: 'knowledge', title: 'Project knowledge' },
 ] as const
 
 export type McpCategory = (typeof MCP_CATEGORIES)[number]['id'] | 'other'
@@ -162,6 +163,11 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   kit_item_save: 'kit',
   kit_item_delete: 'kit',
   kit_version_check: 'kit',
+  knowledge_read: 'knowledge',
+  knowledge_export: 'knowledge',
+  knowledge_history: 'knowledge',
+  knowledge_save: 'knowledge',
+  knowledge_delete: 'knowledge',
   release_reopen: 'releases',
   release_archive: 'releases',
   release_notes_generate: 'releases',

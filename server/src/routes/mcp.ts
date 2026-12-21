@@ -7,6 +7,8 @@ import { PROJECT_DISCIPLINES } from '@/models/project'
 import * as people from '@/services/mcp-people'
 import * as account from '@/services/mcp-account-apps'
 import * as kit from '@/services/mcp-kit'
+import * as knowledge from '@/services/mcp-knowledge'
+import { KNOWLEDGE_AREAS, KNOWLEDGE_CATEGORIES } from '@/models/knowledge'
 import { defaultToolsFor, isReadTool, MCP_KEY_ROLES, type McpPrincipal, type McpTool, toolsForRoles } from '@/models/mcp'
 import { findMcpReplay, releaseMcpReplay, reserveMcpReplay, saveMcpReplay } from '@/repositories/mcp-replays.repository'
 import { bearerToken } from '@/services/auth'
@@ -95,6 +97,8 @@ const RPC = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, inv
 // Tools that change project data: which part of the project open pages should reload, and who may read the change.
 const MCP_WRITES: Partial<Record<McpTool, { scope: PlanningScope; target: (args: Args) => AudienceTarget }>> = {
   planning_upload_brd: { scope: 'documents', target: () => ({ kind: 'managers' }) },
+  knowledge_save: { scope: 'documents', target: () => ({ kind: 'everyone' }) },
+  knowledge_delete: { scope: 'documents', target: () => ({ kind: 'everyone' }) },
   planning_draft_prd: { scope: 'documents', target: () => ({ kind: 'managers' }) },
   planning_draft_item: { scope: 'items', target: () => ({ kind: 'managers' }) },
   planning_draft_task: { scope: 'items', target: () => ({ kind: 'managers' }) },
@@ -197,7 +201,7 @@ const REPLAYABLE = new Set<McpTool>([
   'epic_ui_design_attach',
 ])
 // story_write_details replaces the Definition of Done. Setting a status or a done flag twice changes nothing more.
-const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete', 'api_branch_delete', 'issue_delete', 'epic_document_delete'])
+const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete', 'api_branch_delete', 'issue_delete', 'epic_document_delete', 'knowledge_delete'])
 const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'issue_publish'])
 
 type RpcRequest = { id?: string | number | null; method?: string; params?: unknown }
@@ -247,6 +251,7 @@ const kitRole = { type: 'string', enum: ['common', 'pm', 'tech_lead', 'backend',
 const kitKind = { type: 'string', enum: ['role', 'skill', 'workflow', 'stack'] }
 const kitScope = { type: 'string', enum: ['global', 'workspace'], description: 'global for the app default, workspace for one workspace.' }
 const kitFiles = { type: 'object', additionalProperties: { type: 'string', maxLength: 100000 }, maxProperties: 40, description: 'The Markdown files of the item by relative path, such as SKILL.md, references/checklist.md, or a role\'s rules/TESTING.md. Each file is the text as it is written to disk.' }
+const knowledgeSlugProp = { type: 'string', maxLength: 80, description: 'The page name: lowercase words joined by hyphens.' }
 const pageProps = { limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: { type: 'string', description: 'The nextCursor of the previous answer.' } }
 
 const tools: Record<McpTool, ToolDefinition> = {
@@ -584,7 +589,7 @@ const tools: Record<McpTool, ToolDefinition> = {
     'Add a positive or negative test case that checks one active acceptance criterion of an epic (QA, PM or tech lead). A ticket is Ready only when each criterion it delivers has a test case and at least one of them is negative.',
     (db, p, a) => writeMcpCriterionTestCase(db, p, a.workspaceId, a),
   ),
-  my_work: inWorkspace('What waits for me', {}, [], 'Call this first in a session. Lists what is this member\'s turn by the roles they hold: what to publish, write, assign, review, test or start, with the code of each and why one cannot start yet, plus the unread notification count. Work only on what is listed or on what the person asks for.', (db, p, a) => readMcpMyWork(db, p, a.workspaceId)),
+  my_work: inWorkspace('What waits for me', {}, [], 'Call this first in a session. Lists what is this member\'s turn by the roles they hold: what to publish, write, assign, review, test or start, with the code of each and why one cannot start yet, plus the unread notification count. Work only on what is listed or on what the person asks for. knowledgeVersion changes when the project knowledge does: when your copy has another version, run restriflow knowledge pull.', (db, p, a) => readMcpMyWork(db, p, a.workspaceId)),
   ticket_read: inWorkspace('Read a ticket', { ticketId: { type: 'string', description: 'The ticket code such as AUTH-001-BE-2, the key, or the id.' } }, ['ticketId'], 'Read a ticket with everything needed to start: its fields, readiness, the acceptance criteria it delivers, its sub-tasks, and the contract of its epic. Work only inside scope and codeTouch. Never change what outOfScope names. Write every requiredTests case.', (db, p, a) => readMcpTicket(db, p, a.workspaceId, a.ticketId)),
   ticket_readiness: inWorkspace('Check a ticket against the Definition of Ready', { ticketId: text }, ['ticketId'], 'Check a ticket against the Definition of Ready: role and goal, linked criteria, published spec, published contract when it calls the API, no dependency cycle, and an assignee. Returns ready, each failing item with its rule and reason, and canStart with the start fields still missing (startMissing).', (db, p, a) => readMcpReadiness(db, p, a.workspaceId, a.ticketId)),
   ticket_draft: inWorkspace(
@@ -908,6 +913,25 @@ const tools: Record<McpTool, ToolDefinition> = {
     'Create or replace a kit item. scope global sets the app default (app admin only). scope workspace sets the workspace\'s own item (workspace owner only); a name that matches a default replaces it in this workspace. The SKILL.md frontmatter names the item and gives its description, steps and uses.',
     (db, p, a) => kit.saveMcpKitItem(db, p, a),
   ),
+  knowledge_read: inWorkspace('Read project knowledge', { slug: knowledgeSlugProp, version: { type: 'integer', minimum: 1, description: 'An older version of the page, from knowledge_history.' } }, [], 'Without slug, list the written knowledge pages with their summaries and what you may write (canWrite). With slug, read one page with its version and Markdown body.', (db, p, a) => knowledge.readMcpKnowledge(db, p, a)),
+  knowledge_export: inWorkspace('Export project knowledge', {}, [], 'Read all knowledge as Markdown files by path: INDEX.md, the written pages, the published specs and contracts, product flows and the API request list. version changes when any of them does. The command restriflow knowledge pull writes these files into a repository.', (db, p, a) => knowledge.exportMcpKnowledge(db, p, a)),
+  knowledge_history: inWorkspace('Read the history of a knowledge page', { slug: knowledgeSlugProp }, ['slug'], 'List who saved each version of a knowledge page and when. Read an old one with knowledge_read and version.', (db, p, a) => knowledge.historyMcpKnowledge(db, p, a)),
+  knowledge_save: inWorkspace(
+    'Save a knowledge page',
+    {
+      slug: knowledgeSlugProp,
+      title: { type: 'string', maxLength: 180 },
+      summary: { type: 'string', maxLength: 300, description: 'One line for INDEX.md saying when to open the page.' },
+      category: { type: 'string', enum: [...KNOWLEDGE_CATEGORIES] },
+      area: { type: 'string', enum: [...KNOWLEDGE_AREAS], description: 'Only for an architecture page. Frontend and mobile engineers write their own area only.' },
+      body: { type: 'string', maxLength: 50000, description: 'Markdown. Never put a secret, a token or a password here.' },
+      expectedVersion: { type: 'integer', minimum: 1, description: 'The version you read. Required when the page exists.' },
+    },
+    ['slug', 'title', 'summary', 'category', 'body'],
+    'Create or replace a knowledge page. It is live at once, with no approval, so save only what the person asked you to publish: show them the text first. The PM, tech lead and backend write any page.',
+    (db, p, a) => knowledge.saveMcpKnowledge(db, p, a),
+  ),
+  knowledge_delete: inWorkspace('Delete a knowledge page', { slug: knowledgeSlugProp }, ['slug'], 'Remove a knowledge page. Its history is kept, and saving the same slug brings it back. Delete only when the person asks.', (db, p, a) => knowledge.deleteMcpKnowledge(db, p, a)),
   kit_item_delete: outsideWorkspace(
     'Remove an agent kit item',
     { scope: kitScope, workspaceId: { type: 'string', description: 'Workspace id from workspaces_list. Required when scope is workspace.' }, name: kitName },

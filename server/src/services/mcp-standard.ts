@@ -23,6 +23,7 @@ import { deleteChecklistItem } from '@/services/issue-details'
 import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
 import { readMyWork } from '@/services/my-work'
 import { getFlowMetrics, listWipLimits } from '@/services/kanban'
+import { exportKnowledge } from '@/services/knowledge-export'
 import { asAgent, issueRef, issueScope, requireWorkspace } from '@/services/mcp-access'
 import { deleteEpicDocuments, deleteIssues } from '@/services/project-delete'
 import { createProductFlow, deleteProductFlow, getProductFlow, linkedFlowsForTicket, listProductFlows, updateProductFlow } from '@/services/product-flows'
@@ -182,7 +183,9 @@ async function readTicket(db: SQL, scope: { workspaceId: string; projectId: stri
 // test cases, the sub-tasks, the epic's UI design and contract, and linked product flows.
 export async function readMcpMyWork(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
   const id = await requireWorkspace(db, principal, 'my_work', workspaceId)
-  return readMyWork(db, await issueScope(db, id), asAgent(principal))
+  const work = await readMyWork(db, await issueScope(db, id), asAgent(principal))
+  // shortcut: builds the whole export to fingerprint it, store a change counter if this gets slow
+  return { ...work, knowledgeVersion: (await exportKnowledge(db, id, asAgent(principal))).version }
 }
 
 export async function readMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
