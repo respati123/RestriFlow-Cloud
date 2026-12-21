@@ -54,6 +54,16 @@ describe('discussion rules', () => {
       expect(guide).toContain('@handle')
     }
   })
+
+  test('every agent learns to read the knowledge index, pull it again when it changed, and save only what was asked', () => {
+    for (const roles of [['pm'], ['tech_lead'], ['ui_ux'], ['backend'], ['frontend'], ['qa'], []] as const) {
+      const guide = guideFor(roles)
+      expect(guide).toContain('restriflow knowledge pull')
+      expect(guide).toContain('.restriflow/knowledge/INDEX.md')
+      expect(guide).toContain('knowledgeVersion')
+      expect(guide).toContain('expectedVersion')
+    }
+  })
 })
 
 describe('tech lead playbook', () => {

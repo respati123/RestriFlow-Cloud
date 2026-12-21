@@ -2,7 +2,7 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-12-21.1'
+export const GUIDE_VERSION = '2026-12-21.2'
 
 // Database documentation lives in the workspace DBDesign, which any member with edit rights can write.
 const databaseDocs = `## Database documentation
@@ -27,6 +27,17 @@ const shared = `## Rules for every agent
 - Give every write that adds something a clientRequestId. If a call times out, send it again with the same clientRequestId, so nothing is created twice.
 - Keep secrets out of every document and comment.
 - A document a person discarded is no longer worked on. Do not draft from it or quote it.
+
+## Project knowledge
+
+One set of knowledge per workspace, so every agent works from the same facts.
+
+- At the start of a session read only .restriflow/knowledge/INDEX.md, or call knowledge_export and read its INDEX.md when there is no copy. Open another file when the task needs it.
+- my_work returns knowledgeVersion. When it differs from .restriflow/knowledge/.version, run restriflow knowledge pull. The files are read-only copies.
+- When the work changes a fact a page states, say so and offer the new text. The PM, tech lead and backend write any page; frontend and mobile write the architecture page of their area (area frontend or mobile).
+- A saved page is live at once, with no approval: call knowledge_save only after the person asks you to publish the text you showed them. Read the page first and pass its version as expectedVersion.
+- To write the first pages, read the repository and propose them one by one: what the product is (product), its business rules (business), the architecture of each part (architecture), main flows (flow), words the team uses (glossary), coding conventions (convention), the repositories and how to run them (repo), and decisions already taken (decision). Write only what you read; ask about the rest. Never copy secrets, tokens or passwords.
+- Published specs, contracts, product flows and the API request list are already in the knowledge. Do not copy them into pages.
 
 ## How the team works
 
