@@ -13,6 +13,7 @@ import { toneChip } from '@/components/ui/tone'
 import { DatabaseDocsView } from '@/features/dbdesign/views/database-docs.view'
 import { DbdesignSection } from '@/features/dbdesign/views/dbdesign-section.view'
 import { KitView } from '@/features/kit/views/kit.view'
+import { KnowledgeView } from '@/features/knowledge/views/knowledge.view'
 import { StitchkitSection } from '@/features/stitchkit/views/stitchkit-section.view'
 import type { PortalViewModel } from '../hooks/use-portal.viewmodel'
 import type { ApiNode, Commit } from '../models/portal.model'
@@ -131,6 +132,7 @@ export function WorkspaceView({ vm }: { vm: PortalViewModel }) {
 
       {vm.tab === 'team' && <WorkspaceTeamView vm={vm} />}
       {vm.tab === 'skills' && vm.workspaceId && <KitView key={vm.workspaceId} scope={vm.workspaceId} />}
+      {vm.tab === 'knowledge' && vm.workspaceId && <KnowledgeView key={vm.workspaceId} workspaceId={vm.workspaceId} />}
       {vm.tab === 'admin-skills' &&
         (vm.me.data?.isAdmin ? (
           <KitView scope={null} />

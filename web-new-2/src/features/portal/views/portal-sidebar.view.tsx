@@ -9,6 +9,7 @@ import {
   GitCommitHorizontal,
   Layers,
   LayoutGrid,
+  Library,
   type LucideIcon,
   Palette,
   Plus,
@@ -272,6 +273,14 @@ export function PortalSidebar({ vm }: { vm: PortalViewModel }) {
                   active={vm.tab === 'skills'}
                   onSelect={selectSection}
                   testId="workspace-skills-nav"
+                />
+                <WorkspaceSectionItem
+                  section="knowledge"
+                  label={t('nav.knowledge')}
+                  icon={Library}
+                  active={vm.tab === 'knowledge'}
+                  onSelect={selectSection}
+                  testId="workspace-knowledge-nav"
                 />
                 <WorkspaceSectionItem
                   section="team"

@@ -19,6 +19,7 @@ export type WorkspaceSection =
   | 'admin-workspaces'
   | 'admin-skills'
   | 'skills'
+  | 'knowledge'
 
 export interface User {
   id: string

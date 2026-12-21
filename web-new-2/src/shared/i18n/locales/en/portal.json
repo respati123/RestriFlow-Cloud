@@ -177,7 +177,8 @@
     "mcpCatalog": "The tools an AI agent can call through MCP, for RestriFlow and DBDesign.",
     "databaseDocs": "What every table and column is for, with indexes, checks, and relations. Written by AI agents through MCP.",
     "skills": "Rules, skills and workflows for each role, to install into your local project.",
-    "adminSkills": "The default kit every workspace starts from."
+    "adminSkills": "The default kit every workspace starts from.",
+    "knowledge": "The facts every agent in this workspace works from."
   },
   "desktop": {
     "approve": "Approve",
@@ -371,7 +372,8 @@
     "mcpCatalog": "MCP tools",
     "databaseDocs": "Database documentation",
     "skills": "Agent kit",
-    "adminSkills": "Agent kit"
+    "adminSkills": "Agent kit",
+    "knowledge": "Knowledge"
   },
   "notif": {
     "specPublished": "{{actor}} published the spec of {{key}} · {{title}}",
@@ -2138,6 +2140,50 @@
       "start": "Redesign this note",
       "placeholder": "Describe the redesign for this note",
       "brief": "Redesign for note {{id}} (“{{note}}”): {{request}}"
+    }
+  },
+  "knowledge": {
+    "title": "Title",
+    "slug": "Page name",
+    "slugHint": "Lowercase words joined by hyphens. Agents see it as the file name.",
+    "slugTaken": "A page with this name already exists.",
+    "summary": "Summary",
+    "summaryHint": "One line in the index that tells an agent when to open this page.",
+    "category": "Category",
+    "area": "Area",
+    "wholeSystem": "Whole system",
+    "body": "Content (Markdown)",
+    "bodyHint": "Do not put secrets, tokens or passwords here.",
+    "publish": "Publish",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "history": "History",
+    "versionBy": "Version {{version}} by {{who}}, {{date}}",
+    "deleteTitle": "Delete \"{{title}}\"?",
+    "deleteDescription": "Agents stop seeing the page. Its history is kept, and saving the same page name brings it back.",
+    "previewIndex": "Preview INDEX.md",
+    "indexHint": "This is what an agent reads at the start of a session.",
+    "newPage": "New page",
+    "pages": "Knowledge pages",
+    "empty": "No pages yet.",
+    "emptyHint": "Write the first page, or ask your agent to draft it from the repository.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "categories": {
+      "product": "Product",
+      "business": "Business",
+      "architecture": "Architecture",
+      "flow": "Flows",
+      "glossary": "Glossary",
+      "convention": "Conventions",
+      "repo": "Repositories",
+      "decision": "Decisions"
+    },
+    "areas": {
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "mobile": "Mobile"
     }
   }
 }

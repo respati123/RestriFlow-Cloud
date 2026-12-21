@@ -9,7 +9,7 @@ import type { ApiNode, WorkspaceSection } from '../models/portal.model'
 // /w/:id/design/ui[/:project][?screen=:id] UI · Stitchkit, with an optional open project and screen
 // /w/:id/design/database[/:project] Database · DBDesign, with an optional open diagram
 // /w/:id/design/docs[/:table]      database documentation, with an optional selected table
-// /w/:id/projects, /team, /settings, /skills
+// /w/:id/projects, /team, /settings, /skills, /knowledge
 // /settings/mcp                     My MCP keys
 // /admin/mcp                        MCP key administration
 // /docs/mcp                         MCP tool catalog for RestriFlow and DBDesign
@@ -40,7 +40,13 @@ export type PortalRoute =
 // Links saved before the API section existed still open the matching section.
 const LEGACY_TABS: Record<string, WorkspacePage> = { docs: 'collections', activity: 'history' }
 const DESIGN_TABS: Record<string, WorkspacePage> = { ui: 'design-ui', database: 'design-database', docs: 'design-docs' }
-const PAGE_TABS: Record<string, WorkspacePage> = { projects: 'projects', team: 'team', settings: 'settings', skills: 'skills' }
+const PAGE_TABS: Record<string, WorkspacePage> = {
+  projects: 'projects',
+  team: 'team',
+  settings: 'settings',
+  skills: 'skills',
+  knowledge: 'knowledge',
+}
 
 export function readRoute(pathname: string, search = ''): PortalRoute {
   const parts = pathname.split('/').filter(Boolean).map(safeDecode)

@@ -177,7 +177,8 @@
     "mcpCatalog": "Tool yang bisa dipanggil agen AI lewat MCP, untuk RestriFlow dan DBDesign.",
     "databaseDocs": "Fungsi setiap tabel dan kolom, beserta index, check, dan relasinya. Diisi oleh AI agent lewat MCP.",
     "skills": "Aturan, skill, dan workflow untuk tiap role, untuk dipasang di proyek lokalmu.",
-    "adminSkills": "Kit default yang dipakai setiap workspace sebagai awal."
+    "adminSkills": "Kit default yang dipakai setiap workspace sebagai awal.",
+    "knowledge": "Fakta yang dipakai semua agent di workspace ini."
   },
   "desktop": {
     "approve": "Setujui",
@@ -371,7 +372,8 @@
     "mcpCatalog": "Tool MCP",
     "databaseDocs": "Dokumentasi database",
     "skills": "Agent kit",
-    "adminSkills": "Agent kit"
+    "adminSkills": "Agent kit",
+    "knowledge": "Knowledge"
   },
   "notif": {
     "specPublished": "{{actor}} menerbitkan spec {{key}} · {{title}}",
@@ -2138,6 +2140,50 @@
       "start": "Redesign dari note ini",
       "placeholder": "Jelaskan redesign untuk note ini",
       "brief": "Redesign untuk note {{id}} (“{{note}}”): {{request}}"
+    }
+  },
+  "knowledge": {
+    "title": "Judul",
+    "slug": "Nama halaman",
+    "slugHint": "Kata huruf kecil dipisah tanda hubung. Agent melihatnya sebagai nama file.",
+    "slugTaken": "Halaman dengan nama ini sudah ada.",
+    "summary": "Ringkasan",
+    "summaryHint": "Satu baris di indeks yang memberi tahu agent kapan membuka halaman ini.",
+    "category": "Kategori",
+    "area": "Area",
+    "wholeSystem": "Seluruh sistem",
+    "body": "Isi (Markdown)",
+    "bodyHint": "Jangan menaruh secret, token, atau kata sandi di sini.",
+    "publish": "Terbitkan",
+    "cancel": "Batal",
+    "edit": "Ubah",
+    "delete": "Hapus",
+    "history": "Riwayat",
+    "versionBy": "Versi {{version}} oleh {{who}}, {{date}}",
+    "deleteTitle": "Hapus \"{{title}}\"?",
+    "deleteDescription": "Agent tidak lagi melihat halaman ini. Riwayatnya disimpan, dan menyimpan nama halaman yang sama menghidupkannya lagi.",
+    "previewIndex": "Pratinjau INDEX.md",
+    "indexHint": "Ini yang dibaca agent di awal sesi.",
+    "newPage": "Halaman baru",
+    "pages": "Halaman knowledge",
+    "empty": "Belum ada halaman.",
+    "emptyHint": "Tulis halaman pertama, atau minta agent menyusunnya dari repository.",
+    "copy": "Salin",
+    "copied": "Tersalin",
+    "categories": {
+      "product": "Produk",
+      "business": "Bisnis",
+      "architecture": "Arsitektur",
+      "flow": "Alur",
+      "glossary": "Glosarium",
+      "convention": "Konvensi",
+      "repo": "Repository",
+      "decision": "Keputusan"
+    },
+    "areas": {
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "mobile": "Mobile"
     }
   }
 }
