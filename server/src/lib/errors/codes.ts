@@ -62,6 +62,7 @@ export const errorDefinitions = {
   PLANNING_NOT_FOUND: { status: 404 },
   PLANNING_CONFLICT: { status: 409 },
   PLANNING_DOCUMENT_IN_USE: { status: 409 },
+  DELETE_PREVIEW_OUTDATED: { status: 409 },
   MCP_KEY_INPUT_INVALID: { status: 400 },
   MCP_KEY_INVALID: { status: 401 },
   MCP_PERMISSION_DENIED: { status: 403 },

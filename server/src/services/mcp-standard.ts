@@ -23,6 +23,7 @@ import { deleteChecklistItem } from '@/services/issue-details'
 import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
 import { getFlowMetrics, listWipLimits } from '@/services/kanban'
 import { asAgent, issueRef, issueScope, requireWorkspace } from '@/services/mcp-access'
+import { deleteEpicDocuments, deleteIssues } from '@/services/project-delete'
 import { createProductFlow, deleteProductFlow, getProductFlow, linkedFlowsForTicket, listProductFlows, updateProductFlow } from '@/services/product-flows'
 import {
   archiveRelease,
@@ -521,4 +522,22 @@ export async function publishMcpIssue(db: SQL, principal: McpPrincipal, workspac
 export async function readMcpEpicUiDesigns(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
   const id = await requireWorkspace(db, principal, 'epic_ui_designs_read', workspaceId)
   return listEpicUiDesigns(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
+}
+
+// Deleting takes a list of ids, and the confirm value of the preview that showed them.
+function idList(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 50) throw new AppError('ISSUE_INPUT_INVALID')
+  return value.map(issueRef)
+}
+
+const confirmArg = (value: unknown): string | undefined => (value === undefined ? undefined : issueRef(value))
+
+export async function deleteMcpIssues(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
+  const id = await requireWorkspace(db, principal, 'issue_delete', workspaceId)
+  return deleteIssues(db, await issueScope(db, id), asAgent(principal), idList(args.issueIds), confirmArg(args.confirm))
+}
+
+export async function deleteMcpEpicDocuments(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
+  const id = await requireWorkspace(db, principal, 'epic_document_delete', workspaceId)
+  return deleteEpicDocuments(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), idList(args.documentIds), confirmArg(args.confirm))
 }

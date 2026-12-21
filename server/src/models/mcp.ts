@@ -82,6 +82,8 @@ export const MCP_TOOLS = [
   'epic_ui_designs_read',
   'epic_document_approve',
   'epic_document_discard',
+  'issue_delete',
+  'epic_document_delete',
   'epic_ui_design_approve',
   'ticket_approve',
   'ticket_readiness_override',
@@ -263,7 +265,7 @@ const storyDetailTools: McpTool[] = ['story_write_details']
 // The team standard: the PM writes the spec and its acceptance criteria and approves the UI design, UI/UX attaches the
 // screens, the tech lead writes the design and contract, QA writes the test cases, the PM or the tech lead drafts the
 // tickets, and the tech lead approves them. Approvals work through the key as in the web app.
-const pmStandardTools: McpTool[] = ['project_settings_update', 'project_member_disciplines_set', 'sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'epic_ui_design_approve', 'issue_publish', 'epic_ui_design_attach', 'ticket_draft', 'ticket_update', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
+const pmStandardTools: McpTool[] = ['project_settings_update', 'project_member_disciplines_set', 'sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'epic_ui_design_approve', 'issue_publish', 'epic_ui_design_attach', 'ticket_draft', 'ticket_update', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete', 'issue_delete', 'epic_document_delete']
 const techLeadStandardTools: McpTool[] = ['sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
 
 export const roleTools: Record<McpKeyRole, McpTool[]> = {
