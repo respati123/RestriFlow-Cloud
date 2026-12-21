@@ -77,7 +77,7 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
       <Card className="rounded-lg p-6 shadow-none" data-testid="project-specs-empty">
         <FieldGroup className="items-center gap-4">
           <EmptyView title={t('projects.noEpicsTitle')} description={t('projects.noEpicsDescription')} />
-          {vm.isApprover && (
+          {vm.rules.createTypes.includes('epic') && (
             <Button className="cursor-pointer" onClick={() => vm.openCreateIssue('epic')} data-testid="project-specs-new-epic-empty">
               {t('projects.newEpic')}
             </Button>
@@ -107,7 +107,7 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
             <ProjectText className="text-xs text-muted-foreground">{t('projects.epicsOverviewSubtitle')}</ProjectText>
           </ProjectStack>
 
-          {vm.isApprover && (
+          {vm.rules.createTypes.includes('epic') && (
             <Button
               size="sm"
               className="cursor-pointer gap-1.5"
@@ -357,7 +357,7 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
           </ScrollArea>
 
           {vm.epicDetailTab === 'spec' && (
-            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="spec" isPm={vm.isPm} isTechLead={vm.isTechLead} />
+            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="spec" canAuthor={vm.rules.canAuthorDocument('spec')} />
           )}
 
           {vm.epicDetailTab === 'criteria' && <EpicCriteriaView vm={vm.epicWorkspace} isPm={vm.isPm} isTechLead={vm.isTechLead} />}
@@ -365,11 +365,11 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
           {vm.epicDetailTab === 'ui' && <EpicUiDesignView vm={vm.epicWorkspace} isPm={vm.isPm} isUiUx={vm.isUiUx} />}
 
           {vm.epicDetailTab === 'design' && (
-            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="design" isPm={vm.isPm} isTechLead={vm.isTechLead} />
+            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="design" canAuthor={vm.rules.canAuthorDocument('design')} />
           )}
 
           {vm.epicDetailTab === 'contract' && (
-            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="contract" isPm={vm.isPm} isTechLead={vm.isTechLead} />
+            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="contract" canAuthor={vm.rules.canAuthorDocument('contract')} />
           )}
 
           {vm.epicDetailTab === 'tickets' && (
@@ -378,7 +378,7 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
               epic={selectedEpic}
               workspaceId={vm.workspaceId}
               members={members}
-              isTechLead={vm.isTechLead}
+              canWrite={vm.isPm}
               onSelectIssue={vm.setSelectedIssueId}
               onEditTicket={(ticket) => setEditingTicket(ticket)}
             />

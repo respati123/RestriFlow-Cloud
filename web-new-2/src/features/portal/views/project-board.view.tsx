@@ -159,7 +159,7 @@ export function ProjectBoardView({
 
         <ProjectRow className="gap-2">
           <DisplayModeToggle mode={vm.boardViewMode} onChange={vm.setBoardViewMode} />
-          {vm.canEdit && (
+          {vm.canEdit && vm.rules.createTypes.includes('bug') && (
             <Button
               size="sm"
               variant="outline"

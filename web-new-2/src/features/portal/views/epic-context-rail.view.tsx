@@ -77,6 +77,7 @@ export function EpicContextRail({
     uiDesigns: ep.uiDesigns.data,
     isPm: vm.isPm,
     isTechLead: vm.isTechLead,
+    isBackend: vm.rules.canAuthorDocument('contract'),
     isUiUx: vm.isUiUx,
     isQa: vm.isQa,
   })
@@ -179,7 +180,7 @@ export function EpicContextRail({
                 const blocked = docsData?.blocked[step.kind] ?? null
                 const gate = gateStateForDocument(step.kind, docsData)
                 const selected = vm.epicDetailTab === step.kind
-                const canAuthor = EPIC_DOCUMENT_OWNER[step.kind] === 'pm' ? vm.isPm : vm.isTechLead
+                const canAuthor = vm.rules.canAuthorDocument(step.kind)
                 const statusLabel = t(`projects.docStatus.${gate}`)
 
                 const row = (
@@ -219,7 +220,7 @@ export function EpicContextRail({
                           onClick={() => ep.approveDocument.mutate(doc.id)}
                           data-testid={`epic-rail-approve-${step.kind}`}
                         >
-                          {t('projects.approveDocument')}
+                          {t(step.kind === 'design' ? 'projects.approveDocument' : 'projects.publishAction')}
                         </Button>
                       )}
                     </ProjectRow>

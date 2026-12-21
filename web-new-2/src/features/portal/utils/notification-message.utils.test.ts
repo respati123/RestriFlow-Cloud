@@ -31,4 +31,13 @@ describe('notificationMessage', () => {
       'notif.issueAssigned {"actor":"Ana","key":"AD-12","title":"Badge"}',
     )
   })
+
+  it('words the handovers between roles', () => {
+    const data = { actor: 'Ana', key: 'AD-12', title: 'Badge', changed: ['errors', 'apiSurface'] }
+    expect(notificationMessage(t, notification('contract_changed', data))).toBe(
+      'notif.contractChanged {"actor":"Ana","key":"AD-12","title":"Badge","sections":"errors, apiSurface"}',
+    )
+    const kinds = ['spec_published', 'contract_published', 'ticket_unassigned', 'ready_for_review', 'epic_ready_for_qa'] as const
+    for (const kind of kinds) expect(notificationMessage(t, notification(kind, data))).not.toBe('notif.fallback')
+  })
 })

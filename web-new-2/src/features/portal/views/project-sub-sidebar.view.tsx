@@ -184,7 +184,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
             </Button>
           </ProjectRow>
 
-          {vm.canEdit && (
+          {vm.canEdit && vm.rules.createTypes.includes('task') && (
             <Button
               size="sm"
               className="h-8 w-full cursor-pointer justify-between gap-2"
@@ -242,7 +242,7 @@ export function ProjectSubSidebar({ vm, project }: { vm: ProjectsViewModel; proj
               <Button variant="outline" size="sm" className="cursor-pointer px-2" onClick={() => vm.setCommandBarOpen(true)}>
                 <Search className="size-3.5" />
               </Button>
-              {vm.canEdit && (
+              {vm.canEdit && vm.rules.createTypes.includes('task') && (
                 <Button size="sm" className="cursor-pointer" onClick={() => vm.openCreateIssue({ type: 'task' })}>
                   <Plus className="size-3.5" />
                 </Button>

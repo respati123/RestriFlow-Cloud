@@ -53,7 +53,7 @@ const approvedUi: EpicUiDesigns = {
   stale: false,
 }
 
-function makeTicket(startable: boolean): EpicTicket {
+function makeTicket(startable: boolean, assigneeId: string | null = 'u-2'): EpicTicket {
   return {
     issue: {
       id: startable ? 't-1' : 't-2',
@@ -71,7 +71,7 @@ function makeTicket(startable: boolean): EpicTicket {
       rank: 100,
       sprintId: null,
       role: 'backend',
-      assigneeId: null,
+      assigneeId,
       assigneeEmail: null,
       startDate: null,
       dueDate: null,
@@ -139,51 +139,43 @@ describe('computeEpicNextStep', () => {
     ).toEqual({ stage: 'spec', kind: 'approve_spec', owner: 'pm', canAct: false })
   })
 
-  it('guides Tech Lead through design (including stale), contract, split_tickets, and fix_readiness', () => {
+  it('guides the backend to publish the contract, without waiting for a design document', () => {
+    const base = { criteria: [makeCriterion('active')], tickets: [], isPm: false, isTechLead: false, isBackend: true }
+    expect(computeEpicNextStep({ ...base, documents: { ...emptyDocs, documents: [makeDoc('spec')] } })).toEqual({
+      stage: 'contract',
+      kind: 'draft_contract',
+      owner: 'backend',
+      canAct: true,
+    })
     expect(
-      computeEpicNextStep({
-        documents: { ...emptyDocs, documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved', true)] },
-        criteria: [makeCriterion('active')],
-        tickets: [],
-        isPm: false,
-        isTechLead: true,
-      }),
-    ).toEqual({ stage: 'design', kind: 'approve_design', owner: 'tech_lead', canAct: true })
-
-    expect(
-      computeEpicNextStep({
-        documents: {
-          ...emptyDocs,
-          documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
-        },
-        criteria: [makeCriterion('active')],
-        tickets: [],
-        isPm: false,
-        isTechLead: true,
-      }),
-    ).toEqual({ stage: 'tickets', kind: 'split_tickets', owner: 'tech_lead', canAct: true })
-
-    expect(
-      computeEpicNextStep({
-        documents: {
-          ...emptyDocs,
-          documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
-        },
-        criteria: [makeCriterion('active')],
-        tickets: [makeTicket(true), makeTicket(false)],
-        isPm: false,
-        isTechLead: true,
-      }),
-    ).toEqual({ stage: 'tickets', kind: 'fix_readiness', owner: 'tech_lead', canAct: true, count: 1 })
+      computeEpicNextStep({ ...base, documents: { ...emptyDocs, documents: [makeDoc('spec'), makeDoc('contract', 'draft')] } }),
+    ).toEqual({ stage: 'contract', kind: 'approve_contract', owner: 'backend', canAct: true })
   })
 
-  it('returns ready_for_board when every ticket is startable', () => {
+  it('walks tickets from the PM writing them to the tech lead assigning them', () => {
+    const documents = { ...emptyDocs, documents: [makeDoc('spec'), makeDoc('contract')] }
+    const base = { documents, criteria: [makeCriterion('active')], isPm: true, isTechLead: true }
+    expect(computeEpicNextStep({ ...base, tickets: [] })).toEqual({ stage: 'tickets', kind: 'split_tickets', owner: 'pm', canAct: true })
+    expect(computeEpicNextStep({ ...base, tickets: [makeTicket(true), makeTicket(false)] })).toEqual({
+      stage: 'tickets',
+      kind: 'fix_readiness',
+      owner: 'pm',
+      canAct: true,
+      count: 1,
+    })
+    expect(computeEpicNextStep({ ...base, tickets: [makeTicket(true), makeTicket(true, null)] })).toEqual({
+      stage: 'tickets',
+      kind: 'assign_tickets',
+      owner: 'tech_lead',
+      canAct: true,
+      count: 1,
+    })
+  })
+
+  it('returns ready_for_board when every ticket is startable and assigned', () => {
     expect(
       computeEpicNextStep({
-        documents: {
-          ...emptyDocs,
-          documents: [makeDoc('spec', 'approved'), makeDoc('design', 'approved'), makeDoc('contract', 'approved')],
-        },
+        documents: { ...emptyDocs, documents: [makeDoc('spec'), makeDoc('contract')] },
         criteria: [makeCriterion('active')],
         tickets: [makeTicket(true), makeTicket(true)],
         isPm: false,
@@ -244,7 +236,7 @@ describe('computeEpicNextStep: UI design and test cases', () => {
       computeEpicNextStep({
         documents: allApproved,
         criteria: [bare, makeCriterion()],
-        tickets: [],
+        tickets: [makeTicket(true)],
         uiDesigns: approvedUi,
         isPm: false,
         isTechLead: false,
@@ -256,7 +248,7 @@ describe('computeEpicNextStep: UI design and test cases', () => {
       computeEpicNextStep({
         documents: allApproved,
         criteria: [positiveOnly],
-        tickets: [],
+        tickets: [makeTicket(true)],
         uiDesigns: approvedUi,
         isPm: false,
         isTechLead: false,

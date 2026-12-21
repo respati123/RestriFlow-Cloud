@@ -266,11 +266,6 @@ export const projectService = {
       await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/dependencies`, 'PUT', { refs }),
     ).dependsOn,
 
-  approveTicket: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket-approval`, 'POST'),
-    ).ticket,
-
   saveTicketPlan: async (
     workspaceId: string,
     projectId: string,
@@ -298,16 +293,6 @@ export const projectService = {
     data<EpicUiDesigns>(
       await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/ui-designs/approval`, 'POST'),
     ),
-
-  setReadinessOverride: async (workspaceId: string, projectId: string, ref: string, reason: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/readiness-override`, 'POST', { reason }),
-    ).ticket,
-
-  clearReadinessOverride: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/readiness-override`, 'DELETE'),
-    ).ticket,
 
   projectMembers: async (workspaceId: string, projectId: string) =>
     data<{ members: ProjectMember[] }>(await request(`${projectBase(workspaceId, projectId)}/members`)).members,

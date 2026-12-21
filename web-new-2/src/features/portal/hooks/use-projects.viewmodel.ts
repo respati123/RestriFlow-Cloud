@@ -48,6 +48,7 @@ import {
   readProjectUrlState,
 } from '../utils/project-url.utils'
 import { ALL_FILTERS, rangeStartFor, shiftAnchor, type TimelineFilters, type TimelineScale, todayString } from '../utils/timeline.utils'
+import { workRules } from '../utils/work-rules.utils'
 import { portalKeys } from './portal.keys'
 import { useEpicWorkspaceViewModel } from './use-epic-workspace.viewmodel'
 
@@ -339,6 +340,13 @@ export function useProjectsViewModel(input: {
   const isApprover = isPm || isTechLead
   const isUiUx = !isViewer && myDisciplines.includes('ui_ux')
   const isQa = !isViewer && myDisciplines.includes('qa')
+  const rules = workRules({
+    userId: currentUserId,
+    isPm,
+    isTechLead,
+    isQa: !isViewer && (isOwner || isQa),
+    isBackend: !isViewer && (isOwner || myDisciplines.includes('backend')),
+  })
 
   const invalidateProjectData = async () => {
     await Promise.all([
@@ -773,31 +781,6 @@ export function useProjectsViewModel(input: {
     staleTime: 10000,
   })
 
-  const setReadinessOverride = useMutation({
-    meta: { success: 'toast.overrideSet' },
-    mutationFn: ({ ref, reason }: { ref: string; reason: string }) =>
-      projectService.setReadinessOverride(workspaceId, projectId, ref, reason),
-    onSuccess: async (_data, variables) => {
-      await invalidateProjectData()
-      await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, variables.ref) })
-      if (epicFilter !== 'all') {
-        await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
-      }
-    },
-  })
-
-  const clearReadinessOverride = useMutation({
-    meta: { success: 'toast.overrideCleared' },
-    mutationFn: (ref: string) => projectService.clearReadinessOverride(workspaceId, projectId, ref),
-    onSuccess: async (_data, ref) => {
-      await invalidateProjectData()
-      await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, ref) })
-      if (epicFilter !== 'all') {
-        await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
-      }
-    },
-  })
-
   const ticketMutationDone = async (ref: string) => {
     await invalidateProjectData()
     await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, ref) })
@@ -805,12 +788,6 @@ export function useProjectsViewModel(input: {
       await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
     }
   }
-
-  const approveTicket = useMutation({
-    meta: { success: 'toast.ticketApproved' },
-    mutationFn: (ref: string) => projectService.approveTicket(workspaceId, projectId, ref),
-    onSuccess: (_data, ref) => ticketMutationDone(ref),
-  })
 
   const saveTicketPlan = useMutation({
     meta: { success: 'toast.ticketPlanSaved' },
@@ -981,6 +958,7 @@ export function useProjectsViewModel(input: {
     isOwner,
     isPm,
     isTechLead,
+    rules,
     isUiUx,
     isQa,
     isApprover,
@@ -1125,9 +1103,6 @@ export function useProjectsViewModel(input: {
     updateSettings,
     assignProjectMember,
     setWipLimit,
-    setReadinessOverride,
-    clearReadinessOverride,
-    approveTicket,
     saveTicketPlan,
     addChecklistItem,
     toggleChecklistItem,

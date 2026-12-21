@@ -8,8 +8,6 @@ export type EpicNextStepKind =
   | 'draft_spec'
   | 'add_criteria'
   | 'approve_spec'
-  | 'draft_design'
-  | 'approve_design'
   | 'draft_contract'
   | 'approve_contract'
   | 'attach_ui_design'
@@ -17,12 +15,13 @@ export type EpicNextStepKind =
   | 'write_test_cases'
   | 'split_tickets'
   | 'fix_readiness'
+  | 'assign_tickets'
   | 'ready_for_board'
 
 export interface EpicNextStep {
   stage: EpicPipelineStage | 'board'
   kind: EpicNextStepKind
-  owner: 'pm' | 'tech_lead' | 'ui_ux' | 'qa' | 'team'
+  owner: 'pm' | 'tech_lead' | 'backend' | 'ui_ux' | 'qa' | 'team'
   canAct: boolean
   count?: number
 }
@@ -59,7 +58,7 @@ export function uiGateState(ui: EpicUiDesigns | undefined): GateVisualState {
   return ui?.designs.length ? 'draft' : 'empty'
 }
 
-// The readiness rule of the tickets, at epic level: every active criterion has a test case, and one is negative.
+// What QA tests the epic against: every active criterion has a test case, and one is negative.
 export function testCaseCoverage(criteria: AcceptanceCriterion[] | undefined) {
   const active = (criteria ?? []).filter((item) => item.status === 'active')
   const uncovered = active.filter((item) => item.testCases.length === 0).length
@@ -82,7 +81,7 @@ export function summarizeEpicGates(input: {
   const design = gateStateForDocument('design', input.documents)
   const contract = gateStateForDocument('contract', input.documents)
   const childCount = input.workIssues.filter((issue) => issue.type !== 'epic' && issue.parentId === input.epicId).length
-  const upstreamApproved = spec === 'approved' && design === 'approved' && contract === 'approved'
+  const upstreamApproved = spec === 'approved' && contract === 'approved'
   const ticketsReady = upstreamApproved && childCount > 0
   return {
     spec,
@@ -100,12 +99,12 @@ export function computeEpicNextStep(input: {
   uiDesigns?: EpicUiDesigns
   isPm: boolean
   isTechLead: boolean
+  isBackend?: boolean
   isUiUx?: boolean
   isQa?: boolean
 }): EpicNextStep {
   const docs = input.documents?.documents ?? []
   const spec = docs.find((doc) => doc.kind === 'spec')
-  const design = docs.find((doc) => doc.kind === 'design')
   const contract = docs.find((doc) => doc.kind === 'contract')
   const activeCriteria = (input.criteria ?? []).filter((item) => item.status === 'active')
 
@@ -118,17 +117,12 @@ export function computeEpicNextStep(input: {
   if (spec.status !== 'approved') {
     return { stage: 'spec', kind: 'approve_spec', owner: 'pm', canAct: input.isPm }
   }
-  if (!design) {
-    return { stage: 'design', kind: 'draft_design', owner: 'tech_lead', canAct: input.isTechLead }
-  }
-  if (design.status !== 'approved' || design.stale) {
-    return { stage: 'design', kind: 'approve_design', owner: 'tech_lead', canAct: input.isTechLead }
-  }
+  // The design document is optional, so the contract follows the spec directly.
   if (!contract) {
-    return { stage: 'contract', kind: 'draft_contract', owner: 'tech_lead', canAct: input.isTechLead }
+    return { stage: 'contract', kind: 'draft_contract', owner: 'backend', canAct: Boolean(input.isBackend) }
   }
   if (contract.status !== 'approved' || contract.stale) {
-    return { stage: 'contract', kind: 'approve_contract', owner: 'tech_lead', canAct: input.isTechLead }
+    return { stage: 'contract', kind: 'approve_contract', owner: 'backend', canAct: Boolean(input.isBackend) }
   }
   // Backend-only epics need no screens.
   const needsUi =
@@ -140,17 +134,22 @@ export function computeEpicNextStep(input: {
   if (input.uiDesigns && needsUi && ui !== 'approved') {
     return { stage: 'ui', kind: 'approve_ui_design', owner: 'pm', canAct: input.isPm }
   }
-  const cases = testCaseCoverage(input.criteria)
-  if (!cases.done) {
-    return { stage: 'criteria', kind: 'write_test_cases', owner: 'qa', canAct: Boolean(input.isQa), count: cases.uncovered }
-  }
   if (input.tickets.length === 0) {
-    return { stage: 'tickets', kind: 'split_tickets', owner: 'tech_lead', canAct: input.isTechLead }
+    return { stage: 'tickets', kind: 'split_tickets', owner: 'pm', canAct: input.isPm }
   }
 
   const unreadyCount = input.tickets.filter((ticket) => !ticket.readiness.startable).length
   if (unreadyCount > 0) {
-    return { stage: 'tickets', kind: 'fix_readiness', owner: 'tech_lead', canAct: input.isTechLead, count: unreadyCount }
+    return { stage: 'tickets', kind: 'fix_readiness', owner: 'pm', canAct: input.isPm, count: unreadyCount }
+  }
+  const unassignedCount = input.tickets.filter((ticket) => !ticket.issue.assigneeId).length
+  if (unassignedCount > 0) {
+    return { stage: 'tickets', kind: 'assign_tickets', owner: 'tech_lead', canAct: input.isTechLead, count: unassignedCount }
+  }
+
+  const cases = testCaseCoverage(input.criteria)
+  if (!cases.done) {
+    return { stage: 'criteria', kind: 'write_test_cases', owner: 'qa', canAct: Boolean(input.isQa), count: cases.uncovered }
   }
 
   return { stage: 'board', kind: 'ready_for_board', owner: 'team', canAct: true, count: input.tickets.length }

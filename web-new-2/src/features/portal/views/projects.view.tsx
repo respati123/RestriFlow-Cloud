@@ -35,7 +35,7 @@ export function ProjectsView({ vm }: { vm: PortalViewModel }) {
     activeMode,
     modalOpen,
     commandBarOpen: pvm.commandBarOpen,
-    canEdit: pvm.canEdit,
+    canEdit: pvm.canEdit && pvm.rules.createTypes.includes('task'),
     searchInputRef,
     onToggleCommandBar: () => pvm.setCommandBarOpen((open) => !open),
     onNavigateTab: (targetTab) => {

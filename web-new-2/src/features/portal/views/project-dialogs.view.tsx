@@ -7,18 +7,10 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
-import type { IssuePriority, IssueStatus, IssueType, StoryPoints } from '../models/portal.model'
+import type { IssuePriority, IssueType, StoryPoints } from '../models/portal.model'
 import { STORY_POINTS } from '../models/portal.model'
 
 const PRIORITIES: IssuePriority[] = ['low', 'medium', 'high', 'urgent']
-const STORY_STATUSES: IssueStatus[] = ['draft', 'in_design', 'ready', 'in_progress', 'in_qa', 'done']
-const WORK_STATUSES: IssueStatus[] = ['todo', 'in_progress', 'in_review', 'done']
-
-export function statusesForType(type: IssueType): IssueStatus[] {
-  if (type === 'epic') return []
-  return type === 'story' ? STORY_STATUSES : WORK_STATUSES
-}
-
 export function CreateIssueDialog({ vm }: { vm: ProjectsViewModel }) {
   return (
     <Dialog
@@ -35,7 +27,11 @@ export function CreateIssueDialog({ vm }: { vm: ProjectsViewModel }) {
 
 function CreateIssueDialogContent({ vm }: { vm: ProjectsViewModel }) {
   const { t } = useTranslation()
-  const [type, setType] = useState<IssueType>(() => (vm.createIssueDefaultType === 'story' ? 'task' : vm.createIssueDefaultType))
+  const types = vm.rules.createTypes
+  const [type, setType] = useState<IssueType>(() => {
+    const asked = vm.createIssueDefaultType === 'story' ? 'task' : vm.createIssueDefaultType
+    return types.includes(asked) ? asked : (types[0] ?? asked)
+  })
   const [title, setTitle] = useState('')
   const [featurePrefix, setFeaturePrefix] = useState('')
   const [description, setDescription] = useState('')
@@ -75,9 +71,11 @@ function CreateIssueDialogContent({ vm }: { vm: ProjectsViewModel }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="epic">{t('projects.type.epic')}</SelectItem>
-                <SelectItem value="task">{t('projects.type.task')}</SelectItem>
-                <SelectItem value="bug">{t('projects.type.bug')}</SelectItem>
+                {types.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {t(`projects.type.${item}`)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </Field>

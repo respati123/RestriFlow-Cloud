@@ -25,7 +25,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -44,7 +44,6 @@ import { agentBrief } from '../utils/agent-brief.utils'
 import { ReadinessBadge } from './epic-tickets.view'
 import { IssueActivityView } from './issue-activity.view'
 import { IssueCommentsSection } from './issue-comments.view'
-import { statusesForType } from './project-dialogs.view'
 
 const PRIORITIES: IssuePriority[] = ['urgent', 'high', 'medium', 'low']
 
@@ -191,42 +190,6 @@ function ChecklistAddRow({ issueId, vm }: { issueId: string; vm: ProjectsViewMod
         </Button>
       )}
     </ProjectRow>
-  )
-}
-
-function ReadinessOverrideDialogBody({ issueId, vm, onClose }: { issueId: string; vm: ProjectsViewModel; onClose: () => void }) {
-  const { t } = useTranslation()
-  const [overrideReason, setOverrideReason] = useState('')
-  return (
-    <DialogContent data-testid="project-override-readiness-dialog">
-      <DialogHeader>
-        <DialogTitle>{t('projects.overrideReadinessTitle')}</DialogTitle>
-        <DialogDescription>{t('projects.overrideReadinessDescription')}</DialogDescription>
-      </DialogHeader>
-      <Field>
-        <FieldLabel>{t('projects.reasonLabel')}</FieldLabel>
-        <Textarea
-          value={overrideReason}
-          onChange={(event) => setOverrideReason(event.target.value)}
-          rows={3}
-          data-testid="project-override-reason-input"
-        />
-      </Field>
-      {vm.setReadinessOverride.error && <FieldError>{vm.setReadinessOverride.error.message}</FieldError>}
-      <DialogFooter>
-        <Button variant="outline" className="cursor-pointer" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button
-          className="cursor-pointer"
-          disabled={!overrideReason.trim() || vm.setReadinessOverride.isPending}
-          onClick={() => vm.setReadinessOverride.mutate({ ref: issueId, reason: overrideReason.trim() }, { onSuccess: onClose })}
-          data-testid="project-override-submit"
-        >
-          {vm.setReadinessOverride.isPending ? t('common.saving') : t('projects.overrideReadinessAction')}
-        </Button>
-      </DialogFooter>
-    </DialogContent>
   )
 }
 
@@ -388,7 +351,6 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   const currentSprintId = vm.sprints.find((s) => s.issues.some((item) => item.id === issue.id))?.id ?? issue.sprintId ?? null
 
   const [briefCopied, setBriefCopied] = useState(false)
-  const [overrideOpen, setOverrideOpen] = useState(false)
   const [humanNotReadyWarning, setHumanNotReadyWarning] = useState(false)
   const [startDateDraft, setStartDateDraft] = useState<string | null>(null)
   const [dueDateDraft, setDueDateDraft] = useState<string | null>(null)
@@ -441,9 +403,9 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   const checklistDone = checklistItems.filter((item) => item.done).length
   const checklistPercent = checklistItems.length > 0 ? Math.round((checklistDone / checklistItems.length) * 100) : 0
   const commentCount = vm.selectedIssueComments.data?.length ?? 0
-  const canOverride = !!ticket && vm.isTechLead && !ticket.readiness.ready && !ticket.readiness.override
-  const canClearOverride = !!ticket && vm.isTechLead && !!ticket.readiness.override
-  const canApprove = !!ticket && vm.isTechLead && ticket.readiness.failing.some((miss) => miss.item === 11)
+  const statusChoices = vm.rules.statusOptions(issue)
+  const canAssign = vm.canEdit && vm.rules.canAssign(issue.type)
+  const canEditContent = vm.canEdit && vm.rules.canEditContent(issue)
   const hasMenu = !!ticket || !!parentEpic
 
   const propertiesGrid = (
@@ -457,12 +419,16 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
     >
       {issue.type !== 'epic' && (
         <PropertyRow icon={CircleDot} label={t('projects.statusLabel')}>
-          <Select value={issue.status ?? ''} disabled={!vm.canEdit} onValueChange={(value) => patchField({ status: value as IssueStatus })}>
+          <Select
+            value={issue.status ?? ''}
+            disabled={!vm.canEdit || statusChoices.length < 2}
+            onValueChange={(value) => patchField({ status: value as IssueStatus })}
+          >
             <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {statusesForType(issue.type).map((status) => (
+              {statusChoices.map((status) => (
                 <SelectItem key={status} value={status}>
                   <ProjectRow className="gap-2">
                     <StatusIcon status={status} />
@@ -476,7 +442,11 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
       )}
 
       <PropertyRow icon={Flag} label={t('projects.priorityLabel')}>
-        <Select value={issue.priority} disabled={!vm.canEdit} onValueChange={(value) => patchField({ priority: value as IssuePriority })}>
+        <Select
+          value={issue.priority}
+          disabled={!canEditContent}
+          onValueChange={(value) => patchField({ priority: value as IssuePriority })}
+        >
           <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-priority">
             <SelectValue />
           </SelectTrigger>
@@ -496,7 +466,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
       <PropertyRow icon={UserRound} label={t('projects.assigneeLabel')}>
         <Select
           value={issue.assigneeId ?? 'unassigned'}
-          disabled={!vm.canEdit}
+          disabled={!canAssign}
           onValueChange={(value) => patchField({ assigneeId: value === 'unassigned' ? null : value })}
         >
           <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-assignee">
@@ -525,7 +495,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
             type="date"
             value={startDate}
             max={dueDate || undefined}
-            disabled={!vm.canEdit}
+            disabled={!canEditContent}
             aria-label={t('projects.startDateLabel')}
             onChange={(event) => {
               setStartDateDraft(event.target.value)
@@ -539,7 +509,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
             type="date"
             value={dueDate}
             min={startDate || undefined}
-            disabled={!vm.canEdit}
+            disabled={!canEditContent}
             aria-label={t('projects.dueDateLabel')}
             onChange={(event) => {
               setDueDateDraft(event.target.value)
@@ -584,7 +554,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
         <PropertyRow icon={Layers} label={t('projects.epicLabel')}>
           <Select
             value={issue.parentId ?? 'none'}
-            disabled={!vm.canEdit}
+            disabled={!canEditContent}
             onValueChange={(value) => patchField({ parentId: value === 'none' ? null : value })}
           >
             <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-epic">
@@ -686,7 +656,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
       <IssueTitleInput
         value={issue.title}
-        canEdit={vm.canEdit}
+        canEdit={canEditContent}
         onCommit={(nextTitle, clearDraft) =>
           vm.updateIssue.mutate({ ref: issue.id, patch: { title: nextTitle } }, { onSettled: clearDraft })
         }
@@ -700,7 +670,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
         value={issue.description}
         placeholder={t('projects.descriptionPlaceholder')}
         rows={3}
-        canEdit={vm.canEdit}
+        canEdit={canEditContent}
         testId="project-detail-description"
         onCommit={(next, clearDraft) => vm.updateIssue.mutate({ ref: issue.id, patch: { description: next } }, { onSettled: clearDraft })}
       />
@@ -711,7 +681,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
           label={t('projects.acceptanceCriteriaLabel')}
           value={issue.acceptanceCriteria}
           rows={3}
-          canEdit={vm.canEdit}
+          canEdit={canEditContent}
           testId="project-detail-ac"
           onCommit={(next, clearDraft) =>
             vm.updateIssue.mutate({ ref: issue.id, patch: { acceptanceCriteria: next } }, { onSettled: clearDraft })
@@ -724,23 +694,11 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
           <ProjectRow className="justify-between gap-2">
             <ProjectText className="text-sm/5 font-medium text-foreground">{t('projects.ticketContractTitle')}</ProjectText>
             <ProjectRow className="gap-1.5">
-              {canApprove && (
-                <Button
-                  size="sm"
-                  className="h-7 cursor-pointer text-xs"
-                  disabled={vm.approveTicket.isPending}
-                  onClick={() => vm.approveTicket.mutate(issue.id)}
-                  data-testid="project-detail-ticket-approve"
-                >
-                  {t('projects.approveTicket')}
-                </Button>
-              )}
               <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" onClick={copyAgentBrief}>
                 {briefCopied ? t('common.copied') : t('projects.copyBriefShort')}
               </Button>
             </ProjectRow>
           </ProjectRow>
-          {vm.approveTicket.error && <FieldError>{vm.approveTicket.error.message}</FieldError>}
           {ticket.readiness.override && (
             <FieldDescription className={cn('text-xs/4', toneText.amber)}>
               {t('projects.readiness.overrideReason', { reason: ticket.readiness.override.reason })}
@@ -855,136 +813,109 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   )
 
   return (
-    <>
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) vm.setSelectedIssueId(null)
-        }}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) vm.setSelectedIssueId(null)
+      }}
+    >
+      <DialogContent
+        className="flex h-[min(92vh,880px)] w-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden border-border bg-background p-0 sm:max-w-5xl"
+        // Opening the popup should not light up the first breadcrumb link; focus stays inside it for the keyboard.
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        data-testid="project-issue-detail-sheet"
       >
-        <DialogContent
-          className="flex h-[min(92vh,880px)] w-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden border-border bg-background p-0 sm:max-w-5xl"
-          // Opening the popup should not light up the first breadcrumb link; focus stays inside it for the keyboard.
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          data-testid="project-issue-detail-sheet"
-        >
-          <ProjectRow className="min-h-13 flex-wrap justify-between gap-2 border-b border-border bg-card px-4 py-2.5 pr-12 sm:px-6">
-            <ProjectRow className="min-w-0 flex-wrap gap-1.5 text-sm text-muted-foreground">
-              <ProjectText className="font-mono text-xs">{project?.key ?? ''}</ProjectText>
-              {parentEpic && (
-                <>
-                  <ProjectText className="text-xs">/</ProjectText>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 cursor-pointer px-1.5 font-mono text-xs text-muted-foreground"
-                    onClick={openEpic}
-                  >
-                    {parentEpic.featureCode ?? parentEpic.key}
-                  </Button>
-                </>
-              )}
-              <ProjectText className="text-xs">/</ProjectText>
-              <IssueTypeIcon type={issue.type} />
-              <ProjectText className="font-mono text-xs font-medium text-foreground">
-                {issue.ticketCode ?? issue.featureCode ?? issue.key}
-              </ProjectText>
-              <Badge variant="secondary" className={`text-xs font-normal ${toneChip[issueTypeTone(issue.type)]}`}>
-                {t(`projects.type.${issue.type}`)}
-              </Badge>
-              {!issue.publishedAt && (
-                <Badge variant="outline" className="text-xs font-normal">
-                  {t('projects.draftBadge')}
-                </Badge>
-              )}
-              {ticket && <ReadinessBadge readiness={ticket.readiness} />}
-            </ProjectRow>
-            <ProjectRow className="gap-1.5">
-              <ProjectText className="text-xs text-muted-foreground">
-                {vm.updateIssue.isPending ? t('common.saving') : t('projects.savedIndicator')}
-              </ProjectText>
-              {!issue.publishedAt && vm.isApprover && (
+        <ProjectRow className="min-h-13 flex-wrap justify-between gap-2 border-b border-border bg-card px-4 py-2.5 pr-12 sm:px-6">
+          <ProjectRow className="min-w-0 flex-wrap gap-1.5 text-sm text-muted-foreground">
+            <ProjectText className="font-mono text-xs">{project?.key ?? ''}</ProjectText>
+            {parentEpic && (
+              <>
+                <ProjectText className="text-xs">/</ProjectText>
                 <Button
-                  variant="outline"
+                  type="button"
+                  variant="ghost"
                   size="sm"
-                  className="h-7 cursor-pointer text-xs"
-                  disabled={vm.publishIssue.isPending}
-                  onClick={() => vm.publishIssue.mutate(issue.id)}
-                  data-testid="project-detail-publish"
+                  className="h-6 cursor-pointer px-1.5 font-mono text-xs text-muted-foreground"
+                  onClick={openEpic}
                 >
-                  {t('projects.publishAction')}
+                  {parentEpic.featureCode ?? parentEpic.key}
                 </Button>
-              )}
-              {hasMenu && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-8 cursor-pointer text-muted-foreground"
-                      aria-label={t('projects.comments.moreActions')}
-                      data-testid="project-detail-menu"
-                    >
-                      <Ellipsis className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {ticket && (
-                      <DropdownMenuItem onSelect={copyAgentBrief} data-testid="project-detail-copy-brief">
-                        {briefCopied ? t('common.copied') : t('projects.copyAgentBrief')}
-                      </DropdownMenuItem>
-                    )}
-                    {canOverride && (
-                      <DropdownMenuItem
-                        onSelect={() => {
-                          vm.setReadinessOverride.reset()
-                          setOverrideOpen(true)
-                        }}
-                        data-testid="project-detail-override-open"
-                      >
-                        {t('projects.overrideReadinessAction')}
-                      </DropdownMenuItem>
-                    )}
-                    {canClearOverride && (
-                      <DropdownMenuItem
-                        variant="destructive"
-                        disabled={vm.clearReadinessOverride.isPending}
-                        onSelect={() => vm.clearReadinessOverride.mutate(issue.id)}
-                        data-testid="project-detail-override-clear"
-                      >
-                        {t('projects.clearOverrideAction')}
-                      </DropdownMenuItem>
-                    )}
-                    {parentEpic && <DropdownMenuItem onSelect={openEpic}>{t('projects.openEpicWorkspace')}</DropdownMenuItem>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </ProjectRow>
+              </>
+            )}
+            <ProjectText className="text-xs">/</ProjectText>
+            <IssueTypeIcon type={issue.type} />
+            <ProjectText className="font-mono text-xs font-medium text-foreground">
+              {issue.ticketCode ?? issue.featureCode ?? issue.key}
+            </ProjectText>
+            <Badge variant="secondary" className={`text-xs font-normal ${toneChip[issueTypeTone(issue.type)]}`}>
+              {t(`projects.type.${issue.type}`)}
+            </Badge>
+            {!issue.publishedAt && (
+              <Badge variant="outline" className="text-xs font-normal">
+                {t('projects.draftBadge')}
+              </Badge>
+            )}
+            {ticket && <ReadinessBadge readiness={ticket.readiness} />}
           </ProjectRow>
-          <DialogTitle className="sr-only">{issue.title}</DialogTitle>
-          <DialogDescription className="sr-only">{t('projects.issueDetailHint')}</DialogDescription>
+          <ProjectRow className="gap-1.5">
+            <ProjectText className="text-xs text-muted-foreground">
+              {vm.updateIssue.isPending ? t('common.saving') : t('projects.savedIndicator')}
+            </ProjectText>
+            {!issue.publishedAt && vm.isApprover && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 cursor-pointer text-xs"
+                disabled={vm.publishIssue.isPending}
+                onClick={() => vm.publishIssue.mutate(issue.id)}
+                data-testid="project-detail-publish"
+              >
+                {t('projects.publishAction')}
+              </Button>
+            )}
+            {hasMenu && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 cursor-pointer text-muted-foreground"
+                    aria-label={t('projects.comments.moreActions')}
+                    data-testid="project-detail-menu"
+                  >
+                    <Ellipsis className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {ticket && (
+                    <DropdownMenuItem onSelect={copyAgentBrief} data-testid="project-detail-copy-brief">
+                      {briefCopied ? t('common.copied') : t('projects.copyAgentBrief')}
+                    </DropdownMenuItem>
+                  )}
+                  {parentEpic && <DropdownMenuItem onSelect={openEpic}>{t('projects.openEpicWorkspace')}</DropdownMenuItem>}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </ProjectRow>
+        </ProjectRow>
+        <DialogTitle className="sr-only">{issue.title}</DialogTitle>
+        <DialogDescription className="sr-only">{t('projects.issueDetailHint')}</DialogDescription>
 
-          {isMobile ? (
-            <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full [&>div]:!block">
-              <ProjectPane className="px-4 py-4">{mainDetailContent}</ProjectPane>
+        {isMobile ? (
+          <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full [&>div]:!block">
+            <ProjectPane className="px-4 py-4">{mainDetailContent}</ProjectPane>
+          </ScrollArea>
+        ) : (
+          <ProjectPane className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px]">
+            <ScrollArea className="min-h-0 h-full" viewportClassName="h-full [&>div]:!block">
+              <ProjectPane className="px-6 py-5">{mainDetailContent}</ProjectPane>
             </ScrollArea>
-          ) : (
-            <ProjectPane className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px]">
-              <ScrollArea className="min-h-0 h-full" viewportClassName="h-full [&>div]:!block">
-                <ProjectPane className="px-6 py-5">{mainDetailContent}</ProjectPane>
-              </ScrollArea>
-              <ScrollArea className="min-h-0 h-full border-l border-border bg-card" viewportClassName="h-full [&>div]:!block">
-                <ProjectPane className="p-4">{propertiesGrid}</ProjectPane>
-              </ScrollArea>
-            </ProjectPane>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={overrideOpen} onOpenChange={setOverrideOpen}>
-        {overrideOpen && <ReadinessOverrideDialogBody issueId={issue.id} vm={vm} onClose={() => setOverrideOpen(false)} />}
-      </Dialog>
-    </>
+            <ScrollArea className="min-h-0 h-full border-l border-border bg-card" viewportClassName="h-full [&>div]:!block">
+              <ProjectPane className="p-4">{propertiesGrid}</ProjectPane>
+            </ScrollArea>
+          </ProjectPane>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

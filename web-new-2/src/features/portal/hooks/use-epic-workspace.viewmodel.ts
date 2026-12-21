@@ -164,16 +164,6 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     onSuccess: invalidateEpic,
   })
 
-  const setReadinessOverride = useMutation({
-    meta: { success: 'toast.overrideSet' },
-    mutationFn: ({ ref, reason }: { ref: string; reason: string }) =>
-      projectService.setReadinessOverride(workspaceId, projectId, ref, reason),
-    onSuccess: async (_data, variables) => {
-      await invalidateEpic()
-      await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, variables.ref) })
-    },
-  })
-
   const attachUiDesign = useMutation({
     meta: { success: 'toast.uiDesignAttached' },
     mutationFn: (payload: { title: string; url: string; note?: string }) =>
@@ -185,15 +175,6 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     meta: { success: 'toast.uiDesignApproved' },
     mutationFn: () => projectService.approveEpicUiDesign(workspaceId, projectId, epicId),
     onSuccess: invalidateEpic,
-  })
-
-  const clearReadinessOverride = useMutation({
-    meta: { success: 'toast.overrideCleared' },
-    mutationFn: (ref: string) => projectService.clearReadinessOverride(workspaceId, projectId, ref),
-    onSuccess: async (_data, ref) => {
-      await invalidateEpic()
-      await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, ref) })
-    },
   })
 
   return {
@@ -212,8 +193,6 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     mapCriterion,
     saveTicket,
     createTicketTask,
-    setReadinessOverride,
-    clearReadinessOverride,
     attachUiDesign,
     approveUiDesign,
   }

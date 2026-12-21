@@ -164,7 +164,7 @@ export function ProjectTimelineView({ vm, members }: { vm: ProjectsViewModel; me
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuItem onSelect={() => vm.setSelectedIssueId(issue.id)}>{t('projects.timeline.openDetails')}</DropdownMenuItem>
-          {vm.canEdit && vm.currentUserId && issue.assigneeId !== vm.currentUserId && (
+          {vm.canEdit && vm.rules.canAssign(issue.type) && vm.currentUserId && issue.assigneeId !== vm.currentUserId && (
             <DropdownMenuItem onSelect={() => vm.updateIssue.mutate({ ref: issue.id, patch: { assigneeId: vm.currentUserId } })}>
               {t('projects.timeline.assignToMe')}
             </DropdownMenuItem>
