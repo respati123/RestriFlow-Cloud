@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { AppError } from '@/lib/errors/app-error'
 import { isRecord, validateTree } from '@/lib/validation'
 import type { TreeNode } from '@/models/workspace'
@@ -65,19 +65,32 @@ function operationShapeIsValid(action: ApiOperation['action'], raw: Record<strin
   }
 }
 
+type NewId = () => string
+
+// The ids one waiting change gives its new items. A desktop pulls the same change more than once, so they must not move.
+function idsFor(seed: string): NewId {
+  let count = 0
+  return () => {
+    const hex = createHash('sha256').update(`${seed}:${count++}`).digest('hex')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+  }
+}
+
 // Applies the operations to the API docs tree and returns the new tree. Throws on the first change that does not fit.
 // A folder created with a ref can be the parentId of a later operation in the same list: the ref names it before the server gives it an id.
-export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[]): TreeNode[] {
+// seed is the id of the change, for one that may be applied again. Without it the new ids are random.
+export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[], seed?: string): TreeNode[] {
+  const newId: NewId = seed ? idsFor(seed) : randomUUID
   let next = structuredClone(tree)
   const folderIds = new Map<string, string>()
   for (const raw of operations) {
     const operation = resolveRefs(raw, folderIds)
     if (operation.action === 'create_folder' && operation.ref !== undefined) {
       if (folderIds.has(operation.ref)) throw invalid()
-      const id = randomUUID()
+      const id = newId()
       folderIds.set(operation.ref, id)
-      next = applyOne(next, operation, id)
-    } else next = applyOne(next, operation)
+      next = applyOne(next, operation, newId, id)
+    } else next = applyOne(next, operation, newId)
   }
   if (!validateTree(next)) throw invalid()
   return next
@@ -89,23 +102,23 @@ function resolveRefs(operation: ApiOperation, folderIds: Map<string, string>): A
   return parentId ? { ...operation, parentId } : operation
 }
 
-function applyOne(tree: TreeNode[], operation: ApiOperation, folderId: string = randomUUID()): TreeNode[] {
+function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, folderId?: string): TreeNode[] {
   switch (operation.action) {
     case 'create_folder': {
-      const name = operation.name.trim()
-      if (operation.parentId === null) return [...tree, { id: folderId, kind: 'folder', name, children: [] }]
+      const folder: TreeNode = { id: folderId ?? newId(), kind: 'folder', name: operation.name.trim(), children: [] }
+      if (operation.parentId === null) return [...tree, folder]
       requireFolder(tree, operation.parentId)
-      return insertNode(tree, operation.parentId, { id: folderId, kind: 'folder', name, children: [] })
+      return insertNode(tree, operation.parentId, folder)
     }
     case 'create_request': {
       if (operation.parentId === null) throw invalid()
       requireFolder(tree, operation.parentId)
-      return insertNode(tree, operation.parentId, writeRequest(undefined, operation.request))
+      return insertNode(tree, operation.parentId, writeRequest(undefined, operation.request, newId))
     }
     case 'update_request': {
       const before = findNode(tree, operation.requestId)
       if (!before || before.kind !== 'request') throw new AppError('API_REQUEST_NOT_FOUND')
-      return replaceNode(tree, operation.requestId, writeRequest(before, operation.patch))
+      return replaceNode(tree, operation.requestId, writeRequest(before, operation.patch, newId))
     }
     case 'rename_folder': {
       const folder = findNode(tree, operation.folderId)
@@ -139,7 +152,7 @@ function applyOne(tree: TreeNode[], operation: ApiOperation, folderId: string = 
 }
 
 // The request as it will be stored. Fields the agent does not send keep their stored value, including scripts.
-function writeRequest(previous: TreeNode | undefined, input: Record<string, unknown>): TreeNode {
+function writeRequest(previous: TreeNode | undefined, input: Record<string, unknown>, newId: NewId): TreeNode {
   for (const key of Object.keys(input)) {
     if (scriptFields.includes(key)) throw new AppError('BRANCH_SCRIPT_NOT_ALLOWED')
     if (!requestFields.includes(key)) throw invalid()
@@ -149,7 +162,7 @@ function writeRequest(previous: TreeNode | undefined, input: Record<string, unkn
   if (!stored && !(typeof input.name === 'string' && typeof input.method === 'string' && typeof input.url === 'string')) throw invalid()
   const checked: Record<string, unknown> = { ...input }
   for (const field of ['headers', 'params', 'pathParams', 'bodyFields'] as const) {
-    if (input[field] !== undefined) checked[field] = checkSecretItems(input[field], storedFields?.[field])
+    if (input[field] !== undefined) checked[field] = checkSecretItems(input[field], storedFields?.[field], newId)
   }
   if (input.auth !== undefined) checked.auth = checkAuth(input.auth, stored?.auth)
   for (const field of ['url', 'body', 'documentation', 'bodyVariables'] as const) {
@@ -159,7 +172,7 @@ function writeRequest(previous: TreeNode | undefined, input: Record<string, unkn
     if (!Array.isArray(input.responses) || input.responses.some((item) => !isRecord(item) || typeof item.statusCode !== 'string' || typeof item.description !== 'string' || !Array.isArray(item.content))) throw invalid()
     checkText(JSON.stringify(input.responses))
   }
-  const base = stored ?? { id: randomUUID(), kind: 'request' as const, name: '', method: 'GET', url: '', body: '' }
+  const base = stored ?? { id: newId(), kind: 'request' as const, name: '', method: 'GET', url: '', body: '' }
   const node = {
     ...base,
     ...checked,
@@ -173,12 +186,12 @@ function writeRequest(previous: TreeNode | undefined, input: Record<string, unkn
 }
 
 // A value written in a sensitive field is a {{reference}}, or the marker that stands for the stored value.
-function checkSecretItems(items: unknown, previous: unknown): unknown {
+function checkSecretItems(items: unknown, previous: unknown, newId: NewId): unknown {
   if (!Array.isArray(items)) return items
   const stored = new Map(Array.isArray(previous) ? previous.filter(isRecord).map((item) => [String(item.id), item] as const) : [])
   return items.map((raw) => {
     if (!isRecord(raw)) return raw
-    const item = { ...raw, id: typeof raw.id === 'string' && raw.id ? raw.id : randomUUID() }
+    const item = { ...raw, id: typeof raw.id === 'string' && raw.id ? raw.id : newId() }
     if (typeof raw.name !== 'string' || !isSensitiveName(raw.name) || typeof raw.value !== 'string') return item
     if (raw.value !== redactedMarker) return { ...item, value: checkLiteral(raw.value) }
     const old = stored.get(item.id)

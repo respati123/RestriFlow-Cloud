@@ -55,7 +55,7 @@ function checkExpectedHead(branch: BranchRecord, expectedHeadCommitId: string | 
 // The branch head with every waiting change applied in order. A change that no longer fits fails here, not at commit.
 async function treeWithWaiting(db: SQL, workspaceId: string, branch: BranchRecord): Promise<TreeNode[]> {
   let tree = await treeAt(db, workspaceId, branch.headCommitId)
-  for (const change of await listPendingChanges(db, branch.id)) tree = applyApiOperations(tree, parseApiOperations(change.operations))
+  for (const change of await listPendingChanges(db, branch.id)) tree = applyApiOperations(tree, parseApiOperations(change.operations), change.id)
   return tree
 }
 
@@ -74,8 +74,8 @@ export async function stageBranchChanges(
     if (branch.mergedAt) throw new AppError('BRANCH_CLOSED')
     checkExpectedHead(branch, input.expectedHeadCommitId)
     const before = await treeWithWaiting(tx, workspaceId, branch)
-    const next = applyApiOperations(before, operations)
     const pendingId = randomUUID()
+    const next = applyApiOperations(before, operations, pendingId)
     await insertPendingChange(tx, { id: pendingId, workspaceId, branchId: branch.id, authorId: user.id, operations })
     return { pendingId, branch: describeBranch(branch), headCommitId: branch.headCommitId, changes: summarizeChanges(before, next) }
   })
@@ -103,7 +103,7 @@ export async function commitBranchChanges(
     for (const change of waiting) {
       const operations = parseApiOperations(change.operations)
       const before = tree
-      tree = applyApiOperations(tree, operations)
+      tree = applyApiOperations(tree, operations, change.id)
       const commitId = randomUUID()
       const parentIds = headId ? [headId] : []
       await insertCommit(tx, {

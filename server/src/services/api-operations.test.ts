@@ -186,3 +186,21 @@ describe('folder refs in one list', () => {
     )
   })
 })
+
+describe('ids of a replayed change', () => {
+  const ops = parseApiOperations([
+    { action: 'create_folder', parentId: key, name: 'Refunds', ref: 'r' },
+    { action: 'create_request', parentId: 'r', request: { name: 'Create', method: 'POST', url: '/refunds', headers: [{ name: 'Accept', value: '{{accept}}', enabled: true }] } },
+  ])
+
+  // A desktop pulls a waiting change again and again. A new id each time would show the same item twice.
+  test('are the same every time for the same change', () => {
+    expect(applyApiOperations(collection(), ops, 'change-1')).toEqual(applyApiOperations(collection(), ops, 'change-1'))
+  })
+
+  test('differ between changes, and between the items of one change', () => {
+    const ids = (seed: string) => JSON.stringify(applyApiOperations(collection(), ops, seed)).match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g) ?? []
+
+    expect(new Set([...ids('change-1'), ...ids('change-2')]).size).toBe(6)
+  })
+})
