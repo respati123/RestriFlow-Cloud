@@ -65,6 +65,7 @@ export const id = {
   PLANNING_NOT_FOUND: 'Item perencanaan tidak ditemukan.',
   PLANNING_CONFLICT: 'Item perencanaan berubah atau belum siap untuk aksi ini.',
   PLANNING_DOCUMENT_IN_USE: 'Dokumen ini masih menjadi sumber PRD atau epic lain, jadi tidak bisa dihapus. Buang draf ini saja.',
+  DELETE_PREVIEW_OUTDATED: 'Isi yang akan dihapus sudah berubah, atau nilai konfirmasinya salah. Lihat preview lagi.',
   MCP_KEY_INPUT_INVALID: 'Pengaturan API key tidak valid.',
   MCP_KEY_INVALID: 'MCP API key tidak valid atau sudah kedaluwarsa.',
   MCP_PERMISSION_DENIED: 'Role proyek kamu di workspace ini tidak mengizinkan aksi tersebut. Minta role ke owner workspace.',

@@ -111,6 +111,8 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   ticket_plan_save: 'tickets',
   epic_document_approve: 'planning',
   epic_document_discard: 'planning',
+  epic_document_delete: 'planning',
+  issue_delete: 'issues',
   epic_ui_design_approve: 'planning',
   ticket_approve: 'tickets',
   ticket_readiness_override: 'tickets',

@@ -46,6 +46,7 @@ const shared = `## Rules for every agent
 - A task that issues_list shows with locked true or notReady true (use ready true to list work you can start) cannot be started yet. Read story_read or ticket_read to see what is missing.
 - Draft any issue with issue_draft (optionally with startDate and dueDate for the timeline). Update editable fields (including startDate and dueDate) with issue_update. Move a sub-task assigned to you with subtask_update_status, and manage checklist lines with checklist_add, checklist_set_done, and checklist_delete. You cannot approve documents, publish drafts, set readiness overrides, or accept a story as done.
 - Only PMs and tech leads can create, update, auto-layout, and delete product flow diagrams (product_flow_save, product_flow_delete), or manage releases (release_save, release_assign_issues, release_publish, release_delete). Every project member can read flows and releases (product_flows_list, product_flow_read, releases_list, release_read). Tech leads and PMs also inspect team workload with epic_tickets_list and read metrics with kanban_flow_metrics, sprint_burndown, sprint_report, and velocity_report.
+- Only the workspace owner can delete (issue_delete, epic_document_delete), and it cannot be undone. Delete only when asked: call once without confirm, show what would go, and send the confirm value only after they approve it in a later turn.
 
 ## Discussions
 

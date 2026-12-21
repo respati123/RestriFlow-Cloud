@@ -58,6 +58,8 @@ import {
   attachMcpEpicUiDesign,
   clearMcpReadinessOverride,
   discardMcpEpicDocument,
+  deleteMcpEpicDocuments,
+  deleteMcpIssues,
   overrideMcpReadiness,
   publishMcpIssue,
   archiveMcpRelease,
@@ -131,6 +133,8 @@ const MCP_WRITES: Partial<Record<McpTool, { scope: PlanningScope; target: (args:
   ticket_plan_save: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   epic_document_approve: { scope: 'documents', target: () => ({ kind: 'everyone' }) },
   epic_document_discard: { scope: 'documents', target: () => ({ kind: 'managers' }) },
+  epic_document_delete: { scope: 'documents', target: () => ({ kind: 'managers' }) },
+  issue_delete: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   epic_ui_design_approve: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   ticket_approve: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   ticket_readiness_override: { scope: 'items', target: () => ({ kind: 'everyone' }) },
@@ -198,7 +202,7 @@ const REPLAYABLE = new Set<McpTool>([
   'epic_ui_design_attach',
 ])
 // story_write_details replaces the Definition of Done. Setting a status or a done flag twice changes nothing more.
-const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete', 'api_branch_delete'])
+const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete', 'api_branch_delete', 'issue_delete', 'epic_document_delete'])
 const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish'])
 
 type RpcRequest = { id?: string | number | null; method?: string; params?: unknown }
@@ -646,6 +650,27 @@ const tools: Record<McpTool, ToolDefinition> = {
     ['epicId', 'documentId'],
     'Discard a draft epic document that should not go on (its owner: PM for the spec, tech lead for the design and contract). It cannot be approved afterwards, and a new draft of the same kind may be written.',
     (db, p, a) => discardMcpEpicDocument(db, p, a.workspaceId, a),
+  ),
+  issue_delete: inWorkspace(
+    'Delete epics, stories, tasks, bugs or tickets',
+    {
+      issueIds: { type: 'array', minItems: 1, maxItems: 50, items: text, description: 'Ids, keys, feature codes or ticket codes of what to delete.' },
+      confirm: { type: 'string', description: 'The confirm value of the preview. Leave out to preview.' },
+    },
+    ['issueIds'],
+    'Permanently delete issues with everything under them: an epic takes its stories, tickets, sub-tasks, documents, acceptance criteria and comments. Workspace owner only. It cannot be undone. First call without confirm: nothing is deleted and the answer lists what would go. Show that to the person you work for, and call again with the same issueIds and the confirm value only after they approve it in a later turn.',
+    (db, p, a) => deleteMcpIssues(db, p, a.workspaceId, a),
+  ),
+  epic_document_delete: inWorkspace(
+    'Delete specs, designs or contracts',
+    {
+      epicId: text,
+      documentIds: { type: 'array', minItems: 1, maxItems: 50, items: text },
+      confirm: { type: 'string', description: 'The confirm value of the preview. Leave out to preview.' },
+    },
+    ['epicId', 'documentIds'],
+    'Permanently delete documents of an epic, approved ones included. Workspace owner only. It cannot be undone. A document goes only together with the live documents built from it (PLANNING_DOCUMENT_IN_USE names them). First call without confirm: nothing is deleted and the answer lists what would go. Show that to the person you work for, and call again with the confirm value only after they approve it in a later turn. To drop a draft and keep its record, use epic_document_discard.',
+    (db, p, a) => deleteMcpEpicDocuments(db, p, a.workspaceId, a),
   ),
   epic_ui_design_approve: inWorkspace(
     'Approve the UI design of an epic',

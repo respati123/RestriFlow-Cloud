@@ -65,6 +65,7 @@ export const en = {
   PLANNING_NOT_FOUND: 'Planning item not found.',
   PLANNING_CONFLICT: 'This planning item has changed or is not ready for that action.',
   PLANNING_DOCUMENT_IN_USE: 'Another PRD or epic is based on this document, so it cannot be deleted. Discard the draft instead.',
+  DELETE_PREVIEW_OUTDATED: 'What would be deleted changed, or the confirm value is wrong. Preview again.',
   MCP_KEY_INPUT_INVALID: 'API key settings are invalid.',
   MCP_KEY_INVALID: 'The MCP API key is invalid or expired.',
   MCP_PERMISSION_DENIED: 'Your project roles in this workspace do not allow that action. Ask the workspace owner for the role.',
