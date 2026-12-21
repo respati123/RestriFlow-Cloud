@@ -10,6 +10,7 @@ import { clearTicketReadinessOverride, deleteBlockersOf, findTicketDetails, list
 import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
 import { tellUnassigned } from '@/services/handover'
 import { resolveProjectRoles } from '@/services/project-roles'
+import { linkedFlowsForTicket } from '@/services/product-flows'
 
 export interface ReadinessOverride {
   by: string
@@ -94,6 +95,12 @@ export async function getTicket(db: SQL, scope: IssueScope, actor: Actor, ref: s
   const issue = await loadVisible(db, scope, actor, roles, ref)
   if (issue.type !== 'task') throw invalid()
   return ticketOf(db, issue)
+}
+
+// The product flows that draw this ticket or its epic.
+export async function listTicketFlows(db: SQL, scope: IssueScope, actor: Actor, ref: string): Promise<Array<{ id: string; name: string; version: number }>> {
+  const { issue } = await getTicket(db, scope, actor, ref)
+  return (await linkedFlowsForTicket(db, scope.projectId, issue.id, issue.parentId)).map(({ id, name, version }) => ({ id, name, version }))
 }
 
 // The PM writes the ticket. An agent key drafts it for its owner. A draft may be partial: the readiness says what is
