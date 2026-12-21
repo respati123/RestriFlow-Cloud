@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
 import type { AppContext } from '@/context'
-import { insertStatusEvent } from '@/repositories/issues.repository'
+import { findIssue, insertStatusEvent } from '@/repositories/issues.repository'
 import { AppError } from '@/lib/errors/app-error'
 import { PROJECT_DISCIPLINES, type ProjectDiscipline, type TaskPriority, type TaskStatus } from '@/models/project'
 import { ensureAssigneeInProject, ensureAssigneeInWorkspace, ensureWorkspaceProject, findTaskInWorkspace, hasProjectDiscipline, insertSubtask, insertTask, isProjectInWorkspace, isTaskAssigneeInProject, listProjectMembers, listSubtasks, listTasks, listWorkspaceMembers, replaceTaskDependencies, setProjectMemberDisciplines, setSubtaskDone, updateTaskInWorkspace } from '@/repositories/projects.repository'
@@ -12,6 +12,8 @@ import { findUserById } from '@/repositories/users.repository'
 import { syncWorkspaceDbdesign } from '@/services/dbdesign-members'
 import { notify } from '@/services/notifications'
 import { resolveAccess } from '@/services/access'
+import { checkPermissions } from '@/services/issues'
+import { resolveProjectRoles } from '@/services/project-roles'
 
 const disciplines: readonly ProjectDiscipline[] = PROJECT_DISCIPLINES
 const statuses: TaskStatus[] = ['backlog', 'todo', 'in_progress', 'in_review', 'done']
@@ -33,6 +35,8 @@ export async function createProjectTask(db: SQL, workspaceId: string, projectId:
   if (!(await isProjectInWorkspace(db, projectId, workspaceId))) throw new AppError('PROJECT_NOT_FOUND')
   if (input.title.trim().length < 1 || input.title.trim().length > 180 || input.description.length > 8000 || !statuses.includes(input.status) || !priorities.includes(input.priority) || !(await ensureAssigneeInProject(db, workspaceId, projectId, input.assigneeId))) throw new AppError('TASK_INPUT_INVALID')
   if (input.role !== undefined && input.role !== null && !isWorkRole(input.role)) throw new AppError('TASK_INPUT_INVALID')
+  const roles = await resolveProjectRoles(db, workspaceId, projectId, userId)
+  if (!roles.isPm || (!roles.isTechLead && (input.assigneeId !== null || input.status === 'done'))) throw new AppError('ROLE_NOT_ALLOWED')
   const task = await insertTask(db, { id: randomUUID(), projectId, ...input, role: input.role ?? null, title: input.title.trim(), description: input.description.trim(), createdBy: userId })
   await notifyAssignee(db, workspaceId, userId, task.assigneeId, task.title, task.id)
   return task
@@ -50,6 +54,12 @@ export async function changeProjectTask(db: SQL, workspaceId: string, taskId: st
   if (input.role !== undefined && input.role !== null && !isWorkRole(input.role)) throw new AppError('TASK_INPUT_INVALID')
   const current = await findTaskInWorkspace(db, taskId, workspaceId)
   if (!current) throw new AppError('TASK_NOT_FOUND')
+  const roles = await resolveProjectRoles(db, workspaceId, current.projectId, userId)
+  const issue = await findIssue(db, current.projectId, taskId)
+  if (!issue) throw new AppError('TASK_NOT_FOUND')
+  const { title, description, priority, assigneeId, dueDate } = input
+  checkPermissions(issue, roles, { userId }, { title, description, priority, assigneeId, dueDate, status: input.status === 'backlog' ? 'todo' : input.status })
+  if ((input.role !== undefined || input.dependsOn !== undefined) && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
   if (input.status && input.status !== current.status && input.status !== 'backlog' && current.locked) throw new AppError('TASK_LOCKED')
   if (input.dependsOn !== undefined && (input.dependsOn.length > 20 || !(await replaceTaskDependencies(db, taskId, input.dependsOn)))) throw new AppError('TASK_INPUT_INVALID')
   const { dependsOn: _dependsOn, ...fields } = input

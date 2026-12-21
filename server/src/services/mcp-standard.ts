@@ -21,6 +21,7 @@ import { approveEpicUiDesign, attachEpicUiDesign, listEpicUiDesigns } from '@/se
 import { publishIssue } from '@/services/issue-backlog'
 import { deleteChecklistItem } from '@/services/issue-details'
 import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
+import { readMyWork } from '@/services/my-work'
 import { getFlowMetrics, listWipLimits } from '@/services/kanban'
 import { asAgent, issueRef, issueScope, requireWorkspace } from '@/services/mcp-access'
 import { deleteEpicDocuments, deleteIssues } from '@/services/project-delete'
@@ -44,14 +45,12 @@ import { rankIssue } from '@/services/issue-backlog'
 import { setWipLimit } from '@/services/kanban'
 import { updateProjectSettings } from '@/services/project-settings'
 import {
-  approveTicket,
-  clearReadinessOverride,
+  assertContractPublished,
   getReadiness,
   getTicket,
   listEpicTickets,
   saveTicket,
   saveTicketPlan,
-  setReadinessOverride,
   setTicketDependencies,
 } from '@/services/tickets'
 
@@ -133,6 +132,8 @@ export async function draftMcpTicket(db: SQL, principal: McpPrincipal, workspace
   const epic = await getIssue(db, scope, actor, issueRef(args.epicId))
   if (epic.type !== 'epic') throw new AppError('ISSUE_INPUT_INVALID')
   if (typeof args.title !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
+  // Checked before the task is made, so a refused ticket leaves no empty task behind.
+  await assertContractPublished(db, epic, typeof args.role === 'string' ? args.role : null, args.usesApi !== false)
   const task = await createIssue(db, scope, actor, {
     type: 'task',
     title: args.title,
@@ -179,6 +180,11 @@ async function readTicket(db: SQL, scope: { workspaceId: string; projectId: stri
 
 // Everything an engineer needs to start: the ticket fields, readiness, the criteria with their Given / When / Then and
 // test cases, the sub-tasks, the epic's UI design and contract, and linked product flows.
+export async function readMcpMyWork(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
+  const id = await requireWorkspace(db, principal, 'my_work', workspaceId)
+  return readMyWork(db, await issueScope(db, id), asAgent(principal))
+}
+
 export async function readMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
   const id = await requireWorkspace(db, principal, 'ticket_read', workspaceId)
   return readTicket(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
@@ -295,7 +301,7 @@ export async function readMcpVelocityReport(db: SQL, principal: McpPrincipal, wo
 
 export async function updateMcpIssue(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
   const id = await requireWorkspace(db, principal, 'issue_update', workspaceId)
-  const { workspaceId: _workspace, issueId, status: _blockedStatus, featurePrefix: _blockedPrefix, ...fields } = args
+  const { workspaceId: _workspace, issueId, featurePrefix: _blockedPrefix, ...fields } = args
   const patch = parseInput(updateIssueBody, fields, 'ISSUE_INPUT_INVALID')
   return { issue: await updateIssue(db, await issueScope(db, id), asAgent(principal), issueRef(issueId), patch) }
 }
@@ -497,21 +503,6 @@ export async function discardMcpEpicDocument(db: SQL, principal: McpPrincipal, w
 export async function approveMcpEpicUiDesign(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
   const id = await requireWorkspace(db, principal, 'epic_ui_design_approve', workspaceId)
   return approveEpicUiDesign(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
-}
-
-export async function approveMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
-  const id = await requireWorkspace(db, principal, 'ticket_approve', workspaceId)
-  return approveTicket(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
-}
-
-export async function overrideMcpReadiness(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'ticket_readiness_override', workspaceId)
-  return setReadinessOverride(db, await issueScope(db, id), asAgent(principal), issueRef(args.ticketId), args.reason)
-}
-
-export async function clearMcpReadinessOverride(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
-  const id = await requireWorkspace(db, principal, 'ticket_readiness_override_clear', workspaceId)
-  return clearReadinessOverride(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
 }
 
 export async function publishMcpIssue(db: SQL, principal: McpPrincipal, workspaceId: unknown, issueId: unknown) {

@@ -22,7 +22,6 @@ import { addChecklistItem, listChecklist, listLinks, setChecklistItemDone } from
 import { readBacklog } from '@/services/issue-backlog'
 import { createIssue, getIssue, listIssuePage, updateIssue } from '@/services/issues'
 import { readinessOf } from '@/services/tickets'
-import { findIssue } from '@/repositories/issues.repository'
 import { searchCollectionRequests } from '@/services/collection-search'
 import { docsTree } from '@/services/branch-changes'
 import { listNotificationsPage } from '@/services/notifications'
@@ -366,18 +365,6 @@ export async function updateMcpSubtaskStatus(db: SQL, principal: McpPrincipal, w
   const scope = await issueScope(db, id)
   const subtask = await getIssue(db, scope, asAgent(principal), issueRef(subtaskId))
   if (subtask.type !== 'subtask' || typeof status !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
-  // An agent cannot start a sub-task (leave todo) while its parent ticket is neither Ready nor overridden by a human tech
-  // lead, or while the engineer has not named the repo and the code areas.
-  if (subtask.status === 'todo' && status !== 'todo' && subtask.parentId) {
-    const parent = await findIssue(db, scope.projectId, subtask.parentId)
-    if (parent?.isTicket) {
-      const readiness = await readinessOf(db, parent)
-      if (!readiness.startable) {
-        throw new AppError('TICKET_NOT_READY', { details: { issue: parent.key, failing: readiness.failing } })
-      }
-      if (!readiness.canStart) throw new AppError('TICKET_PLAN_MISSING', { details: { issue: parent.key, startMissing: readiness.startMissing } })
-    }
-  }
   return updateIssue(db, scope, asAgent(principal), subtask.id, { status })
 }
 

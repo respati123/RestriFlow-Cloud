@@ -31,12 +31,12 @@ describe.skipIf(!databaseEnabled)('reading the backlog and listing issues', () =
   // Sprint One holds t1 and t2 and Sprint Two holds t3. The backlog is t4, a bug, and a draft story. d1 is done and loose.
   async function seed() {
     const scope = await freshProject()
-    const make = (type: 'task' | 'bug' | 'story', title: string) => createIssue(world.db, scope, world.as('lead'), { type, title, points: 3 })
+    const make = (type: 'task' | 'bug' | 'story', title: string) => createIssue(world.db, scope, world.as('pm'), { type, title, points: 3 })
     const [t1, t2, t3, t4] = [await make('task', 't1'), await make('task', 't2'), await make('task', 't3'), await make('task', 't4')]
     const bug = await make('bug', 'b1')
     await make('story', 'draft story')
     const done = await make('task', 'd1')
-    await updateIssue(world.db, scope, world.as('pm'), done.id, { status: 'done' })
+    await updateIssue(world.db, scope, world.as('lead'), done.id, { status: 'done' })
     const one = await createSprint(world.db, scope, world.as('pm'), { name: 'Sprint One', startsOn: day(0), endsOn: day(14) })
     const two = await createSprint(world.db, scope, world.as('pm'), { name: 'Sprint Two', startsOn: day(15), endsOn: day(29) })
     await addSprintItem(world.db, scope, world.as('pm'), one.id, t2.id)

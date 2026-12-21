@@ -40,10 +40,10 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
     }>
 
   async function work(scope: { workspaceId: string; projectId: string }, type: 'task' | 'bug', points: number | null = 3) {
-    return createIssue(world.db, scope, world.as('lead'), { type, title: `${type} ${randomUUID().slice(0, 6)}`, points })
+    return createIssue(world.db, scope, world.as('pm'), { type, title: `${type} ${randomUUID().slice(0, 6)}`, points })
   }
   async function readyStory(scope: { workspaceId: string; projectId: string }, points: number | null = 5) {
-    const story = await createIssue(world.db, scope, world.as('lead'), { type: 'story', title: 'Story', points })
+    const story = await createIssue(world.db, scope, world.as('pm'), { type: 'story', title: 'Story', points })
     await world.db`UPDATE issues SET acceptance_criteria = 'ok', design_approved_at = now(), design_approved_by = ${world.people.lead}, status = 'ready', published_at = now() WHERE id = ${story.id}`
     return story
   }
@@ -115,7 +115,7 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
     test('a story must be Ready and have points', async () => {
       const scope = await freshProject()
       const sprint = await createSprint(world.db, scope, world.as('pm'), sprintInput())
-      const notReady = await createIssue(world.db, scope, world.as('lead'), { type: 'story', title: 'Not ready', points: 3 })
+      const notReady = await createIssue(world.db, scope, world.as('pm'), { type: 'story', title: 'Not ready', points: 3 })
       await world.db`UPDATE issues SET published_at = now() WHERE id = ${notReady.id}`
       await expect(addSprintItem(world.db, scope, world.as('pm'), sprint.id, notReady.id)).rejects.toMatchObject({ code: 'SPRINT_ITEM_NOT_READY', details: { missing: ['status'] } })
       const noPoints = await readyStory(scope, null)
@@ -126,7 +126,7 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
     test('the PM can override the gate with a reason that is kept, and the tech lead cannot', async () => {
       const scope = await freshProject()
       const sprint = await createSprint(world.db, scope, world.as('pm'), sprintInput())
-      const story = await createIssue(world.db, scope, world.as('lead'), { type: 'story', title: 'Urgent' })
+      const story = await createIssue(world.db, scope, world.as('pm'), { type: 'story', title: 'Urgent' })
       await world.db`UPDATE issues SET published_at = now(), status = 'in_design' WHERE id = ${story.id}`
       await world.rejectsWith(() => addSprintItem(world.db, scope, world.as('pm'), sprint.id, story.id, { overrideReason: '   ' }), 'SPRINT_ITEM_NOT_READY')
       await world.rejectsWith(() => addSprintItem(world.db, scope, world.as('lead'), sprint.id, story.id, { overrideReason: 'Customer asked' }), 'ROLE_NOT_ALLOWED')
@@ -150,7 +150,7 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
       const sub = await createIssue(world.db, scope, world.as('lead'), { type: 'subtask', title: 'S', parentId: parent.id, role: 'backend' })
       const draft = await createIssue(world.db, scope, world.agent('pm'), { type: 'task', title: 'Draft', points: 2 })
       const done = await work(scope, 'task')
-      await updateIssue(world.db, scope, world.as('pm'), done.id, { status: 'done' })
+      await updateIssue(world.db, scope, world.as('lead'), done.id, { status: 'done' })
       for (const issue of [epic, sub, draft, done]) {
         await world.rejectsWith(() => addSprintItem(world.db, scope, world.as('pm'), sprint.id, issue.id), 'ISSUE_INPUT_INVALID')
       }
@@ -247,7 +247,7 @@ describe.skipIf(!databaseEnabled)('sprints service', () => {
       await addSprintItem(world.db, scope, world.as('pm'), one.id, finished.id)
       await addSprintItem(world.db, scope, world.as('pm'), one.id, unfinished.id)
       await startSprint(world.db, scope, world.as('pm'), one.id)
-      await updateIssue(world.db, scope, world.as('pm'), finished.id, { status: 'done' })
+      await updateIssue(world.db, scope, world.as('lead'), finished.id, { status: 'done' })
       const closed = await closeSprint(world.db, scope, world.as('lead'), one.id, { carryTo: two.id })
       expect(closed.status).toBe('closed')
       expect(closed.closedAt).not.toBeNull()

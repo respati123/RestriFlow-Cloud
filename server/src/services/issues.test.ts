@@ -75,7 +75,7 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
     test('a story is a ranked draft, and later backlog items rank after it', async () => {
       const epic = await createIssue(db, scope(), as('pm'), { type: 'epic', title: 'Epic' })
       const first = await createIssue(db, scope(), as('pm'), { type: 'story', title: 'S1', parentId: epic.id })
-      const second = await createIssue(db, scope(), as('lead'), { type: 'story', title: 'S2', parentId: epic.id })
+      const second = await createIssue(db, scope(), as('pm'), { type: 'story', title: 'S2', parentId: epic.id })
       expect(first).toMatchObject({ status: 'draft', publishedAt: null, parentId: epic.id })
       expect(first.rank).not.toBeNull()
       expect(second.rank as number).toBeGreaterThan(first.rank as number)
@@ -87,19 +87,18 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       expect(task.publishedAt).not.toBeNull()
     })
 
-    test('any member can file a bug, and it lands at the end of the backlog', async () => {
+    test('the PM and QA file a bug, and it lands at the end of the backlog', async () => {
       const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Before' })
-      const bug = await createIssue(db, scope(), as('plain'), { type: 'bug', title: 'Broken' })
+      const bug = await createIssue(db, scope(), as('qa'), { type: 'bug', title: 'Broken' })
       expect(bug.publishedAt).not.toBeNull()
       expect(bug.rank as number).toBeGreaterThan(task.rank as number)
+      for (const who of ['plain', 'dev', 'lead'] as const) await rejectsWith(() => createIssue(db, scope(), as(who), { type: 'bug', title: 'No' }), 'ROLE_NOT_ALLOWED')
     })
 
-    test('only the PM and the tech lead create epics, stories, and tasks', async () => {
+    test('only the PM creates epics, stories, and tasks', async () => {
       for (const type of ['epic', 'story', 'task'] as const) {
-        await rejectsWith(() => createIssue(db, scope(), as('plain'), { type, title: 'No' }), 'ROLE_NOT_ALLOWED')
-        await rejectsWith(() => createIssue(db, scope(), as('dev'), { type, title: 'No' }), 'ROLE_NOT_ALLOWED')
+        for (const who of ['plain', 'dev', 'lead', 'qa'] as const) await rejectsWith(() => createIssue(db, scope(), as(who), { type, title: 'No' }), 'ROLE_NOT_ALLOWED')
       }
-      await createIssue(db, scope(), as('lead'), { type: 'task', title: 'Yes' })
     })
 
     test('a viewer, an outsider, and an issue in a project of another workspace are refused', async () => {
@@ -129,11 +128,12 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       await rejectsWith(() => createIssue(db, scope(), as('plain'), { type: 'subtask', title: 'Nobody', parentId: story.id, role: 'backend' }), 'ROLE_NOT_ALLOWED')
     })
 
-    test('an AI agent key only makes drafts', async () => {
-      for (const type of ['story', 'task', 'bug'] as const) {
+    test('an AI agent key only makes drafts, except a bug', async () => {
+      for (const type of ['story', 'task'] as const) {
         const issue = await createIssue(db, scope(), agent('pm'), { type, title: `Agent ${type}` })
         expect(issue.publishedAt).toBeNull()
       }
+      expect((await createIssue(db, scope(), agent('qa'), { type: 'bug', title: 'Agent bug' })).publishedAt).not.toBeNull()
     })
 
     test('a source document must belong to the workspace, and the version must exist', async () => {
@@ -166,7 +166,7 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       await invalid({ priority: 'asap' })
       await invalid({ dueDate: 'tomorrow' })
       await invalid({ dueDate: '2026-02-30' })
-      await invalid({ assigneeId: people.outsider })
+      await rejectsWith(() => createIssue(db, scope(), { userId: ownerId }, { type: 'task', title: 'Ok', assigneeId: people.outsider }), 'ISSUE_INPUT_INVALID')
       await invalid({ parentId: randomUUID() })
       await rejectsWith(() => createIssue(db, scope(), as('pm'), { type: 'epic', title: 'E', points: 3 }), 'ISSUE_INPUT_INVALID')
       await rejectsWith(() => createIssue(db, scope(), as('pm'), { type: 'bogus', title: 'E' } as never), 'ISSUE_INPUT_INVALID')
@@ -189,7 +189,7 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       await rejectsWith(() => getIssue(db, scope(), as('dev'), draft.key), 'ISSUE_NOT_FOUND')
       await getIssue(db, scope(), as('pm'), draft.id)
       await getIssue(db, scope(), as('lead'), draft.id)
-      const own = await createIssue(db, scope(), agent('dev'), { type: 'bug', title: 'Filed by an agent for dev' })
+      const own = await createIssue(db, scope(), agent('dev'), { type: 'subtask', title: 'Added by an agent for dev', parentId: draft.id, role: 'backend' })
       expect(own.publishedAt).toBeNull()
       await getIssue(db, scope(), as('dev'), own.id)
       await rejectsWith(() => getIssue(db, scope(), as('plain'), own.id), 'ISSUE_NOT_FOUND')
@@ -245,13 +245,13 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Audited' })
       const other = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Elsewhere' })
       await updateIssue(db, scope(), as('pm'), task.id, { title: 'Audited twice', priority: 'high', description: 'x'.repeat(500) })
-      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress', dueDate: '2026-03-06' })
+      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress' })
       await updateIssue(db, scope(), as('pm'), other.id, { title: 'Not here' })
 
       const events = await listIssueActivity(db, scope(), as('plain'), task.key)
       expect(events.map((event) => event.action)).toEqual(['issue.updated', 'issue.updated', 'issue.created'])
       expect(events[0].actor.id).toBe(people.lead)
-      expect(events[0].details.changes).toEqual({ status: { from: 'todo', to: 'in_progress' }, dueDate: { from: null, to: '2026-03-06' } })
+      expect(events[0].details.changes).toEqual({ status: { from: 'todo', to: 'in_progress' } })
       expect(events[1].details.changes).toEqual({
         title: { from: 'Audited', to: 'Audited twice' },
         priority: { from: 'medium', to: 'high' },
@@ -271,18 +271,20 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       const kinds = async (who: keyof typeof people, issueId: string) =>
         (await inbox(who)).filter((item) => item.data.issueId === issueId).map((item) => item.kind)
 
-      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Notify me', assigneeId: people.dev })
+      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Notify me' })
+      await updateIssue(db, scope(), as('lead'), task.id, { assigneeId: people.dev })
       expect(await kinds('dev', task.id)).toEqual(['issue_assigned'])
+      const before = (await kinds('pm', task.id)).length
 
-      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress', description: 'Only text' })
+      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress' })
       expect(await kinds('dev', task.id)).toEqual(['issue_updated', 'issue_assigned'])
-      expect(await kinds('pm', task.id)).toEqual(['issue_updated'])
+      expect((await kinds('pm', task.id)).length).toBe(before + 1)
       expect(await kinds('lead', task.id)).toEqual([])
       const latest = (await inbox('pm')).find((item) => item.data.issueId === task.id)
       expect(latest?.data).toMatchObject({ key: task.key, title: 'Notify me', fields: ['status'], status: 'in_progress' })
 
-      await updateIssue(db, scope(), as('lead'), task.id, { description: 'Only the description changed' })
-      expect(await kinds('pm', task.id)).toEqual(['issue_updated'])
+      await updateIssue(db, scope(), { userId: ownerId }, task.id, { description: 'Only the description changed' })
+      expect((await kinds('pm', task.id)).length).toBe(before + 1)
 
       // A draft story is hidden from plain members, so its assignee change does not reach one.
       const story = await createIssue(db, scope(), as('pm'), { type: 'story', title: 'Secret draft' })
@@ -291,9 +293,9 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       expect(await kinds('pm', story.id)).toEqual(['issue_updated'])
     })
 
-    test('the person who filed a bug can edit it', async () => {
-      const bug = await createIssue(db, scope(), as('plain'), { type: 'bug', title: 'Mine' })
-      expect((await updateIssue(db, scope(), as('plain'), bug.id, { title: 'Still mine' })).title).toBe('Still mine')
+    test('QA and the PM edit a bug, and a developer does not', async () => {
+      const bug = await createIssue(db, scope(), as('pm'), { type: 'bug', title: 'Reported' })
+      expect((await updateIssue(db, scope(), as('qa'), bug.id, { title: 'Reproduced' })).title).toBe('Reproduced')
       await rejectsWith(() => updateIssue(db, scope(), as('dev'), bug.id, { title: 'Not yours' }), 'ROLE_NOT_ALLOWED')
     })
 
@@ -302,7 +304,7 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       await rejectsWith(() => updateIssue(db, scope(), as('pm'), task.id, { status: 'draft' }), 'ISSUE_STATUS_NOT_ALLOWED')
       const epic = await createIssue(db, scope(), as('pm'), { type: 'epic', title: 'E' })
       await rejectsWith(() => updateIssue(db, scope(), as('pm'), epic.id, { status: 'done' }), 'ISSUE_STATUS_NOT_ALLOWED')
-      expect((await updateIssue(db, scope(), as('pm'), task.id, { status: 'in_review' })).status).toBe('in_review')
+      expect((await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_review' })).status).toBe('in_review')
     })
 
     test('a story is Ready only with acceptance criteria and an approved design', async () => {
@@ -351,27 +353,30 @@ describe.skipIf(!databaseEnabled)('issues service', () => {
       expect((await updateIssue(db, scope(), as('qa'), story.id, { status: 'done' })).status).toBe('done')
     })
 
-    test('a task is moved by its assignee, a matching role, or the PM or tech lead', async () => {
-      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Mine', assigneeId: people.dev })
+    test('a task is moved by its assignee or the tech lead', async () => {
+      const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Mine' })
+      await updateIssue(db, scope(), as('lead'), task.id, { assigneeId: people.dev })
       await updateIssue(db, scope(), as('dev'), task.id, { status: 'in_progress' })
       await rejectsWith(() => updateIssue(db, scope(), as('plain'), task.id, { status: 'done' }), 'ROLE_NOT_ALLOWED')
+      await rejectsWith(() => updateIssue(db, scope(), as('pm'), task.id, { status: 'in_review' }), 'ROLE_NOT_ALLOWED')
       await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_review' })
     })
 
     test('a status change leaves an event, and changing nothing leaves none', async () => {
       const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Events' })
-      await updateIssue(db, scope(), as('pm'), task.id, { status: 'in_progress' })
-      await updateIssue(db, scope(), as('pm'), task.id, { status: 'in_progress' })
+      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress' })
+      await updateIssue(db, scope(), as('lead'), task.id, { status: 'in_progress' })
       await updateIssue(db, scope(), as('pm'), task.id, { title: 'Events 2' })
       const events = await db`SELECT from_status, to_status FROM issue_status_events WHERE issue_id = ${task.id}`
       expect(events).toEqual([{ from_status: 'todo', to_status: 'in_progress' }])
     })
 
-    test('an AI agent cannot accept a story, and moves only a sub-task assigned to its owner unless workspace owner', async () => {
+    test('an AI agent cannot accept a story, and moves only what its owner may move', async () => {
       const story = await readyStory()
       await rejectsWith(() => updateIssue(db, scope(), agent('pm'), story.id, { status: 'done' }), 'ISSUE_AGENT_FORBIDDEN')
       const task = await createIssue(db, scope(), as('pm'), { type: 'task', title: 'Not a sub-task' })
-      await rejectsWith(() => updateIssue(db, scope(), agent('pm'), task.id, { status: 'in_progress' }), 'ISSUE_AGENT_FORBIDDEN')
+      // A task follows the same rules for an agent as for its owner.
+      await rejectsWith(() => updateIssue(db, scope(), agent('pm'), task.id, { status: 'in_progress' }), 'ROLE_NOT_ALLOWED')
       const own = await createIssue(db, scope(), as('lead'), { type: 'subtask', title: 'Own', parentId: story.id, role: 'backend', assigneeId: people.pm })
       expect((await updateIssue(db, scope(), agent('pm'), own.id, { status: 'in_progress' })).status).toBe('in_progress')
       const foreign = await createIssue(db, scope(), as('lead'), { type: 'subtask', title: 'Foreign', parentId: story.id, role: 'backend', assigneeId: people.dev })

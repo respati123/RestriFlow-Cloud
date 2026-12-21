@@ -133,8 +133,8 @@ export async function updateIssueFields(db: SQL, projectId: string, id: string, 
   await db`UPDATE issues SET ${db(row)}, updated_at = now() WHERE project_id = ${projectId} AND id = ${id}`
 }
 
-export async function listChildren(db: SQL, parentId: string): Promise<Array<{ id: string; type: IssueType; status: string | null; assigneeId: string | null; role: string | null }>> {
-  return db`SELECT id, type, status, assignee_id AS "assigneeId", role FROM issues WHERE parent_id = ${parentId}`
+export async function listChildren(db: SQL, parentId: string): Promise<Array<{ id: string; key: string; type: IssueType; status: string | null; assigneeId: string | null; role: string | null }>> {
+  return db`SELECT i.id, p.key || '-' || i.number AS key, i.type, i.status, i.assignee_id AS "assigneeId", i.role FROM issues i JOIN projects p ON p.id = i.project_id WHERE i.parent_id = ${parentId}`
 }
 
 export async function insertStatusEvent(
@@ -222,8 +222,9 @@ export async function insertLinkRow(db: SQL, input: { id: string; fromId: string
   await db`INSERT INTO issue_links (id, from_id, to_id, kind, created_by) VALUES (${input.id}, ${input.fromId}, ${input.toId}, ${input.kind}, ${input.createdBy}) ON CONFLICT (from_id, to_id, kind) DO NOTHING`
 }
 
-export async function findLinkRow(db: SQL, issueId: string, linkId: string): Promise<{ id: string } | undefined> {
-  const [row] = await db`SELECT id FROM issue_links WHERE id = ${linkId} AND (from_id = ${issueId} OR to_id = ${issueId})`
+export async function findLinkRow(db: SQL, issueId: string, linkId: string): Promise<{ id: string; kind: string; to_type: string } | undefined> {
+  const [row] = await db`SELECT l.id, l.kind, i.type AS to_type FROM issue_links l JOIN issues i ON i.id = l.to_id
+    WHERE l.id = ${linkId} AND (l.from_id = ${issueId} OR l.to_id = ${issueId})`
   return row
 }
 

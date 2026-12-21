@@ -42,6 +42,7 @@ import {
   readMcpRelease,
   readMcpSprintBurndown,
   readMcpSprintReport,
+  readMcpMyWork,
   readMcpTicket,
   readMcpVelocityReport,
   reviseMcpEpicDocument,
@@ -54,13 +55,10 @@ import {
   writeMcpCriterionTestCase,
   approveMcpEpicDocument,
   approveMcpEpicUiDesign,
-  approveMcpTicket,
   attachMcpEpicUiDesign,
-  clearMcpReadinessOverride,
   discardMcpEpicDocument,
   deleteMcpEpicDocuments,
   deleteMcpIssues,
-  overrideMcpReadiness,
   publishMcpIssue,
   archiveMcpRelease,
   generateMcpReleaseNotes,
@@ -136,9 +134,6 @@ const MCP_WRITES: Partial<Record<McpTool, { scope: PlanningScope; target: (args:
   epic_document_delete: { scope: 'documents', target: () => ({ kind: 'managers' }) },
   issue_delete: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   epic_ui_design_approve: { scope: 'items', target: () => ({ kind: 'everyone' }) },
-  ticket_approve: { scope: 'items', target: () => ({ kind: 'everyone' }) },
-  ticket_readiness_override: { scope: 'items', target: () => ({ kind: 'everyone' }) },
-  ticket_readiness_override_clear: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   issue_publish: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   release_reopen: { scope: 'items', target: () => ({ kind: 'everyone' }) },
   release_archive: { scope: 'items', target: () => ({ kind: 'everyone' }) },
@@ -203,7 +198,7 @@ const REPLAYABLE = new Set<McpTool>([
 ])
 // story_write_details replaces the Definition of Done. Setting a status or a done flag twice changes nothing more.
 const DESTRUCTIVE = new Set<McpTool>(['story_write_details', 'product_flow_delete', 'release_delete', 'epic_document_discard', 'kit_item_delete', 'api_branch_delete', 'issue_delete', 'epic_document_delete'])
-const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish'])
+const IDEMPOTENT = new Set<McpTool>(['subtask_update_status', 'checklist_set_done', 'checklist_delete', 'story_write_details', 'notifications_mark_read', 'acceptance_criterion_update', 'acceptance_criterion_map', 'ticket_update', 'issue_update', 'ticket_plan_save', 'epic_ui_design_approve', 'issue_publish'])
 
 type RpcRequest = { id?: string | number | null; method?: string; params?: unknown }
 type Args = Record<string, unknown>
@@ -294,7 +289,7 @@ const tools: Record<McpTool, ToolDefinition> = {
     (db, p, a) => draftMcpIssue(db, p, a.workspaceId, a),
   ),
   issue_comment: inWorkspace('Comment on an issue', { issueId: text, body: commentBody, parentId, clientRequestId }, ['issueId', 'body'], 'Comment on an issue you may read, or answer a comment on it. Write @handle to mention a member.', (db, p, a) => commentMcpIssue(db, p, a.workspaceId, a.issueId, { body: a.body, parentId: a.parentId })),
-  subtask_update_status: inWorkspace('Move my sub-task', { subtaskId: text, status: { type: 'string', enum: ['todo', 'in_progress', 'in_review', 'done'] } }, ['subtaskId', 'status'], 'Change the status of a sub-task assigned to this member. Refused while the parent ticket is not ready. Read ticket_read first. The first sub-task to start moves its Ready story or To Do ticket to In Progress.', (db, p, a) => updateMcpSubtaskStatus(db, p, a.workspaceId, a.subtaskId, a.status)),
+  subtask_update_status: inWorkspace('Move my sub-task', { subtaskId: text, status: { type: 'string', enum: ['todo', 'in_progress', 'in_review', 'done'] } }, ['subtaskId', 'status'], 'Change the status of a sub-task assigned to this member. Refused while the parent ticket is not ready. Read ticket_read first. The first sub-task to start moves its Ready story or To Do ticket to In Progress. Move a ticket or bug itself with issue_update.', (db, p, a) => updateMcpSubtaskStatus(db, p, a.workspaceId, a.subtaskId, a.status)),
   checklist_set_done: inWorkspace('Tick a checklist line', { issueId: text, itemId: text, done: { type: 'boolean' } }, ['issueId', 'itemId', 'done'], 'Tick or untick one line of the checklist of an issue assigned to this member.', (db, p, a) => setMcpChecklistItemDone(db, p, a.workspaceId, a.issueId, a.itemId, a.done)),
   checklist_add: inWorkspace('Add a checklist line', { issueId: text, title: text, clientRequestId }, ['issueId', 'title'], 'Add one line to the checklist of an issue assigned to this member. Read the checklist with issue_read, and tick a line with checklist_set_done.', (db, p, a) => addMcpChecklistItem(db, p, a.workspaceId, a.issueId, a.title)),
   workspaces_list: { title: 'List workspaces', description: 'List the workspaces this member belongs to. Every other tool needs one of these ids.', properties: {}, required: [], run: (db, p) => listMcpWorkspaces(db, p) },
@@ -526,7 +521,7 @@ const tools: Record<McpTool, ToolDefinition> = {
     'Revise a spec, design or contract',
     { epicId: text, documentId: text, expectedVersion: { type: 'integer', minimum: 1, description: 'The version you read. A newer one is a conflict: read again.' }, title: text, sections: { type: 'object', additionalProperties: { type: 'string' } } },
     ['epicId', 'documentId', 'expectedVersion', 'sections'],
-    'Save a new version of an epic document with all its sections. It goes back to draft and needs approval again. A design revised after a new spec is approved catches up with it.',
+    'Save a new version of an epic document with all its sections. It goes back to draft and needs approval again. A design revised after a new spec is approved catches up with it. A new version of a published contract is published at once, so revise it only when the person you work for asked for the change.',
     (db, p, a) => reviseMcpEpicDocument(db, p, a.workspaceId, a),
   ),
   acceptance_criteria_list: inWorkspace('Read acceptance criteria', { epicId: text }, ['epicId'], 'Read the acceptance criteria of an epic as Given / When / Then, with their number, status, design mapping, coverage, the tickets and test cases that point at each, and the work flagged by struck criteria.', (db, p, a) => listMcpCriteria(db, p, a.workspaceId, a.epicId)),
@@ -589,8 +584,9 @@ const tools: Record<McpTool, ToolDefinition> = {
     'Add a positive or negative test case that checks one active acceptance criterion of an epic (QA, PM or tech lead). A ticket is Ready only when each criterion it delivers has a test case and at least one of them is negative.',
     (db, p, a) => writeMcpCriterionTestCase(db, p, a.workspaceId, a),
   ),
+  my_work: inWorkspace('What waits for me', {}, [], 'Call this first in a session. Lists what is this member\'s turn by the roles they hold: what to publish, write, assign, review, test or start, with the code of each and why one cannot start yet, plus the unread notification count. Work only on what is listed or on what the person asks for.', (db, p, a) => readMcpMyWork(db, p, a.workspaceId)),
   ticket_read: inWorkspace('Read a ticket', { ticketId: { type: 'string', description: 'The ticket code such as AUTH-001-BE-2, the key, or the id.' } }, ['ticketId'], 'Read a ticket with everything needed to start: its fields, readiness, the acceptance criteria it delivers, its sub-tasks, and the contract of its epic. Work only inside scope and codeTouch. Never change what outOfScope names. Write every requiredTests case.', (db, p, a) => readMcpTicket(db, p, a.workspaceId, a.ticketId)),
-  ticket_readiness: inWorkspace('Check a ticket against the Definition of Ready', { ticketId: text }, ['ticketId'], 'Check a ticket against the eleven items of the Definition of Ready. Returns ready, each failing item with its rule and reason, and canStart with the start fields still missing (startMissing).', (db, p, a) => readMcpReadiness(db, p, a.workspaceId, a.ticketId)),
+  ticket_readiness: inWorkspace('Check a ticket against the Definition of Ready', { ticketId: text }, ['ticketId'], 'Check a ticket against the Definition of Ready: role and goal, linked criteria, published spec, published contract when it calls the API, no dependency cycle, and an assignee. Returns ready, each failing item with its rule and reason, and canStart with the start fields still missing (startMissing).', (db, p, a) => readMcpReadiness(db, p, a.workspaceId, a.ticketId)),
   ticket_draft: inWorkspace(
     'Draft a ticket',
     {
@@ -604,7 +600,7 @@ const tools: Record<McpTool, ToolDefinition> = {
       clientRequestId,
     },
     ['epicId', 'title', 'role'],
-    'Draft one ticket under an epic (PM or tech lead), following the ticket rules of planning_guide: the task, its ticket fields, the acceptance criteria it delivers, and what it depends on. Leave repo, codeFollow and codeTouch to the engineer. The answer carries the ticket code and its readiness. A human tech lead approves it in the web app.',
+    'Draft one ticket under an epic (PM): the task, its role and goal, the acceptance criteria that are its definition of done, and what it depends on. A backend, frontend or mobile ticket that calls the API needs the published contract of the epic (TICKET_CONTRACT_MISSING); set usesApi false when it does not. The tech lead assigns it. Leave repo, codeFollow and codeTouch to the engineer. The answer carries the ticket code and its readiness.',
     (db, p, a) => draftMcpTicket(db, p, a.workspaceId, a),
   ),
   ticket_update: inWorkspace(
@@ -620,14 +616,14 @@ const tools: Record<McpTool, ToolDefinition> = {
       ...ticketProperties,
     },
     ['ticketId'],
-    'Update the issue details, ticket contract fields, criteria, schedule dates, or dependencies of a ticket (PM or tech lead). Fields left out keep their value. A change to what the ticket delivers takes the tech lead approval away. The answer carries its readiness.',
+    'Update the issue details, ticket fields, criteria, schedule dates, or dependencies of a ticket (PM). Only the tech lead sends assigneeId. Fields left out keep their value. The answer carries its readiness.',
     (db, p, a) => updateMcpTicket(db, p, a.workspaceId, a),
   ),
   ticket_plan_save: inWorkspace(
     'Name where the ticket work happens',
     { ticketId: text, repo: text, codeFollow: { type: 'string', description: 'An existing place in the code to follow as the example.' }, codeTouch: { type: 'string', description: 'The folders or modules this ticket changes.' } },
     ['ticketId'],
-    'As the engineer assigned to a ticket, name the repo, the code to follow, and the code you will touch before you start. Nothing else of the ticket changes, and the approval stays. subtask_update_status refuses with TICKET_PLAN_MISSING until these are filled.',
+    'As the engineer assigned to a ticket, name the repo, the code to follow, and the code you will touch before you start. Nothing else of the ticket changes. Starting the ticket or a sub-task of it is refused with TICKET_PLAN_MISSING until these are filled.',
     (db, p, a) => saveMcpTicketPlan(db, p, a.workspaceId, a),
   ),
   epic_ui_design_attach: inWorkspace(
@@ -638,17 +634,17 @@ const tools: Record<McpTool, ToolDefinition> = {
     (db, p, a) => attachMcpEpicUiDesign(db, p, a.workspaceId, a),
   ),
   epic_document_approve: inWorkspace(
-    'Approve a spec, design or contract',
+    'Publish a spec, design or contract',
     { epicId: text, documentId: text },
     ['epicId', 'documentId'],
-    'Approve the current draft of an epic document: the spec as PM, the design or contract as tech lead. Approve only when the person you work for told you to in this session; never approve your own draft on your own. A spec needs one active acceptance criterion; a design or contract waits for its approved, current source (EPIC_DOCUMENT_BLOCKED).',
+    'Publish the current draft of an epic document: the spec as PM, the design as tech lead, the API contract as backend. Publish only when the person you work for told you to in this session. A spec needs one active acceptance criterion; a design or contract waits for the published, current spec (EPIC_DOCUMENT_BLOCKED).',
     (db, p, a) => approveMcpEpicDocument(db, p, a.workspaceId, a),
   ),
   epic_document_discard: inWorkspace(
     'Discard a draft spec, design or contract',
     { epicId: text, documentId: text },
     ['epicId', 'documentId'],
-    'Discard a draft epic document that should not go on (its owner: PM for the spec, tech lead for the design and contract). It cannot be approved afterwards, and a new draft of the same kind may be written.',
+    'Discard a draft epic document that should not go on (its owner: PM for the spec, tech lead for the design, backend for the contract). It cannot be published afterwards, and a new draft of the same kind may be written.',
     (db, p, a) => discardMcpEpicDocument(db, p, a.workspaceId, a),
   ),
   issue_delete: inWorkspace(
@@ -679,26 +675,11 @@ const tools: Record<McpTool, ToolDefinition> = {
     'As the PM, approve the screens attached to an epic, when the person you work for told you to. Needs at least one screen. This opens the frontend and mobile tickets.',
     (db, p, a) => approveMcpEpicUiDesign(db, p, a.workspaceId, a.epicId),
   ),
-  ticket_approve: inWorkspace(
-    'Approve a ticket',
-    { ticketId: text },
-    ['ticketId'],
-    'As the tech lead, approve a ticket (readiness item 11) when the person you work for told you to. A later change to what it delivers takes the approval away. The answer carries its readiness.',
-    (db, p, a) => approveMcpTicket(db, p, a.workspaceId, a.ticketId),
-  ),
-  ticket_readiness_override: inWorkspace(
-    'Let a ticket start before it is Ready',
-    { ticketId: text, reason: { type: 'string', description: 'Why it may start anyway, up to 500 characters. Shown to the team.' } },
-    ['ticketId', 'reason'],
-    'As the tech lead, let a ticket enter a sprint before every readiness item passes, with a reason, when the person you work for decided it. The override drops on its own once the ticket is Ready.',
-    (db, p, a) => overrideMcpReadiness(db, p, a.workspaceId, a),
-  ),
-  ticket_readiness_override_clear: inWorkspace('Remove a readiness override', { ticketId: text }, ['ticketId'], 'As the tech lead, remove the readiness override of a ticket.', (db, p, a) => clearMcpReadinessOverride(db, p, a.workspaceId, a.ticketId)),
   issue_publish: inWorkspace(
     'Publish a draft issue',
     { issueId: text },
     ['issueId'],
-    'As the PM or tech lead, make a draft epic, story, ticket or bug visible to the whole project. Publishing again changes nothing.',
+    'As the PM or tech lead, make a draft epic, story or ticket visible to the whole project. A bug is visible from the start. Publishing again changes nothing.',
     (db, p, a) => publishMcpIssue(db, p, a.workspaceId, a.issueId),
   ),
   epic_ui_designs_read: inWorkspace('Read the UI design of an epic', { epicId: text }, ['epicId'], 'Read the screens of the UI design of an epic, whether the PM approved them, and whether they are stale because the spec was approved again.', (db, p, a) => readMcpEpicUiDesigns(db, p, a.workspaceId, a.epicId)),
@@ -799,6 +780,7 @@ const tools: Record<McpTool, ToolDefinition> = {
       description: text,
       acceptanceCriteria: text,
       points: { type: ['integer', 'null'], enum: [1, 2, 3, 5, 8, 13, null] },
+      status: { type: 'string', enum: ['todo', 'in_progress', 'in_review', 'done'], description: 'For a ticket or bug: the assignee moves it up to in_review, the tech lead to done, and QA sends a bug back to todo.' },
       priority: { type: 'string', enum: ['low', 'medium', 'high', 'urgent'] },
       parentId: { type: ['string', 'null'] },
       assigneeId: { type: ['string', 'null'] },
@@ -807,7 +789,7 @@ const tools: Record<McpTool, ToolDefinition> = {
       dueDate: { type: ['string', 'null'], description: 'Due date on the timeline (YYYY-MM-DD) or null to clear.' },
     },
     ['issueId'],
-    'Update editable fields of an issue (including timeline startDate and dueDate, assignee, priority, or points). Status changes stay on subtask_update_status; featurePrefix stays human-only.',
+    'Update an issue: the status of a ticket or bug, its assignee (tech lead, or QA for a bug), or its content (PM). Move a sub-task with subtask_update_status; featurePrefix stays human-only. An agent start of a ticket needs it Ready and planned (TICKET_NOT_READY, TICKET_PLAN_MISSING).',
     (db, p, a) => updateMcpIssue(db, p, a.workspaceId, a),
   ),
   checklist_delete: inWorkspace('Delete a checklist line', { issueId: text, itemId: text }, ['issueId', 'itemId'], 'Remove one line from the checklist of an issue assigned to this member.', (db, p, a) => deleteMcpChecklistItem(db, p, a.workspaceId, a.issueId, a.itemId)),

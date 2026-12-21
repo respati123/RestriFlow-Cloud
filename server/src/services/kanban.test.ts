@@ -118,7 +118,7 @@ describe.skipIf(!databaseEnabled)('kanban mode', () => {
         return issue
       }
       const [t1, t2, t3, t4, t5] = [await make('t1'), await make('t2'), await make('t3'), await make('t4'), await make('t5')]
-      const move = (id: string, status: string) => updateIssue(world.db, scope, pm(), id, { status })
+      const move = (id: string, status: string) => updateIssue(world.db, scope, world.as('lead'), id, { status })
       await move(t1.id, 'in_progress')
       await move(t2.id, 'in_review')
       await move(t5.id, 'in_review')

@@ -111,6 +111,7 @@ export const errorDefinitions = {
   SPRINT_RUNNING: { status: 409 },
   SPRINT_ITEM_NOT_READY: { status: 409 },
   TICKET_NOT_READY: { status: 409 },
+  TICKET_CONTRACT_MISSING: { status: 409 },
   TICKET_PLAN_MISSING: { status: 409 },
   PROJECT_KEY_TAKEN: { status: 409 },
   SPRINT_NOT_AVAILABLE: { status: 409 },
