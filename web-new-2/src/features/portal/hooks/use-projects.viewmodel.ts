@@ -16,6 +16,7 @@ import type {
   IssuePriority,
   IssueStatus,
   IssueType,
+  LinkKind,
   Page,
   ProjectDiscipline,
   ProjectMode,
@@ -781,6 +782,78 @@ export function useProjectsViewModel(input: {
     staleTime: 10000,
   })
 
+  // What the open ticket shows around its own fields.
+  const openIssueId = selectedIssue?.id ?? ''
+  const parentId = selectedIssue && selectedIssue.type !== 'epic' ? selectedIssue.parentId : null
+  const openEpicId = parentId && epicList.some((epic) => epic.id === parentId) ? parentId : ''
+
+  const selectedIssueCriteria = useQuery({
+    queryKey: portalKeys.issueCriteria(workspaceId, projectId, openIssueId),
+    queryFn: () => projectService.issueCriteria(workspaceId, projectId, openIssueId),
+    enabled: projectEnabled && !!openEpicId,
+    staleTime: 15000,
+  })
+
+  const selectedIssueLinks = useQuery({
+    queryKey: portalKeys.issueLinks(workspaceId, projectId, openIssueId),
+    queryFn: () => projectService.issueLinks(workspaceId, projectId, openIssueId),
+    enabled: projectEnabled && !!selectedIssue && selectedIssue.type !== 'epic',
+    staleTime: 10000,
+  })
+
+  const selectedTicketFlows = useQuery({
+    queryKey: portalKeys.ticketFlows(workspaceId, projectId, openIssueId),
+    queryFn: () => projectService.ticketFlows(workspaceId, projectId, openIssueId),
+    enabled: projectEnabled && selectedIssue?.type === 'task',
+    staleTime: 15000,
+  })
+
+  const parentEpicDocuments = useQuery({
+    queryKey: portalKeys.epicDocuments(workspaceId, projectId, openEpicId),
+    queryFn: () => projectService.epicDocuments(workspaceId, projectId, openEpicId),
+    enabled: projectEnabled && !!openEpicId,
+    staleTime: 15000,
+  })
+
+  const parentEpicUiDesigns = useQuery({
+    queryKey: portalKeys.epicUiDesigns(workspaceId, projectId, openEpicId),
+    queryFn: () => projectService.epicUiDesigns(workspaceId, projectId, openEpicId),
+    enabled: projectEnabled && !!openEpicId,
+    staleTime: 15000,
+  })
+
+  // The server's rules for who works on an issue, so the panel only offers what it will accept.
+  const isMine = !!currentUserId && selectedIssue?.assigneeId === currentUserId
+  const inRole = !!selectedIssue?.role && (myDisciplines as string[]).includes(selectedIssue.role)
+  const canLinkSelected =
+    !isViewer &&
+    !!selectedIssue &&
+    selectedIssue.type !== 'epic' &&
+    (isApprover ||
+      isMine ||
+      (selectedIssue.type === 'subtask' && inRole) ||
+      (selectedIssue.type === 'bug' && selectedIssue.createdBy === currentUserId))
+  const canAddSubtask =
+    !isViewer && ((selectedIssue?.type === 'task' && (isApprover || isMine || inRole)) || (selectedIssue?.type === 'bug' && isTechLead))
+
+  const addSubtask = useMutation({
+    meta: { success: 'toast.issueCreated' },
+    mutationFn: ({ parent, title }: { parent: Issue; title: string }) =>
+      projectService.createIssue(workspaceId, projectId, { type: 'subtask', parentId: parent.id, title, role: parent.role }),
+    onSuccess: invalidateProjectData,
+  })
+
+  const addIssueLink = useMutation({
+    mutationFn: ({ ref, toId, kind }: { ref: string; toId: string; kind: LinkKind }) =>
+      projectService.addIssueLink(workspaceId, projectId, ref, toId, kind),
+    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: portalKeys.issueLinks(workspaceId, projectId, variables.ref) }),
+  })
+
+  const removeIssueLink = useMutation({
+    mutationFn: ({ ref, linkId }: { ref: string; linkId: string }) => projectService.removeIssueLink(workspaceId, projectId, ref, linkId),
+    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: portalKeys.issueLinks(workspaceId, projectId, variables.ref) }),
+  })
+
   const ticketMutationDone = async (ref: string) => {
     await invalidateProjectData()
     await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, ref) })
@@ -955,6 +1028,16 @@ export function useProjectsViewModel(input: {
     workspaceId,
     currentUserId,
     canEdit,
+    selectedIssueCriteria,
+    selectedIssueLinks,
+    selectedTicketFlows,
+    parentEpicDocuments,
+    parentEpicUiDesigns,
+    canLinkSelected,
+    canAddSubtask,
+    addSubtask,
+    addIssueLink,
+    removeIssueLink,
     isOwner,
     isPm,
     isTechLead,

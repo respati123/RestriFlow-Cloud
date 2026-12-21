@@ -562,6 +562,24 @@ export interface Ticket {
   readiness: Readiness
 }
 
+export type LinkKind = 'blocks' | 'relates' | 'found_in'
+
+export interface IssueLink {
+  id: string
+  kind: LinkKind
+  // out: this issue makes the link. in: the other issue points at this one.
+  direction: 'out' | 'in'
+  issueId: string
+  issueKey: string
+  issueTitle: string
+}
+
+export interface TicketFlow {
+  id: string
+  name: string
+  version: number
+}
+
 export interface EpicTicket extends Ticket {
   dependsOn: string[]
 }
