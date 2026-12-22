@@ -130,14 +130,19 @@ describe.skipIf(!databaseEnabled)('planning read access by work role', () => {
     }
   })
 
-  test('a member reads the discussion of a published story, but only participants write in it', async () => {
+  test('every member writes in the discussion of a published epic or story, but a viewer only reads', async () => {
     const w = await workspace('access-comments')
     const frontend = await member(w.owner, w.workspaceId, 'comments-frontend', 'frontend')
-    await http.call('POST', `/api/workspaces/${w.workspaceId}/planning/story/${w.storyId}/comments`, { token: w.owner.token, body: { body: 'Scope is fixed.' } })
+    const viewer = await http.signUp('comments-viewer')
+    await http.inviteAndAccept(w.owner, w.workspaceId, viewer, 'viewer')
+    const path = (kind: string, id: string) => `/api/workspaces/${w.workspaceId}/planning/${kind}/${id}/comments`
+    await http.call('POST', path('story', w.storyId), { token: w.owner.token, body: { body: 'Scope is fixed.' } })
 
     expect((await read(frontend, w.workspaceId, `/story/${w.storyId}/comments`)).status).toBe(200)
-    const write = await http.call('POST', `/api/workspaces/${w.workspaceId}/planning/story/${w.storyId}/comments`, { token: frontend.token, body: { body: 'Hi' } })
-    expect(write.status).toBe(403)
+    expect((await http.call('POST', path('story', w.storyId), { token: frontend.token, body: { body: 'Hi' } })).status).toBe(201)
+    expect((await http.call('POST', path('epic', w.epicId), { token: frontend.token, body: { body: 'Question' } })).status).toBe(201)
+    expect((await read(viewer, w.workspaceId, `/story/${w.storyId}/comments`)).status).toBe(200)
+    expect((await http.call('POST', path('story', w.storyId), { token: viewer.token, body: { body: 'Hi' } })).status).toBe(403)
   })
 
   test('agents follow the same rules: backend lists documents, every key lists published work', async () => {
@@ -149,11 +154,10 @@ describe.skipIf(!databaseEnabled)('planning read access by work role', () => {
     const tool = (key: string, name: string, args: Record<string, unknown> = {}) => http.mcp(key, 'tools/call', { name, arguments: { workspaceId: w.workspaceId, ...args } })
 
     const docs = toolResult(await tool(backendKey, 'documents_list'))
-    // Every key reads every document now (see models/mcp.ts), so the PRD under review is listed too.
-    expect((docs.value as Doc[]).map((doc) => doc.id).sort()).toEqual([w.brdId, w.prdId, w.reviewPrdId].sort())
+    expect((docs.value as Doc[]).map((doc) => doc.id).sort()).toEqual([w.brdId, w.prdId].sort())
     expect(toolResult(await tool(backendKey, 'documents_read', { documentId: w.prdId })).value).toMatchObject({ id: w.prdId, content: 'Product' })
-    expect(toolResult(await tool(backendKey, 'documents_read', { documentId: w.reviewPrdId })).isError).toBe(false)
-    expect(toolResult(await tool(designerKey, 'documents_list')).isError).toBe(false)
+    expect(toolResult(await tool(backendKey, 'documents_read', { documentId: w.reviewPrdId })).value).toMatchObject({ code: 'PLANNING_NOT_FOUND' })
+    expect(toolResult(await tool(designerKey, 'documents_list')).value).toEqual([])
 
     for (const key of [backendKey, designerKey]) {
       const listed = async (type: string) => toolResult(await tool(key, 'issues_list', { type })).value.issues as Item[]

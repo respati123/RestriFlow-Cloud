@@ -185,6 +185,40 @@ describe.skipIf(!databaseEnabled)('member MCP keys', () => {
     expect(toolResult(await call('issues_list', {})).isError).toBe(false)
   })
 
+  test('an agent holds PM rights only when its member is a PM, and still joins discussions', async () => {
+    const { owner, member: dev, workspaceId } = await team('dev-agent', ['backend'])
+    const brd = await http.call('POST', `/api/workspaces/${workspaceId}/planning/documents`, { token: owner.token, body: { kind: 'brd', title: 'BRD', content: 'Needs' } })
+    const brdId = (brd.json.data as { document: { id: string } }).document.id
+    const projects = await http.call('GET', `/api/workspaces/${workspaceId}/projects`, { token: owner.token })
+    const issues = `/api/workspaces/${workspaceId}/projects/${(projects.json.data as { projects: Array<{ id: string }> }).projects[0].id}/issues`
+    const published = async (body: Record<string, unknown>) => {
+      const id = ((await http.call('POST', issues, { token: owner.token, body })).json.data as { issue: { id: string } }).issue.id
+      await http.call('POST', `${issues}/${id}/publish`, { token: owner.token })
+      return id
+    }
+    const epicId = await published({ type: 'epic', title: 'Login', featurePrefix: 'AUTH' })
+    const taskId = await published({ type: 'task', title: 'Not assigned to the developer' })
+    const secret = await secretFor(dev)
+    await http.mcp(secret, 'tools/call', { name: 'planning_guide', arguments: {} })
+    const call = async (name: string, args: Record<string, unknown>) => toolResult(await http.mcp(secret, 'tools/call', { name, arguments: { workspaceId, ...args } }))
+
+    expect(await call('planning_draft_prd', { title: 'PRD', content: PRD_CONTENT, sourceDocumentId: brdId })).toMatchObject({ isError: true, value: { code: 'ROLE_NOT_ALLOWED' } })
+    expect(await call('planning_upload_brd', { title: 'BRD 2', content: 'Text' })).toMatchObject({ isError: true, value: { code: 'ROLE_NOT_ALLOWED' } })
+    expect((await call('issue_comment', { issueId: epicId, body: 'The contract needs a refresh token' })).isError).toBe(false)
+    expect((await call('issue_comment', { issueId: taskId, body: 'Which error code?' })).isError).toBe(false)
+  })
+
+  test('every tool that changes something waits for the guide', async () => {
+    const { member: pm, workspaceId } = await team('gate', ['pm'])
+    for (const name of ['api_folder_create', 'api_branch_enable', 'api_branch_create', 'api_branch_delete', 'api_changes_apply', 'api_branch_push', 'api_merge_apply', 'notifications_mark_read', 'kit_item_save', 'kit_item_delete']) {
+      // A key of its own for each tool, since a refusal counts as reading the guide.
+      const secret = await secretFor(pm)
+      const refused = toolResult(await http.mcp(secret, 'tools/call', { name, arguments: { workspaceId } }))
+      expect({ name, code: refused.value.code }).toEqual({ name, code: 'MCP_GUIDE_REQUIRED' })
+      await http.call('DELETE', `/api/me/mcp-keys/${((await http.call('GET', '/api/me/mcp-keys', { token: pm.token })).json.data as { keys: KeyView[] }).keys.find((key) => key.status === 'active')?.id}`, { token: pm.token })
+    }
+  })
+
   test('a PM uploads a BRD from markdown text after reading the guide', async () => {
     const { member: pm, workspaceId } = await team('brd', ['pm'])
     const secret = await secretFor(pm)

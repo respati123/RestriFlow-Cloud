@@ -203,7 +203,7 @@ export async function addCriterionTestCase(
   input: { title?: unknown; precondition?: unknown; steps?: unknown; expected?: unknown; kind?: unknown },
 ): Promise<AcceptanceCriterion> {
   const { epic, roles } = await loadEpic(db, scope, actor, epicRef)
-  if (!roles.isApprover && !roles.disciplines.includes('qa')) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isApprover && !holdsRole(roles, 'qa')) throw new AppError('ROLE_NOT_ALLOWED')
   const row = await criterionOf(db, epic.id, number)
   if (row.status === 'struck') throw new AppError('PLANNING_CONFLICT')
   const title = typeof input.title === 'string' ? input.title.trim() : ''

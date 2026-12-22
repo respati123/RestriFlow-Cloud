@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type WorkRoles, workRules } from './work-rules.utils'
 
 const rules = (roles: Partial<WorkRoles> = {}) =>
-  workRules({ userId: 'me', isPm: false, isTechLead: false, isQa: false, isBackend: false, ...roles })
+  workRules({ userId: 'me', isPm: false, isTechLead: false, isQa: false, isBackend: false, holds: () => false, ...roles })
 const mine = { type: 'task', status: 'todo', assigneeId: 'me' } as const
 
 describe('workRules', () => {
@@ -28,6 +28,22 @@ describe('workRules', () => {
 
   it('lets QA send a bug back', () => {
     expect(rules({ isQa: true }).statusOptions({ type: 'bug', status: 'done', assigneeId: 'other' })).toEqual(['todo', 'done'])
+  })
+
+  it('offers a story move only to the PM, the tech lead and QA, and done only to the PM and QA', () => {
+    const story = { type: 'story', status: 'in_qa', assigneeId: null } as const
+    expect(rules().statusOptions(story)).toEqual(['in_qa'])
+    expect(rules({ isTechLead: true }).statusOptions(story)).toEqual(['draft', 'in_design', 'ready', 'in_progress', 'in_qa'])
+    expect(rules({ isPm: true }).statusOptions(story)).toContain('done')
+    expect(rules({ isQa: true }).statusOptions(story)).toContain('done')
+  })
+
+  it('offers a sub-task move to its assignee, to the approvers and to members of its role', () => {
+    const step = { type: 'subtask', status: 'todo', assigneeId: 'other', role: 'backend' } as const
+    expect(rules().statusOptions(step)).toEqual(['todo'])
+    expect(rules({ holds: (role) => role === 'backend' }).statusOptions(step)).toContain('done')
+    expect(rules({ isTechLead: true }).statusOptions(step)).toContain('done')
+    expect(rules().statusOptions({ ...step, assigneeId: 'me' })).toContain('done')
   })
 
   it('keeps content to the PM, and QA for a bug', () => {

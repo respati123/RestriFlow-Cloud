@@ -2,6 +2,7 @@ import type { AppContext } from '@/context'
 import type { AuthUser, WorkspaceChangeReason } from '@/models/workspace'
 import { listMemberIds } from '@/repositories/memberships.repository'
 import { type ChangeSummary, maxChangeSummary } from '@/services/change-summary'
+import { type AudienceTarget, planningAudience } from '@/services/planning-audience'
 
 // The portal's own origin is compared as a whole (scheme, host, port), so a look-alike host is refused.
 export function isAllowedSyncOrigin(origin: string | null, publicWebUrl: string): boolean {
@@ -55,6 +56,12 @@ export function broadcastPlanningChange(ctx: AppContext, workspaceId: string, sc
     try { socket.send(event) }
     catch { ctx.syncSockets.delete(socket) }
   }
+}
+
+// The one way a project data write is announced, from the web routes and from the MCP tools alike: the part that changed
+// and what it touched, and the audience follows from that.
+export async function announcePlanningChange(ctx: AppContext, workspaceId: string, actorId: string, scope: PlanningScope, target: AudienceTarget) {
+  broadcastPlanningChange(ctx, workspaceId, scope, actorId, await planningAudience(ctx.db, workspaceId, target))
 }
 
 // changes lists the items the push changed, at most maxChangeSummary of them. changeTotal counts all of them.

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
+import { redactText } from '@/lib/redaction'
 import { AppError } from '@/lib/errors/app-error'
 import { isRecord } from '@/lib/validation'
 import { type CollectionRequest, isWorkRole, storyStage, type WorkRole } from '@/models/story'
@@ -49,7 +50,7 @@ async function storyOf(db: SQL, workspaceId: string, storyId: string) {
 // Artifacts and the Definition of Done are written by the PM or by a participant of the story.
 async function requireContributor(db: SQL, workspaceId: string, storyId: string, userId: string, via?: PlanningVia) {
   await getPlanningItem(db, workspaceId, storyId, userId, via)
-  if (await canManagePlanning(db, workspaceId, userId, via)) return
+  if (await canManagePlanning(db, workspaceId, userId)) return
   if (!(await isStoryParticipantAny(db, storyId, userId))) throw new AppError('ROLE_NOT_ALLOWED')
 }
 
@@ -69,7 +70,7 @@ export function collectionRequests(snapshot: unknown): Map<string, CollectionReq
 }
 
 export function contractPath(url: string): string {
-  return url.replace(/^\{\{[^}]+\}\}/, '').replace(/^https?:\/\/[^/]+/, '') || url
+  return redactText(url.replace(/^\{\{[^}]+\}\}/, '').replace(/^https?:\/\/[^/]+/, '') || url)
 }
 
 export async function getStoryDetails(db: SQL, workspaceId: string, storyId: string, userId: string, via?: PlanningVia) {
@@ -119,7 +120,7 @@ export async function getStoryDetails(db: SQL, workspaceId: string, storyId: str
 }
 
 export async function updateStoryDetails(db: SQL, workspaceId: string, storyId: string, userId: string, input: Record<string, unknown>, via?: PlanningVia) {
-  await requirePlanningPm(db, workspaceId, userId, via)
+  await requirePlanningPm(db, workspaceId, userId)
   await storyOf(db, workspaceId, storyId)
   const userStory = input.userStory === undefined ? undefined : isRecord(input.userStory) ? input.userStory : null
   if (userStory === null) throw new AppError('PLANNING_INPUT_INVALID')

@@ -28,8 +28,8 @@ import { handleSprintRoutes } from '@/routes/sprints'
 import { handleOidcRoutes } from '@/routes/oidc'
 import { handleAppRoutes } from '@/routes/app-integrations'
 import { handleDbdesignProxy } from '@/routes/dbdesign'
-import { broadcastPlanningChange, planningScopeOf } from '@/services/events'
-import { audienceFromAction, planningAudience } from '@/services/planning-audience'
+import { announcePlanningChange, planningScopeOf } from '@/services/events'
+import { audienceFromAction } from '@/services/planning-audience'
 import { handleAdminWorkspaceRoutes } from '@/routes/admin-workspaces'
 import { handleMcpCatalogRoutes } from '@/routes/mcp-catalog'
 import { handleAdminUserRoutes } from '@/routes/admin-users'
@@ -144,6 +144,6 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
 async function announcePlanningWrite(ctx: AppContext, method: string, workspaceId: string, action: string, actorId: string, response: Response): Promise<Response> {
   const scope = planningScopeOf(action)
   const target = audienceFromAction(action)
-  if (method !== 'GET' && response.ok && scope && target) broadcastPlanningChange(ctx, workspaceId, scope, actorId, await planningAudience(ctx.db, workspaceId, target))
+  if (method !== 'GET' && response.ok && scope && target) await announcePlanningChange(ctx, workspaceId, actorId, scope, target)
   return response
 }

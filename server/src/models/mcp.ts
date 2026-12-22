@@ -145,7 +145,7 @@ export const MCP_TOOLS = [
 ] as const
 export type McpTool = (typeof MCP_TOOLS)[number]
 
-// Tools that only read. A viewer of a workspace may call these there and nothing else.
+// Tools that only read. Every other tool waits until the agent has read the planning guide.
 export const MCP_READ_TOOLS: readonly McpTool[] = [
   'workspaces_list',
   'api_branch_list',
@@ -191,13 +191,22 @@ export const MCP_READ_TOOLS: readonly McpTool[] = [
   'knowledge_read',
   'knowledge_export',
   'knowledge_history',
+  'epic_ui_designs_read',
+  'admin_users_list',
+  'admin_user_invites_list',
+  'admin_roles_list',
+  'admin_workspaces_list',
+  'admin_mcp_keys_list',
+  'sessions_list',
+  'apps_list',
+  'app_projects_available',
 ]
 
 export function isReadTool(tool: McpTool): boolean {
   return MCP_READ_TOOLS.includes(tool)
 }
 
-// Tools that act on planning drafts. A key holding any of them works on planning as a PM would.
+// Tools that act on planning drafts.
 export const PLANNING_TOOLS: readonly McpTool[] = ['planning_list', 'planning_draft_prd', 'planning_draft_item', 'planning_draft_task', 'planning_comment']
 
 const memberTools: McpTool[] = [

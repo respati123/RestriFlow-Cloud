@@ -98,6 +98,49 @@ describe('writing secrets', () => {
     expect(updated.headers[0].value).toBe('{{apiKey}}')
   })
 
+  const createWith = (extra: Record<string, unknown>) => [
+    { action: 'create_request' as const, parentId: 'f1', request: { name: 'A', method: 'POST', url: '/a', body: '', ...extra } },
+  ]
+  const responses = [{ id: 'a', statusCode: '200', description: '', content: [{ id: 'c', mediaType: 'application/json', schema: '', example: '{"accessToken":"abc123"}' }] }]
+
+  test('a literal secret in a response example or a URL is refused', () => {
+    for (const extra of [{ responses }, { url: 'https://admin:abc123@example.test/x' }]) {
+      expectCode(() => applyApiOperations(collection([folder('f1')]), createWith(extra)), 'BRANCH_SECRET_NOT_ALLOWED')
+    }
+  })
+
+  test('a change accepted before is applied again as it is', () => {
+    const next = applyApiOperations(collection([folder('f1')]), createWith({ responses, url: '/a?token=abc123' }), 'change-1', true)
+    expect(JSON.stringify(next)).toContain('token=abc123')
+  })
+
+  test('a basic auth that reads as the marker keeps the stored user and password', () => {
+    const stored = request('r1', { auth: { type: 'basic', username: 'ana', password: '{{password}}' } })
+    const next = applyApiOperations([folder(key, [stored])], [{ action: 'update_request', requestId: 'r1', patch: { auth: { type: 'basic', username: redactedMarker, password: redactedMarker } } }])
+    const updated = (next[0] as { children: TreeNode[] }).children[0] as TreeNode & { auth: { username: string; password: string } }
+    expect(updated.auth).toMatchObject({ username: 'ana', password: '{{password}}' })
+  })
+
+  const referer = { id: 'h1', name: 'Referer', value: '/x?token=abc123', enabled: true }
+  const patchHeaders = (value: string) => [{ action: 'update_request' as const, requestId: 'r1', patch: { headers: [{ ...referer, value }] } }]
+
+  test('a header under an ordinary name that is sent back hidden keeps the stored value', () => {
+    const next = applyApiOperations([folder(key, [request('r1', { headers: [referer] })])], patchHeaders(`/x?token=${redactedMarker}`))
+    expect(JSON.stringify(next)).toContain('/x?token=abc123')
+  })
+
+  test('a hidden value that was changed, and a literal under an ordinary name, are refused', () => {
+    for (const value of [`/y?token=${redactedMarker}`, '/y?token=abc999']) {
+      expectCode(() => applyApiOperations([folder(key, [request('r1', { headers: [referer] })])], patchHeaders(value)), 'BRANCH_SECRET_NOT_ALLOWED')
+    }
+  })
+
+  test('a deprecation reason cannot carry a literal secret or the marker', () => {
+    for (const reason of ['password: abc123', `password: ${redactedMarker}`]) {
+      expectCode(() => applyApiOperations([folder(key, [request('r1')])], [{ action: 'deprecate_request', requestId: 'r1', deprecated: true, reason }]), 'BRANCH_SECRET_NOT_ALLOWED')
+    }
+  })
+
   test('the marker in a body would overwrite the secret, so it is refused', () => {
     const stored = request('r1', { body: '{"token":"{{accessToken}}"}' })
     expectCode(

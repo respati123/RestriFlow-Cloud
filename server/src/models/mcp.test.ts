@@ -35,6 +35,14 @@ describe('read-only tools', () => {
   })
 })
 
+describe('which tools read', () => {
+  test('admin, account, app, and design lists are read-only', () => {
+    for (const tool of ['epic_ui_designs_read', 'admin_users_list', 'admin_user_invites_list', 'admin_roles_list', 'admin_workspaces_list', 'admin_mcp_keys_list', 'sessions_list', 'apps_list', 'app_projects_available'] as const) {
+      expect(isReadTool(tool)).toBe(true)
+    }
+  })
+})
+
 describe('tools that were removed', () => {
   test('projects_list, stories_read_participating, and planning_read_document are in no list and no role', () => {
     const gone = ['projects_list', 'stories_read_participating', 'planning_read_document']

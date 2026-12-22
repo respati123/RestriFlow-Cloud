@@ -96,7 +96,7 @@ export interface UpdateIssueInput {
 export const invalid = () => new AppError('ISSUE_INPUT_INVALID')
 export const isAgent = (actor: Actor) => Boolean(actor.agent || actor.apiKeyId)
 const isIssueType = (value: unknown): value is IssueType => (ISSUE_TYPES as readonly unknown[]).includes(value)
-const hasDiscipline = (roles: ProjectRoles, discipline: string | null) => discipline !== null && roles.disciplines.includes(discipline)
+const hasDiscipline = (roles: ProjectRoles, discipline: string | null) => discipline !== null && holdsRole(roles, discipline)
 
 function mayCreate(type: IssueType, roles: ProjectRoles, subtaskRole: string | null): boolean {
   if (roles.workspaceRole === 'viewer') return false

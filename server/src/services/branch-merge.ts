@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
-import { mergeTreeSnapshots } from '@shared/merge'
+import { mergeTreeSnapshots } from '@shared/desktop/lib/merge'
 import { AppError } from '@/lib/errors/app-error'
+import { redactText } from '@/lib/redaction'
 import type { AuthUser, Role, TreeNode } from '@/models/workspace'
 import { closeBranch, findBranch, lockBranch, setBranchHead, type BranchRecord } from '@/repositories/branches.repository'
 import { insertCommit } from '@/repositories/commits.repository'
@@ -24,7 +25,7 @@ const readerRoles: Role[] = ['owner', 'editor', 'viewer']
 
 function summarizeNode(node: TreeNode | null): NodeSummary | null {
   if (!node) return null
-  return node.kind === 'request' ? { name: node.name, kind: node.kind, method: node.method, url: node.url } : { name: node.name, kind: node.kind }
+  return node.kind === 'request' ? { name: node.name, kind: node.kind, method: node.method, url: redactText(node.url) } : { name: node.name, kind: node.kind }
 }
 
 // The choices the agent makes for conflicting requests. "branch" is the version being merged, "main" the one on main.

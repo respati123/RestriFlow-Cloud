@@ -5,7 +5,7 @@ import { decodeCursor } from '@/lib/pagination'
 import type { McpPrincipal, McpTool } from '@/models/mcp'
 import type { AuthUser } from '@/models/workspace'
 import { findUserById } from '@/repositories/users.repository'
-import { requireTool, requireWorkspace } from '@/services/mcp-access'
+import { requireTool } from '@/services/mcp-access'
 import { requireRole } from '@/services/access'
 import { assignUserRoles, createUserRole, cancelUserInvite, inviteUser, listUserInvitesForAdmin, listUserRoleMaster, listUsersForAdmin, removeUserRole, setAppAdminStatus } from '@/services/admin-users'
 import { listWorkspacesForAdmin } from '@/services/admin-workspaces'
@@ -52,21 +52,18 @@ function gated(principal: McpPrincipal, tool: McpTool) {
   requireTool(principal, tool)
 }
 
-export async function markMcpNotificationsRead(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
-  await requireWorkspace(db, principal, 'notifications_mark_all_read', workspaceId)
+export async function markMcpNotificationsRead(db: SQL, principal: McpPrincipal) {
   await readAllNotifications(db, principal.userId)
   return { markedAll: true }
 }
 
-export async function resolveMcpPlanningComment(db: SQL, principal: McpPrincipal, workspaceId: unknown, commentId: unknown) {
-  const id = await requireWorkspace(db, principal, 'planning_comment_resolve', workspaceId)
+export async function resolveMcpPlanningComment(db: SQL, principal: McpPrincipal, id: string, commentId: unknown) {
   if (typeof commentId !== 'string') throw new AppError('PLANNING_NOT_FOUND')
   await resolvePlanningComment(db, id, principal.userId, commentId)
   return { resolved: true, commentId }
 }
 
-export async function addMcpMember(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(ctx.db, principal, 'member_add', workspaceId)
+export async function addMcpMember(ctx: AppContext, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   await requireRole(ctx.db, id, principal.userId, ['owner'])
   if (typeof args.userId !== 'string' || args.userId.trim() === '') throw new AppError('MEMBER_INPUT_INVALID')
   const role = memberRole(args.role)
@@ -74,8 +71,7 @@ export async function addMcpMember(ctx: AppContext, principal: McpPrincipal, wor
   return { member: { userId: args.userId.trim(), role } }
 }
 
-export async function changeMcpMemberRole(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(ctx.db, principal, 'member_role_set', workspaceId)
+export async function changeMcpMemberRole(ctx: AppContext, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   await requireRole(ctx.db, id, principal.userId, ['owner'])
   if (typeof args.userId !== 'string') throw new AppError('MEMBER_INPUT_INVALID')
   const role = memberRole(args.role)
@@ -84,16 +80,14 @@ export async function changeMcpMemberRole(ctx: AppContext, principal: McpPrincip
 }
 
 // A member may remove themselves; removing someone else is the owner's.
-export async function removeMcpMember(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(ctx.db, principal, 'member_remove', workspaceId)
+export async function removeMcpMember(ctx: AppContext, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   if (typeof args.userId !== 'string') throw new AppError('MEMBER_INPUT_INVALID')
   const actorRole = await requireRole(ctx.db, id, principal.userId, ['owner', 'editor', 'viewer'])
   await removeMember(ctx, id, await actorOf(ctx.db, principal), actorRole, args.userId)
   return { removed: true, userId: args.userId }
 }
 
-export async function createMcpInvite(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(ctx.db, principal, 'invite_create', workspaceId)
+export async function createMcpInvite(ctx: AppContext, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   await requireRole(ctx.db, id, principal.userId, ['owner'])
   const role = INVITE_ROLES.includes(args.role as never) ? (args.role as 'editor' | 'viewer') : null
   if (!role) throw new AppError('INVITE_ROLE_INVALID')
@@ -101,8 +95,7 @@ export async function createMcpInvite(ctx: AppContext, principal: McpPrincipal, 
   return withoutSecrets(created)
 }
 
-export async function cancelMcpInvite(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, inviteId: unknown) {
-  const id = await requireWorkspace(ctx.db, principal, 'invite_cancel', workspaceId)
+export async function cancelMcpInvite(ctx: AppContext, principal: McpPrincipal, id: string, inviteId: unknown) {
   await requireRole(ctx.db, id, principal.userId, ['owner'])
   if (typeof inviteId !== 'string') throw new AppError('INVITE_INVALID')
   await cancelInvite(ctx, id, inviteId)

@@ -1,5 +1,5 @@
 import type { ApiNode } from '../models/portal.model'
-import { isSensitiveName, MASKED_VALUE, redactText } from './documentation-redaction'
+import { redactText, shownValue } from './documentation-redaction'
 import { requestBodyMode, visibleKeyValueRows } from './request-documentation.utils'
 
 type OpenApiSpec = {
@@ -50,7 +50,7 @@ function buildOperation(request: ApiNode, tag: string | null): Record<string, un
       in: 'path',
       required: true,
       ...(row.description ? { description: row.description } : {}),
-      schema: { type: 'string', ...(row.value ? { example: isSensitiveName(row.name) ? MASKED_VALUE : row.value } : {}) },
+      schema: { type: 'string', ...(row.value ? { example: shownValue(row.name, row.value) } : {}) },
     })
   }
   for (const row of visibleKeyValueRows(request.params, true)) {
@@ -58,7 +58,7 @@ function buildOperation(request: ApiNode, tag: string | null): Record<string, un
       name: row.name.trim(),
       in: 'query',
       ...(row.description ? { description: row.description } : {}),
-      schema: { type: 'string', ...(row.value ? { example: isSensitiveName(row.name) ? MASKED_VALUE : row.value } : {}) },
+      schema: { type: 'string', ...(row.value ? { example: shownValue(row.name, row.value) } : {}) },
     })
   }
   for (const row of visibleKeyValueRows(request.headers, true)) {
@@ -66,7 +66,7 @@ function buildOperation(request: ApiNode, tag: string | null): Record<string, un
       name: row.name.trim(),
       in: 'header',
       ...(row.description ? { description: row.description } : {}),
-      schema: { type: 'string', ...(row.value ? { example: isSensitiveName(row.name) ? MASKED_VALUE : redactText(row.value) } : {}) },
+      schema: { type: 'string', ...(row.value ? { example: shownValue(row.name, row.value) } : {}) },
     })
   }
   if (parameters.length) operation.parameters = parameters
@@ -85,9 +85,7 @@ function buildOperation(request: ApiNode, tag: string | null): Record<string, un
           .filter((field) => field.enabled && field.name.trim())
           .map((field) => [
             field.name.trim(),
-            field.type === 'file'
-              ? { type: 'string', format: 'binary' }
-              : { type: 'string', example: isSensitiveName(field.name) ? MASKED_VALUE : field.value },
+            field.type === 'file' ? { type: 'string', format: 'binary' } : { type: 'string', example: shownValue(field.name, field.value) },
           ]),
       )
       operation.requestBody = {

@@ -7,7 +7,8 @@ import { loadConfig } from '@/config'
 import { createLogger } from '@/lib/logger'
 import { runMigrations } from '@/migrate'
 import { replaceMcpCatalog, type McpCatalogRow } from '@/repositories/mcp-catalog.repository'
-import { BLOCKED_APP_TOOLS, portalToolCatalog } from '@/routes/mcp'
+import { portalToolCatalog } from '@/routes/mcp-tools'
+import { BLOCKED_APP_TOOLS } from '@/services/mcp-app-tools'
 import { categoryFor } from '@/services/mcp-tool-catalog'
 
 const config = loadConfig()

@@ -1,5 +1,5 @@
 import type { ApiNode } from '../models/portal.model'
-import { isSensitiveName, MASKED_VALUE, redactText } from './documentation-redaction'
+import { isSensitiveName, redactText, shownValue } from './documentation-redaction'
 import { requestBodyMode, visibleKeyValueRows } from './request-documentation.utils'
 
 export type SnippetLanguage = 'curl' | 'fetch' | 'axios'
@@ -30,7 +30,7 @@ function prepareRequest(request: ApiNode): PreparedSnippet {
 
   const queryRows = visibleKeyValueRows(request.params, true).map((row): [string, string] => [
     row.name.trim(),
-    isSensitiveName(row.name) ? MASKED_VALUE : row.value,
+    shownValue(row.name, row.value),
   ])
   if (auth.type === 'api-key' && auth.location === 'query' && auth.name.trim()) {
     queryRows.push([auth.name.trim(), '<api-key>'])
@@ -42,7 +42,7 @@ function prepareRequest(request: ApiNode): PreparedSnippet {
   const headerMap = new Map<string, [string, string]>()
   for (const row of visibleKeyValueRows(request.headers, true)) {
     const name = row.name.trim()
-    headerMap.set(name.toLowerCase(), [name, isSensitiveName(name) ? MASKED_VALUE : redactText(row.value)])
+    headerMap.set(name.toLowerCase(), [name, shownValue(name, row.value)])
   }
 
   if (auth.type === 'bearer' && !headerMap.has('authorization')) {
@@ -89,7 +89,7 @@ function prepareRequest(request: ApiNode): PreparedSnippet {
         .filter((field) => field.enabled && field.name.trim())
         .map((field) => ({
           name: field.name.trim(),
-          value: isSensitiveName(field.name) ? MASKED_VALUE : field.type === 'file' ? field.fileName || 'file.bin' : field.value,
+          value: field.type === 'file' && !isSensitiveName(field.name) ? field.fileName || 'file.bin' : shownValue(field.name, field.value),
           type: field.type,
         }))
     : []

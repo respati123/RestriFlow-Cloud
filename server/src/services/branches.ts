@@ -120,7 +120,7 @@ export async function pullBranch(db: SQL, workspaceId: string, branchId: string,
     const waiting = await listPendingChanges(tx, branch.id)
     let pendingTree = tree
     for (const change of waiting) {
-      pendingTree = applyApiOperations(pendingTree, parseApiOperations(change.operations), change.id)
+      pendingTree = applyApiOperations(pendingTree, parseApiOperations(change.operations), change.id, true)
       if (deliver && !change.delivered) await markPendingChangeDelivered(tx, change.id)
     }
     return {

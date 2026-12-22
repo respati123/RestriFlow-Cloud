@@ -28,7 +28,7 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
     await db.close()
   })
 
-  async function team(label: string, roles: string[]) {
+  async function team(label: string, roles: string[], readGuide = true) {
     const owner = await http.signUp(`${label}-owner`)
     const made = await http.call('POST', '/api/workspaces', { token: owner.token, body: { name: `${label} space`, tree: TREE, variables: { globals: [], environments: [] } } })
     const workspaceId = (made.json.data as { workspace: { id: string } }).workspace.id
@@ -38,7 +38,9 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
     const projectId = (projects.json.data as { projects: Array<{ id: string }> }).projects[0].id
     await http.call('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/members`, { token: owner.token, body: { userId: member.user.id, disciplines: roles } })
     const created = await http.call('POST', '/api/me/mcp-keys', { token: member.token, body: { name: 'Laptop', validDays: 30 } })
-    return { owner, member, workspaceId, secret: (created.json.data as { secret: string }).secret }
+    const { secret } = created.json.data as { secret: string }
+    if (readGuide) await http.mcp(secret, 'tools/call', { name: 'planning_guide', arguments: {} })
+    return { owner, member, workspaceId, secret }
   }
 
   function tool(secret: string, name: string, args: Record<string, unknown> = {}) {
@@ -54,6 +56,22 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
     const created = await http.call('POST', `/api/workspaces/${workspaceId}/planning/documents`, { token: owner.token, body: { kind: 'brd', title: 'BRD', content: 'Needs' } })
     return (created.json.data as { document: { id: string } }).document.id
   }
+
+  describe('workspace access', () => {
+    test('every tool that names a workspace refuses a workspace the member does not belong to', async () => {
+      const mine = await team('foreign-tools', ['pm', 'tech_lead', 'backend', 'frontend', 'mobile', 'qa', 'ui_ux'])
+      const other = await team('foreign-other', ['pm'])
+      const listed = ((await http.mcp(mine.secret, 'tools/list')).json.result as { tools: Array<{ name: string; inputSchema: { required?: string[] } }> }).tools
+      const workspaceTools = listed.filter((item) => item.inputSchema.required?.includes('workspaceId'))
+      expect(workspaceTools.length).toBeGreaterThan(100)
+      const accepted: string[] = []
+      for (const item of workspaceTools) {
+        const answer = result(await tool(mine.secret, item.name, { workspaceId: other.workspaceId }))
+        if (!answer.isError || answer.value.code !== 'WORKSPACE_NOT_FOUND') accepted.push(`${item.name}: ${answer.value.code ?? 'ok'}`)
+      }
+      expect(accepted).toEqual([])
+    })
+  })
 
   describe('protocol', () => {
     test('a refused key gets a JSON-RPC error an agent can read, with status 401 and a Bearer challenge', async () => {
@@ -181,7 +199,7 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
     })
 
     test('a write refused for the guide carries the guide, so the retry succeeds without another call', async () => {
-      const { owner, workspaceId, secret } = await team('guide-inline', ['pm'])
+      const { owner, workspaceId, secret } = await team('guide-inline', ['pm'], false)
       const brdId = await brd(owner, workspaceId)
       const draft = () => tool(secret, 'planning_draft_prd', { workspaceId, title: 'PRD', content: PRD_CONTENT, sourceDocumentId: brdId })
 
@@ -237,6 +255,7 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       await http.inviteAndAccept(owner, workspaceId, viewer, 'viewer')
       const created = await http.call('POST', '/api/me/mcp-keys', { token: viewer.token, body: { name: 'Laptop', validDays: 30 } })
       const secret = (created.json.data as { secret: string }).secret
+      await tool(secret, 'planning_guide')
 
       const refused = result(await tool(secret, 'api_folder_create', { workspaceId, name: 'Billing' }))
 
@@ -295,11 +314,11 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       expect(JSON.stringify(inbox.json.data)).toContain('comment_reply')
     })
 
-    test('discussion_read works for a frontend key on a document, since every tool is open', async () => {
-      const { owner, workspaceId, secret } = await team('thread-open', ['frontend'])
+    test('a frontend agent cannot read a planning document, as in the web app', async () => {
+      const { owner, workspaceId, secret } = await team('thread-closed', ['frontend'])
       const brdId = await brd(owner, workspaceId)
 
-      expect(result(await tool(secret, 'discussion_read', { workspaceId, targetKind: 'document', targetId: brdId }))).toMatchObject({ isError: false, value: [] })
+      expect(result(await tool(secret, 'discussion_read', { workspaceId, targetKind: 'document', targetId: brdId }))).toMatchObject({ isError: true, value: { code: 'PLANNING_NOT_FOUND' } })
     })
   })
 
@@ -352,14 +371,14 @@ describe.skipIf(!databaseEnabled)('MCP endpoint', () => {
       expect(templates.resourceTemplates[0].uriTemplate).toBe('apidocs://workspaces/{workspaceId}/documents/{documentId}')
     })
 
-    test('a document of the workspace is a resource for a frontend key too, and a foreign URI is refused', async () => {
-      const { owner, workspaceId, secret } = await team('resources-open', ['frontend'])
+    test('a document is no resource for a frontend key, and a foreign URI is refused', async () => {
+      const { owner, workspaceId, secret } = await team('resources-closed', ['frontend'])
       const brdId = await brd(owner, workspaceId)
 
       const listed = (await http.mcp(secret, 'resources/list')).json.result as { resources: Array<{ uri: string }> }
       const malformed = await http.mcp(secret, 'resources/read', { uri: 'https://example.test/x' })
 
-      expect(listed.resources.map((resource) => resource.uri)).toContain(`apidocs://workspaces/${workspaceId}/documents/${brdId}`)
+      expect(listed.resources.map((resource) => resource.uri)).not.toContain(`apidocs://workspaces/${workspaceId}/documents/${brdId}`)
       // MCP 2025-11-25 answers an unknown resource with invalid params (-32602); the SDK follows it.
       expect(malformed.json).toMatchObject({ error: { code: -32602 } })
     })

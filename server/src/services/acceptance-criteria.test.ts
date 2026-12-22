@@ -75,6 +75,12 @@ describe.skipIf(!databaseEnabled)('acceptance criteria', () => {
     await world.rejectsWith(() => updateEpicCriterion(world.db, world.scope, world.as('pm'), epicId, 3, criterion('edit struck')), 'PLANNING_CONFLICT')
   })
 
+  test('a viewer who holds the QA role still cannot write a test case', async () => {
+    const { epicId } = await epicWithSpec('VWQA')
+    await add('pm', epicId, 'checked')
+    await world.rejectsWith(() => addCriterionTestCase(world.db, world.scope, world.as('viewerQa'), epicId, 1, { title: 'Check', steps: ['do it'], expected: ['it works'] }), 'ROLE_NOT_ALLOWED')
+  })
+
   test('AC9: striking a criterion flags the tasks and test cases that point at it', async () => {
     const { epicId } = await epicWithSpec('FLAG')
     await add('pm', epicId, 'kept')

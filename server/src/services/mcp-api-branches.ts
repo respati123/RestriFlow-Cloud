@@ -1,15 +1,14 @@
 import type { SQL } from 'bun'
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
+import { redactRequest } from '@/lib/redaction'
 import type { McpPrincipal } from '@/models/mcp'
 import type { AuthUser, TreeNode } from '@/models/workspace'
 import { findUserById } from '@/repositories/users.repository'
 import { commitBranchChanges, docsTree, previewBranchChanges, pullBranchChanges, stageBranchChanges } from '@/services/branch-changes'
 import { applyBranchMerge, previewBranchMerge } from '@/services/branch-merge'
 import { createBranch, deleteBranch, enableBranches, listBranchesFor, requireApiWriter } from '@/services/branches'
-import { maskRequest } from '@/services/api-secrets'
 import { broadcastWorkspaceChange } from '@/services/events'
-import { requireWorkspace } from '@/services/mcp-access'
 
 const maxDescription = 500
 
@@ -40,16 +39,14 @@ async function actorOf(db: SQL, principal: McpPrincipal): Promise<AuthUser> {
   return user
 }
 
-export async function enableApiBranches(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_branch_enable', workspaceId)
+export async function enableApiBranches(db: SQL, principal: McpPrincipal, id: string, args: Args) {
   requireConfirm(args)
   const user = await actorOf(db, principal)
   await enableBranches(db, id, user)
   return { branches: await listBranchesFor(db, id, user) }
 }
 
-export async function createApiBranch(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_branch_create', workspaceId)
+export async function createApiBranch(db: SQL, principal: McpPrincipal, id: string, args: Args) {
   const user = await actorOf(db, principal)
   await requireApiWriter(db, id, user)
   const name = textArg(args.name, 200) ?? ''
@@ -58,13 +55,11 @@ export async function createApiBranch(db: SQL, principal: McpPrincipal, workspac
   return { branch: await createBranch(db, id, user, { name, description, fromBranchId }) }
 }
 
-export async function listApiBranches(db: SQL, principal: McpPrincipal, workspaceId: unknown, _args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_branch_list', workspaceId)
+export async function listApiBranches(db: SQL, principal: McpPrincipal, id: string, _args: Args) {
   return { branches: await listBranchesFor(db, id, await actorOf(db, principal)) }
 }
 
-export async function deleteApiBranch(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_branch_delete', workspaceId)
+export async function deleteApiBranch(db: SQL, principal: McpPrincipal, id: string, args: Args) {
   requireConfirm(args)
   const user = await actorOf(db, principal)
   await requireApiWriter(db, id, user)
@@ -73,12 +68,11 @@ export async function deleteApiBranch(db: SQL, principal: McpPrincipal, workspac
   return { branchId }
 }
 
-export async function readApiRequest(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_request_read', workspaceId)
+export async function readApiRequest(db: SQL, id: string, args: Args) {
   const requestId = textArg(args.requestId, 200) ?? ''
   const found = findRequest(await docsTree(db, id, textArg(args.branchId, 200, true)), requestId)
   if (!found) throw new AppError('API_REQUEST_NOT_FOUND')
-  return maskRequest(found)
+  return redactRequest(found)
 }
 
 function findRequest(nodes: TreeNode[], id: string): Extract<TreeNode, { kind: 'request' }> | undefined {
@@ -92,14 +86,16 @@ function findRequest(nodes: TreeNode[], id: string): Extract<TreeNode, { kind: '
   return undefined
 }
 
-export async function previewApiChanges(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_changes_preview', workspaceId)
+function redactTree(nodes: TreeNode[]): TreeNode[] {
+  return nodes.map((node) => (node.kind === 'folder' ? { ...node, children: redactTree(node.children) } : redactRequest(node)))
+}
+
+export async function previewApiChanges(db: SQL, principal: McpPrincipal, id: string, args: Args) {
   return previewBranchChanges(db, id, await actorOf(db, principal), textArg(args.branchId, 200) ?? '', args.operations)
 }
 
 // Keeps the changes as one waiting bundle. Nothing is committed until api_branch_push.
-export async function applyApiChanges(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_changes_apply', workspaceId)
+export async function applyApiChanges(db: SQL, principal: McpPrincipal, id: string, args: Args) {
   return stageBranchChanges(db, id, await actorOf(db, principal), {
     branchId: textArg(args.branchId, 200) ?? '',
     operations: args.operations,
@@ -107,14 +103,13 @@ export async function applyApiChanges(db: SQL, principal: McpPrincipal, workspac
   })
 }
 
-export async function pullApiBranch(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_branch_pull', workspaceId)
-  return pullBranchChanges(db, id, await actorOf(db, principal), textArg(args.branchId, 200) ?? '')
+export async function pullApiBranch(db: SQL, principal: McpPrincipal, id: string, args: Args) {
+  const pulled = await pullBranchChanges(db, id, await actorOf(db, principal), textArg(args.branchId, 200) ?? '')
+  return { ...pulled, tree: redactTree(pulled.tree) }
 }
 
 // Commits the waiting bundles of the branch. Only when the person asked for a commit.
-export async function pushApiBranch(db: SQL, principal: McpPrincipal, workspaceId: unknown, ctx: AppContext, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_branch_push', workspaceId)
+export async function pushApiBranch(db: SQL, principal: McpPrincipal, id: string, ctx: AppContext, args: Args) {
   const result = await commitBranchChanges(db, id, await actorOf(db, principal), {
     branchId: textArg(args.branchId, 200) ?? '',
     expectedHeadCommitId: args.expectedHeadCommitId === undefined ? undefined : headArg(args.expectedHeadCommitId),
@@ -123,13 +118,11 @@ export async function pushApiBranch(db: SQL, principal: McpPrincipal, workspaceI
   return result
 }
 
-export async function previewApiMerge(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_merge_preview', workspaceId)
+export async function previewApiMerge(db: SQL, principal: McpPrincipal, id: string, args: Args) {
   return previewBranchMerge(db, id, await actorOf(db, principal), textArg(args.branchId, 200) ?? '', args.choices)
 }
 
-export async function applyApiMerge(db: SQL, principal: McpPrincipal, workspaceId: unknown, ctx: AppContext, args: Args) {
-  const id = await requireWorkspace(db, principal, 'api_merge_apply', workspaceId)
+export async function applyApiMerge(db: SQL, principal: McpPrincipal, id: string, ctx: AppContext, args: Args) {
   const result = await applyBranchMerge(db, id, await actorOf(db, principal), {
     branchId: textArg(args.branchId, 200) ?? '',
     mainHeadCommitId: headArg(args.mainHeadCommitId),

@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { AppError } from '@/lib/errors/app-error'
+import { redactText } from '@/lib/redaction'
 import { isRecord, validateTree } from '@/lib/validation'
 import type { TreeNode } from '@/models/workspace'
-import { findLiteralSecret, hasRedactedMarker, isReference, isSensitiveName, redactedMarker } from '@/services/api-secrets'
+import { authSecrets, hasRedactedMarker, holdsSecret, isSensitiveName, maskValue, redactedMarker } from '@/services/api-secrets'
 
 // The changes an agent sends for one collection. Each one is applied in order to the collection tree.
 export type ApiOperation =
@@ -79,7 +80,8 @@ function idsFor(seed: string): NewId {
 // Applies the operations to the API docs tree and returns the new tree. Throws on the first change that does not fit.
 // A folder created with a ref can be the parentId of a later operation in the same list: the ref names it before the server gives it an id.
 // seed is the id of the change, for one that may be applied again. Without it the new ids are random.
-export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[], seed?: string): TreeNode[] {
+// accepted is set for a waiting change: its literals were checked when it came in, and a rule added since must not strand its branch.
+export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[], seed?: string, accepted = false): TreeNode[] {
   const newId: NewId = seed ? idsFor(seed) : randomUUID
   let next = structuredClone(tree)
   const folderIds = new Map<string, string>()
@@ -89,8 +91,8 @@ export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[],
       if (folderIds.has(operation.ref)) throw invalid()
       const id = newId()
       folderIds.set(operation.ref, id)
-      next = applyOne(next, operation, newId, id)
-    } else next = applyOne(next, operation, newId)
+      next = applyOne(next, operation, newId, accepted, id)
+    } else next = applyOne(next, operation, newId, accepted)
   }
   if (!validateTree(next)) throw invalid()
   return next
@@ -102,7 +104,7 @@ function resolveRefs(operation: ApiOperation, folderIds: Map<string, string>): A
   return parentId ? { ...operation, parentId } : operation
 }
 
-function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, folderId?: string): TreeNode[] {
+function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, accepted: boolean, folderId?: string): TreeNode[] {
   switch (operation.action) {
     case 'create_folder': {
       const folder: TreeNode = { id: folderId ?? newId(), kind: 'folder', name: operation.name.trim(), children: [] }
@@ -113,12 +115,12 @@ function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, folde
     case 'create_request': {
       if (operation.parentId === null) throw invalid()
       requireFolder(tree, operation.parentId)
-      return insertNode(tree, operation.parentId, writeRequest(undefined, operation.request, newId))
+      return insertNode(tree, operation.parentId, writeRequest(undefined, operation.request, newId, accepted))
     }
     case 'update_request': {
       const before = findNode(tree, operation.requestId)
       if (!before || before.kind !== 'request') throw new AppError('API_REQUEST_NOT_FOUND')
-      return replaceNode(tree, operation.requestId, writeRequest(before, operation.patch, newId))
+      return replaceNode(tree, operation.requestId, writeRequest(before, operation.patch, newId, accepted))
     }
     case 'rename_folder': {
       const folder = findNode(tree, operation.folderId)
@@ -137,6 +139,7 @@ function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, folde
       const before = findNode(tree, operation.requestId)
       if (!before || before.kind !== 'request') throw new AppError('API_REQUEST_NOT_FOUND')
       const reason = operation.reason?.trim()
+      if (reason) checkText(reason, accepted)
       const updated: TreeNode = {
         ...before,
         deprecated: operation.deprecated,
@@ -152,7 +155,7 @@ function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, folde
 }
 
 // The request as it will be stored. Fields the agent does not send keep their stored value, including scripts.
-function writeRequest(previous: TreeNode | undefined, input: Record<string, unknown>, newId: NewId): TreeNode {
+function writeRequest(previous: TreeNode | undefined, input: Record<string, unknown>, newId: NewId, accepted: boolean): TreeNode {
   for (const key of Object.keys(input)) {
     if (scriptFields.includes(key)) throw new AppError('BRANCH_SCRIPT_NOT_ALLOWED')
     if (!requestFields.includes(key)) throw invalid()
@@ -161,16 +164,18 @@ function writeRequest(previous: TreeNode | undefined, input: Record<string, unkn
   const storedFields: Record<string, unknown> | undefined = stored
   if (!stored && !(typeof input.name === 'string' && typeof input.method === 'string' && typeof input.url === 'string')) throw invalid()
   const checked: Record<string, unknown> = { ...input }
+  const literal = accepted ? (value: string) => value : checkLiteral
+  const text = (value: string) => checkText(value, accepted)
   for (const field of ['headers', 'params', 'pathParams', 'bodyFields'] as const) {
-    if (input[field] !== undefined) checked[field] = checkSecretItems(input[field], storedFields?.[field], newId)
+    if (input[field] !== undefined) checked[field] = checkSecretItems(input[field], storedFields?.[field], newId, literal, text)
   }
-  if (input.auth !== undefined) checked.auth = checkAuth(input.auth, stored?.auth)
-  for (const field of ['url', 'body', 'documentation', 'bodyVariables'] as const) {
-    if (typeof input[field] === 'string') checkText(input[field])
+  if (input.auth !== undefined) checked.auth = checkAuth(input.auth, stored?.auth, literal)
+  for (const field of ['url', 'body', 'documentation', 'bodyVariables', 'deprecationReason'] as const) {
+    if (typeof input[field] === 'string') text(input[field])
   }
   if (input.responses !== undefined) {
     if (!Array.isArray(input.responses) || input.responses.some((item) => !isRecord(item) || typeof item.statusCode !== 'string' || typeof item.description !== 'string' || !Array.isArray(item.content))) throw invalid()
-    checkText(JSON.stringify(input.responses))
+    text(JSON.stringify(input.responses))
   }
   const base = stored ?? { id: newId(), kind: 'request' as const, name: '', method: 'GET', url: '', body: '' }
   const node = {
@@ -186,40 +191,52 @@ function writeRequest(previous: TreeNode | undefined, input: Record<string, unkn
 }
 
 // A value written in a sensitive field is a {{reference}}, or the marker that stands for the stored value.
-function checkSecretItems(items: unknown, previous: unknown, newId: NewId): unknown {
+function checkSecretItems(items: unknown, previous: unknown, newId: NewId, literal: (value: string) => string, text: (value: string) => void): unknown {
   if (!Array.isArray(items)) return items
   const stored = new Map(Array.isArray(previous) ? previous.filter(isRecord).map((item) => [String(item.id), item] as const) : [])
   return items.map((raw) => {
     if (!isRecord(raw)) return raw
     const item = { ...raw, id: typeof raw.id === 'string' && raw.id ? raw.id : newId() }
-    if (typeof raw.name !== 'string' || !isSensitiveName(raw.name) || typeof raw.value !== 'string') return item
-    if (raw.value !== redactedMarker) return { ...item, value: checkLiteral(raw.value) }
+    if (typeof raw.value !== 'string') return item
+    if (typeof raw.name !== 'string' || !isSensitiveName(raw.name)) {
+      // A read hides secrets inside this value too. Sent back as it was read, it stands for the stored value.
+      const value = stored.get(item.id)?.value
+      if (typeof value === 'string' && raw.value === redactText(value)) return { ...item, value }
+      text(raw.value)
+      return item
+    }
+    if (raw.value !== redactedMarker) return { ...item, value: literal(raw.value) }
     const old = stored.get(item.id)
     if (!old || typeof old.value !== 'string') throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
     return { ...item, value: old.value }
   })
 }
 
-const secretFieldByAuth: Record<string, string> = { bearer: 'token', basic: 'password', 'api-key': 'value' }
+// The marker stands for the stored value. A user name may be literal, though a read hides it.
+function checkAuth(auth: unknown, previous: unknown, literal: (value: string) => string): unknown {
+  if (!isRecord(auth) || typeof auth.type !== 'string') return auth
+  const next = { ...auth }
+  for (const field of authSecrets[auth.type] ?? []) {
+    const value = auth[field]
+    if (typeof value !== 'string') continue
+    if (value !== redactedMarker) {
+      if (field !== 'username') next[field] = literal(value)
+      continue
+    }
+    const old = isRecord(previous) && previous.type === auth.type ? previous[field] : undefined
+    if (typeof old !== 'string') throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
+    next[field] = old
+  }
+  return next
+}
 
-function checkAuth(auth: unknown, previous: unknown): unknown {
-  if (!isRecord(auth) || typeof auth.type !== 'string' || !(auth.type in secretFieldByAuth)) return auth
-  const field = secretFieldByAuth[auth.type]
-  const value = auth[field]
-  if (typeof value !== 'string') return auth
-  if (value !== redactedMarker) return { ...auth, [field]: checkLiteral(value) }
-  const old = isRecord(previous) && previous.type === auth.type ? previous[field] : undefined
-  if (typeof old !== 'string') throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
-  return { ...auth, [field]: old }
+function checkText(value: string, accepted: boolean): void {
+  if (hasRedactedMarker(value) || (!accepted && holdsSecret(value))) throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
 }
 
 function checkLiteral(value: string): string {
-  if (value === '' || isReference(value) || /^\s*(Bearer|Basic)\s+\{\{[^{}]+\}\}\s*$/.test(value)) return value
+  if (maskValue(value) === value) return value
   throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
-}
-
-function checkText(value: string): void {
-  if (hasRedactedMarker(value) || findLiteralSecret(value) !== null) throw new AppError('BRANCH_SECRET_NOT_ALLOWED')
 }
 
 function findNode(nodes: TreeNode[], id: string): TreeNode | undefined {

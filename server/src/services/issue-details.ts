@@ -17,7 +17,7 @@ import {
   setChecklistRowDone,
 } from '@/repositories/issues.repository'
 import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
-import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
+import { type ProjectRoles, holdsRole, resolveProjectRoles } from '@/services/project-roles'
 
 export const LINK_KINDS = ['blocks', 'relates', 'found_in'] as const
 export type LinkKind = (typeof LINK_KINDS)[number]
@@ -28,7 +28,7 @@ export type IssueLink = Omit<LinkRow, 'issuePublishedAt' | 'issueCreatedBy'>
 // and the person who filed a bug. A viewer never does.
 function mayWork(issue: IssueRow, roles: ProjectRoles, actor: Actor): boolean {
   if (roles.workspaceRole === 'viewer') return false
-  const matching = issue.type === 'subtask' && issue.role !== null && roles.disciplines.includes(issue.role)
+  const matching = issue.type === 'subtask' && issue.role !== null && holdsRole(roles, issue.role)
   return roles.isApprover || issue.assigneeId === actor.userId || matching || (issue.type === 'bug' && issue.createdBy === actor.userId)
 }
 

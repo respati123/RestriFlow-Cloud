@@ -17,7 +17,8 @@ server/
 │   ├── middleware/           request id, auth, rate limit, CORS, error handling
 │   └── lib/                  http helpers, logger, errors, validation helpers
 ├── migrations/               numbered SQL files, applied once each
-├── shared/                   sync and merge logic copied from the desktop app
+├── scripts/                  copy-desktop-merge.ts, which fills shared/desktop/
+├── shared/                   tree merge copied from the desktop app, not edited here
 └── Dockerfile
 ```
 

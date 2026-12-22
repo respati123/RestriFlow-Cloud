@@ -25,13 +25,15 @@ describe.skipIf(!databaseEnabled)('API docs branches through MCP', () => {
 
   async function keyFor(account: TestAccount) {
     const created = await http.call('POST', '/api/me/mcp-keys', { token: account.token, body: { name: 'Laptop', validDays: 30 } })
-    return (created.json.data as { secret: string }).secret
+    const { secret } = created.json.data as { secret: string }
+    await http.mcp(secret, 'tools/call', { name: 'planning_guide', arguments: {} })
+    return secret
   }
 
   // A workspace with two collections, an owner, and an editor with the backend discipline.
-  async function workspace(label: string) {
+  async function workspace(label: string, tree: unknown = TREE) {
     const owner = await http.signUp(`${label}-owner`)
-    const made = await http.call('POST', '/api/workspaces', { token: owner.token, body: { name: `${label} docs`, tree: TREE, variables: { globals: [], environments: [] } } })
+    const made = await http.call('POST', '/api/workspaces', { token: owner.token, body: { name: `${label} docs`, tree, variables: { globals: [], environments: [] } } })
     const workspaceId = (made.json.data as { workspace: { id: string } }).workspace.id
     const backend = await http.signUp(`${label}-backend`)
     await http.inviteAndAccept(owner, workspaceId, backend, 'editor')
@@ -160,6 +162,28 @@ describe.skipIf(!databaseEnabled)('API docs branches through MCP', () => {
       }),
     )
     expect(refused.value.code).toBe('BRANCH_SECRET_NOT_ALLOWED')
+  })
+
+  test('a literal token in a URL stays hidden in the request search, a branch pull, and a merge preview', async () => {
+    const tree = [{ id: 'users', kind: 'folder', name: 'Users', children: [{ id: 'req-url', kind: 'request', name: 'Export', method: 'GET', url: '{{baseUrl}}/export?token=sample-literal', body: '' }] }]
+    const { workspaceId, ownerSecret, backendSecret } = await workspace('url', tree)
+    expect(result(await tool(ownerSecret, 'api_branch_enable', { workspaceId, confirm: true })).isError).toBe(false)
+
+    const search = result(await tool(backendSecret, 'api_requests_search', { workspaceId, query: 'export' }))
+    expect(JSON.stringify(search.value)).not.toContain('sample-literal')
+    expect(JSON.stringify(search.value)).toContain('?token=<redacted>')
+
+    const branchId = (result(await tool(backendSecret, 'api_branch_create', { workspaceId, name: 'rename' })).value.branch as { id: string }).id
+    const pulled = result(await tool(backendSecret, 'api_branch_pull', { workspaceId, branchId }))
+    expect(JSON.stringify(pulled.value)).not.toContain('sample-literal')
+    const mainId = (result(await tool(backendSecret, 'api_branch_list', { workspaceId })).value.branches as Array<{ id: string; name: string }>).find((branch) => branch.name === 'main')?.id
+    for (const [id, name] of [[branchId, 'On the branch'], [mainId, 'On main']]) {
+      await tool(backendSecret, 'api_changes_apply', { workspaceId, branchId: id, operations: [{ action: 'update_request', requestId: 'req-url', patch: { name } }] })
+      expect(result(await tool(backendSecret, 'api_branch_push', { workspaceId, branchId: id })).isError).toBe(false)
+    }
+    const preview = result(await tool(backendSecret, 'api_merge_preview', { workspaceId, branchId }))
+    expect(preview.value.conflicts).toHaveLength(1)
+    expect(JSON.stringify(preview.value)).not.toContain('sample-literal')
   })
 
   test('api_folder_create writes to the branch once branches are on, and needs the branch id', async () => {
