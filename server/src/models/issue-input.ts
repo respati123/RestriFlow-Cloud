@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { SPEC_MAX_LENGTH } from '@/models/epic-document'
 import { ISSUE_TYPES } from '@/models/issue'
 
 // These schemas check the shape and the size of a request. The rules of the domain, such as which points are allowed,
@@ -40,7 +41,7 @@ export const updateIssueBody = z.strictObject({
 })
 
 // The spec, design and contract of an epic. The service checks which sections each kind needs.
-const sections = z.record(z.string().max(60), z.string().max(30_000))
+const sections = z.record(z.string().max(60), z.string().max(SPEC_MAX_LENGTH))
 export const epicDocumentBody = z.strictObject({ kind: z.enum(['spec', 'design', 'contract']), title: z.string().max(1000).optional(), sections })
 export const epicDocumentReviseBody = z.strictObject({ expectedVersion: z.number().int().min(1), title: z.string().max(1000).optional(), sections })
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { SQL } from 'bun'
-import { EPIC_DOCUMENT_SECTIONS } from '@/models/epic-document'
+import { EPIC_DOCUMENT_SECTIONS, parseSections } from '@/models/epic-document'
 import type { KnowledgePage } from '@/models/knowledge'
 import { flowDiagramToMermaid } from '@/models/product-flow'
 import { listAcceptanceCriteria } from '@/repositories/acceptance-criteria.repository'
@@ -43,7 +43,8 @@ function writtenPages(pages: KnowledgePage[], files: Record<string, string>): Se
 }
 
 function documentText(document: PublishedDocumentRow): string {
-  const sections = JSON.parse(document.content) as Record<string, string>
+  const sections = parseSections(document.kind, document.content)
+  if (document.kind === 'spec') return sections.body ?? ''
   return EPIC_DOCUMENT_SECTIONS[document.kind].map((name) => `### ${name}\n\n${sections[name] ?? ''}`).join('\n\n')
 }
 

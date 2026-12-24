@@ -87,10 +87,11 @@ describe('the team standard in the playbooks', () => {
     }
   })
 
-  test('the PM playbook leads with the standard flow, names every spec section, approves the UI design and writes tickets', () => {
+  test('the PM playbook leads with the standard flow, leaves the spec structure to the PM, approves the UI design and writes tickets', () => {
     const guide = guideFor(['pm'])
     expect(guide.indexOf('## The standard flow')).toBeLessThan(guide.indexOf('## The older BRD and PRD flow'))
-    for (const section of ['problem', 'goals', 'users', 'decisions', 'businessRules', 'flows', 'nonFunctional', 'impact', 'dependencies', 'outOfScope', 'openQuestions']) expect(guide).toContain(`- ${section}:`)
+    expect(guide).toContain('No section is required')
+    expect(guide).toContain('sections.body')
     expect(guide).toContain('acceptance_criterion_strike')
     expect(guide).toContain('ticket_draft')
     expect(guide).toContain('role, title, goal, and acNumbers')

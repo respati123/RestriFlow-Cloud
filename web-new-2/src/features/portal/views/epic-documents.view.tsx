@@ -5,11 +5,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { MarkdownPreview } from '@/components/ui/markdown-preview'
 import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
 import {
@@ -19,6 +21,7 @@ import {
   type EpicDocumentKind,
   type EpicDocuments,
   type EpicTicket,
+  SPEC_MAX_LENGTH,
 } from '../models/portal.model'
 import { type EpicPipelineStage, isPopulatedSection } from '../utils/epic-workflow.utils'
 import { ErrorView, RowsSkeleton } from './state.view'
@@ -121,6 +124,58 @@ export function EpicPipelineStrip({
   )
 }
 
+// A line break in the text stays a line break, so rules written one per line do not run together.
+function SpecPreview({ text }: { text: string }) {
+  const { t } = useTranslation()
+  return (
+    <ProjectStack className="max-w-3xl" data-testid="epic-spec-preview">
+      <MarkdownPreview
+        text={text}
+        className="whitespace-pre-line break-words"
+        copyLabel={t('common.copy')}
+        copiedLabel={t('common.copied')}
+      />
+    </ProjectStack>
+  )
+}
+
+function SpecEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation()
+  return (
+    <Tabs defaultValue="write" className="max-w-3xl">
+      <TabsList className="h-8">
+        <TabsTrigger value="write" className="cursor-pointer px-2.5 text-xs" data-testid="epic-spec-write-tab">
+          {t('projects.docEditor.write')}
+        </TabsTrigger>
+        <TabsTrigger value="preview" className="cursor-pointer px-2.5 text-xs" data-testid="epic-spec-preview-tab">
+          {t('projects.docEditor.preview')}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="write">
+        <Field>
+          <Textarea
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            maxLength={SPEC_MAX_LENGTH}
+            className="min-h-96 font-mono"
+            aria-label={t('projects.docKind.spec')}
+            aria-describedby="epic-spec-hint"
+            data-testid="epic-doc-section-body"
+          />
+          <FieldDescription id="epic-spec-hint">{t('projects.docEditor.specHint')}</FieldDescription>
+        </Field>
+      </TabsContent>
+      <TabsContent value="preview" className="min-h-96">
+        {value.trim() ? (
+          <SpecPreview text={value} />
+        ) : (
+          <ProjectText className="text-sm text-muted-foreground">{t('projects.docEditor.allSectionsEmpty')}</ProjectText>
+        )}
+      </TabsContent>
+    </Tabs>
+  )
+}
+
 export function EpicDocumentsView({
   vm,
   activeKind,
@@ -141,6 +196,7 @@ export function EpicDocumentsView({
   const doc: EpicDocument | undefined = data?.documents.find((item) => item.kind === activeKind)
   const blocked = data?.blocked[activeKind] ?? null
   const sectionKeys = EPIC_DOCUMENT_SECTIONS[activeKind]
+  const isSpec = activeKind === 'spec'
   const currentDocKey = `${activeKind}:${doc?.id ?? 'new'}`
   const editing = editingKey === currentDocKey
 
@@ -208,6 +264,7 @@ export function EpicDocumentsView({
 
   const hiddenEditKeys = sectionKeys.filter((key) => !visibleKeys.includes(key))
   const saving = vm.createDocument.isPending || vm.reviseDocument.isPending
+  const cannotSave = saving || (isSpec && !isPopulatedSection(sections.body))
   const editorError = vm.createDocument.error ?? vm.reviseDocument.error
 
   return (
@@ -285,7 +342,7 @@ export function EpicDocumentsView({
             <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
               {t('common.cancel')}
             </Button>
-            <Button size="sm" className="cursor-pointer" disabled={saving} onClick={saveDocument} data-testid="epic-doc-save-button">
+            <Button size="sm" className="cursor-pointer" disabled={cannotSave} onClick={saveDocument} data-testid="epic-doc-save-button">
               {saving ? t('common.saving') : t('projects.saveChanges')}
             </Button>
           </ProjectRow>
@@ -313,37 +370,41 @@ export function EpicDocumentsView({
             />
           </Field>
 
-          <ProjectStack className="max-w-3xl gap-4">
-            {visibleKeys.map((key) => (
-              <Field key={key}>
-                <ProjectRow className="justify-between gap-2">
-                  <FieldLabel className="text-xs text-muted-foreground">{t(`projects.docSection.${key}`)}</FieldLabel>
-                  {visibleKeys.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 cursor-pointer gap-1 px-1.5 text-xs text-muted-foreground"
-                      onClick={() => {
-                        setSections((prev) => ({ ...prev, [key]: '' }))
-                        setVisibleKeys((prev) => prev.filter((item) => item !== key))
-                      }}
-                    >
-                      <X className="size-3" />
-                      <ProjectText className="text-xs">{t('common.remove')}</ProjectText>
-                    </Button>
-                  )}
-                </ProjectRow>
-                <Textarea
-                  value={sections[key] ?? ''}
-                  onChange={(event) => setSections({ ...sections, [key]: event.target.value })}
-                  rows={3}
-                  className="text-sm/6"
-                  data-testid={`epic-doc-section-${key}`}
-                />
-              </Field>
-            ))}
-          </ProjectStack>
+          {isSpec ? (
+            <SpecEditor value={sections.body ?? ''} onChange={(body) => setSections({ body })} />
+          ) : (
+            <ProjectStack className="max-w-3xl gap-4">
+              {visibleKeys.map((key) => (
+                <Field key={key}>
+                  <ProjectRow className="justify-between gap-2">
+                    <FieldLabel className="text-xs text-muted-foreground">{t(`projects.docSection.${key}`)}</FieldLabel>
+                    {visibleKeys.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 cursor-pointer gap-1 px-1.5 text-xs text-muted-foreground"
+                        onClick={() => {
+                          setSections((prev) => ({ ...prev, [key]: '' }))
+                          setVisibleKeys((prev) => prev.filter((item) => item !== key))
+                        }}
+                      >
+                        <X className="size-3" />
+                        <ProjectText className="text-xs">{t('common.remove')}</ProjectText>
+                      </Button>
+                    )}
+                  </ProjectRow>
+                  <Textarea
+                    value={sections[key] ?? ''}
+                    onChange={(event) => setSections({ ...sections, [key]: event.target.value })}
+                    rows={3}
+                    className="text-sm/6"
+                    data-testid={`epic-doc-section-${key}`}
+                  />
+                </Field>
+              ))}
+            </ProjectStack>
+          )}
 
           {hiddenEditKeys.length > 0 && (
             <ProjectRow className="flex-wrap gap-2 pt-1">
@@ -376,7 +437,7 @@ export function EpicDocumentsView({
             <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
               {t('common.cancel')}
             </Button>
-            <Button size="sm" className="cursor-pointer" disabled={saving} onClick={saveDocument}>
+            <Button size="sm" className="cursor-pointer" disabled={cannotSave} onClick={saveDocument}>
               {saving ? t('common.saving') : t('projects.saveChanges')}
             </Button>
           </ProjectRow>
@@ -421,6 +482,8 @@ export function EpicDocumentsView({
 
               {populatedKeys.length === 0 ? (
                 <ProjectText className="py-4 text-sm text-muted-foreground">{t('projects.docEditor.allSectionsEmpty')}</ProjectText>
+              ) : isSpec ? (
+                <SpecPreview text={doc.sections.body} />
               ) : (
                 <ProjectStack className="max-w-3xl gap-5">
                   {populatedKeys.map((key, idx) => (
@@ -433,7 +496,7 @@ export function EpicDocumentsView({
                 </ProjectStack>
               )}
 
-              {emptyKeys.length > 0 && (
+              {!isSpec && emptyKeys.length > 0 && (
                 <ProjectRow className="flex-wrap justify-between gap-2 border-t border-border/60 pt-3">
                   <ProjectText className="text-xs text-muted-foreground">
                     {t('projects.docEditor.emptySectionsHidden', { count: emptyKeys.length })}

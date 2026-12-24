@@ -53,7 +53,7 @@ describe.skipIf(!databaseEnabled)('epic document routes', () => {
 
   test('errors keep the shared shape: missing sections, a blocked step, and an unknown section', async () => {
     data(await call('POST', '/issues', { type: 'epic', title: 'Budgets', featurePrefix: 'BUDG' }))
-    const missing = await call('POST', '/issues/BUDG-001/documents', { kind: 'spec', sections: { problem: 'x' } })
+    const missing = await call('POST', '/issues/BUDG-001/documents', { kind: 'spec', sections: { body: ' ' } })
     expect(missing.status).toBe(400)
     expect(missing.json).toMatchObject({ code: 'EPIC_DOCUMENT_INCOMPLETE' })
 

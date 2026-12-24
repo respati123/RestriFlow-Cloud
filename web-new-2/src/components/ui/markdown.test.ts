@@ -71,9 +71,13 @@ describe('blocks', () => {
     ])
   })
 
+  test('keeps bold text that runs over a line break', () => {
+    expect(parseMarkdown('**one\ntwo**')).toEqual([{ kind: 'paragraph', inline: [{ kind: 'strong', text: 'one\ntwo' }] }])
+  })
+
   test('joins a paragraph until a blank line or a block starts', () => {
     expect(parseMarkdown('First line\ncontinues here\n\n## Next')).toEqual([
-      { kind: 'paragraph', inline: [{ kind: 'text', text: 'First line continues here' }] },
+      { kind: 'paragraph', inline: [{ kind: 'text', text: 'First line\ncontinues here' }] },
       { kind: 'heading', level: 3, inline: [{ kind: 'text', text: 'Next' }] },
     ])
   })

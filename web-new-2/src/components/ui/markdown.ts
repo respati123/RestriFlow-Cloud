@@ -27,7 +27,7 @@ export function splitFrontmatter(text: string): { meta: Array<[string, string]>;
 }
 
 const SAFE_HREF = /^(?:https?:\/\/|\/)/i
-const INLINE_TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\)|(?<!\*)\*[^*\n]+\*(?!\*))/
+const INLINE_TOKEN = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\n]+\)|(?<!\*)\*[^*]+\*(?!\*))/
 
 export function parseInline(text: string): MarkdownInline[] {
   const parts = text
@@ -152,7 +152,7 @@ export function parseMarkdown(text: string): MarkdownBlock[] {
     ) {
       paragraph.push(lines[index++])
     }
-    blocks.push({ kind: 'paragraph', inline: parseInline(paragraph.join(' ')) })
+    blocks.push({ kind: 'paragraph', inline: parseInline(paragraph.join('\n')) })
   }
   return blocks
 }

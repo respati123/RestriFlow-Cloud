@@ -8,9 +8,9 @@ export function isEpicDocumentKind(value: unknown): value is EpicDocumentKind {
 }
 
 // The sections of each document, from the team artifact standard. Every one must be filled in, "None" included.
-// Acceptance criteria are records of their own, so the spec has no section for them.
+// The spec is one free Markdown text. Acceptance criteria are records of their own.
 export const EPIC_DOCUMENT_SECTIONS: Record<EpicDocumentKind, readonly string[]> = {
-  spec: ['problem', 'goals', 'users', 'decisions', 'businessRules', 'flows', 'nonFunctional', 'impact', 'dependencies', 'outOfScope', 'openQuestions'],
+  spec: ['body'],
   design: ['summary', 'currentState', 'architecture', 'options', 'dataModel', 'apiSurface', 'perRepo', 'security', 'rollout', 'observability', 'risks', 'openQuestions'],
   contract: ['summary', 'endpoints', 'errors', 'breakingChanges'],
 }
@@ -22,8 +22,40 @@ export const EPIC_DOCUMENT_SOURCE: Record<EpicDocumentKind, EpicDocumentKind | n
 export const EPIC_DOCUMENT_OWNER: Record<EpicDocumentKind, 'pm' | 'tech_lead' | 'backend'> = { spec: 'pm', design: 'tech_lead', contract: 'backend' }
 
 export const SECTION_MAX_LENGTH = 20_000
+// Room for the eleven sections of 20,000 characters a spec could hold before, so every old spec can still be saved.
+export const SPEC_MAX_LENGTH = 250_000
 
 export type EpicDocumentSections = Record<string, string>
+
+// The named sections a spec had before it became one text, with their headings in that text.
+const OLD_SPEC_SECTIONS: Record<string, string> = {
+  problem: 'Problem',
+  goals: 'Goals',
+  users: 'Users',
+  decisions: 'Decisions',
+  businessRules: 'Business rules',
+  flows: 'Flows',
+  nonFunctional: 'Non-functional',
+  impact: 'Impact',
+  dependencies: 'Dependencies',
+  outOfScope: 'Out of scope',
+  openQuestions: 'Open questions',
+}
+
+const isWritten = (value: unknown): value is string => typeof value === 'string' && !['', 'none', '-', '—'].includes(value.trim().toLowerCase())
+
+// Stored versions and installed agent kits still use the named sections, so they are joined into the text here.
+export function joinOldSpec(kind: EpicDocumentKind, sections: Record<string, unknown>): Record<string, unknown> {
+  if (kind !== 'spec' || 'body' in sections) return sections
+  const others = Object.entries(sections).filter(([name]) => !Object.hasOwn(OLD_SPEC_SECTIONS, name))
+  const body = Object.entries(OLD_SPEC_SECTIONS)
+    .flatMap(([name, heading]) => {
+      const text = sections[name]
+      return isWritten(text) ? [`## ${heading}\n\n${text.trim()}`] : []
+    })
+    .join('\n\n')
+  return { ...Object.fromEntries(others), body }
+}
 
 // The sections that are missing or blank, in the order of the standard. Unknown names are reported apart.
 export function checkSections(kind: EpicDocumentKind, sections: Record<string, unknown>): { missing: string[]; unknown: string[] } {
@@ -41,10 +73,10 @@ export function normalizeSections(kind: EpicDocumentKind, sections: Record<strin
   return Object.fromEntries(EPIC_DOCUMENT_SECTIONS[kind].map((name) => [name, String(sections[name]).trim()]))
 }
 
-export function parseSections(content: string): EpicDocumentSections {
+export function parseSections(kind: EpicDocumentKind, content: string): EpicDocumentSections {
   try {
     const parsed = JSON.parse(content) as unknown
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as EpicDocumentSections) : {}
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (joinOldSpec(kind, parsed as EpicDocumentSections) as EpicDocumentSections) : {}
   } catch {
     return {}
   }

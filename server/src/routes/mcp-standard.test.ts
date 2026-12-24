@@ -154,9 +154,9 @@ describe.skipIf(!databaseEnabled)('MCP tools of the team standard', () => {
   })
 
   test('a refused write tells the agent what to fix', async () => {
-    const missing = await call(keys.pm, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'spec', sections: { problem: 'x' } })
+    const missing = await call(keys.pm, 'epic_document_draft', { epicId: 'AUTH-001', kind: 'spec', sections: { body: ' ' } })
     expect(missing.value.code).toBe('EPIC_DOCUMENT_INCOMPLETE')
-    expect(missing.value.details.missing).toContain('goals')
+    expect(missing.value.details.missing).toEqual(['body'])
     const blocked = await call(keys.pm, 'acceptance_criterion_add', { epicId: 'AUTH-001', title: 'Late', given: 'g', when: 'w', then: ['t'] })
     expect(blocked.value).toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'spec_draft' } })
   })

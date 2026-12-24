@@ -129,7 +129,7 @@ ${shared}
 | Step | Write with | Who publishes |
 |---|---|---|
 | 1. Epic | issue_draft type "epic" with featurePrefix, the product area (AUTH, BUDG) | the PM: issue_publish or the web app |
-| 2. Spec | epic_document_draft kind "spec", every section | the PM: epic_document_approve or the web app; a draft that should not go on is dropped with epic_document_discard |
+| 2. Spec | epic_document_draft kind "spec", sections {"body": "<Markdown>"} | the PM: epic_document_approve or the web app; a draft that should not go on is dropped with epic_document_discard |
 | 3. Acceptance criteria | acceptance_criterion_add, one per behavior | published with the spec; a spec without one active criterion cannot be published |
 | 4. Contract | the backend writes it | the backend |
 | 5. Tickets | ticket_draft, one per role | the PM: issue_publish |
@@ -137,21 +137,23 @@ ${shared}
 
 Read what exists first with issues_list type "epic", epic_documents_read and acceptance_criteria_list. Reuse an epic and its decisions instead of making a second one.
 
-### Spec sections
+### Spec text
 
-Write every section, in product language only: no endpoints, tables, libraries, token formats or framework names. Write "None" when a section has nothing.
+The spec is one free Markdown text in sections.body. No section is required: follow the structure the PM uses, and leave out what has nothing to say. Write in product language only: no endpoints, tables, libraries, token formats or framework names. When you revise, send the whole text, with what you did not change kept as it is.
 
-- problem: who has what problem today, and why it matters.
-- goals: each goal with a metric, its target, and when it is measured.
-- users: each persona and what they need here.
-- decisions: each decision as "D1: <question> → <decision>, because <reason>", from the PM's discovery.
-- businessRules: "BR1: ..." rules that hold on every screen and platform.
-- flows: each flow as steps, its result, and what happens on failure.
-- nonFunctional: security and privacy, performance, compatibility with old app versions and existing data, observability.
-- impact: what changes for each app (backend, web, mobile), or "not verified".
-- dependencies: what must exist first, what can run in parallel.
-- outOfScope: each item and where it goes later.
-- openQuestions: each question with a proposed default.
+Topics that often help, each as a "## " heading:
+
+- Problem: who has what problem today, and why it matters.
+- Goals: each goal with a metric, its target, and when it is measured.
+- Users: each persona and what they need here.
+- Decisions: each decision as "D1: <question> → <decision>, because <reason>", from the PM's discovery.
+- Business rules: "BR1: ..." rules that hold on every screen and platform.
+- Flows: each flow as steps, its result, and what happens on failure.
+- Non-functional: security and privacy, performance, compatibility with old app versions and existing data, observability.
+- Impact: what changes for each app (backend, web, mobile), or "not verified".
+- Dependencies: what must exist first, what can run in parallel.
+- Out of scope: each item and where it goes later.
+- Open questions: each question with a proposed default.
 
 ### Acceptance criteria
 

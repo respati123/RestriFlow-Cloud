@@ -53,7 +53,7 @@ describe.skipIf(!databaseEnabled)('knowledge export', () => {
     expect(files['INDEX.md']).not.toContain('Gone')
     expect(files['INDEX.md']).not.toContain('Secret plan')
     expect(files['pages/shop.md']).toContain('Shop body')
-    expect(files[epicFile]).toContain('spec problem text')
+    expect(files[epicFile]).toContain('## spec\n\nspec body text')
     expect(files[epicFile]).toContain('the home page opens')
     // A contract that is not published yet stays out.
     expect(files[epicFile]).not.toContain('contract endpoints text')
