@@ -22,6 +22,7 @@ export const MCP_CATEGORIES = [
   { id: 'account', title: 'Your account and sessions' },
   { id: 'apps', title: 'Linked apps' },
   { id: 'kit', title: 'Agent kit' },
+  { id: 'knowledge', title: 'Project knowledge' },
 ] as const
 
 export type McpCategory = (typeof MCP_CATEGORIES)[number]['id'] | 'other'
@@ -93,6 +94,7 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   acceptance_criterion_map: 'acceptance',
   criterion_test_case_write: 'acceptance',
   ticket_read: 'tickets',
+  my_work: 'tickets',
   ticket_readiness: 'tickets',
   ticket_draft: 'tickets',
   ticket_update: 'tickets',
@@ -114,9 +116,6 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   epic_document_delete: 'planning',
   issue_delete: 'issues',
   epic_ui_design_approve: 'planning',
-  ticket_approve: 'tickets',
-  ticket_readiness_override: 'tickets',
-  ticket_readiness_override_clear: 'tickets',
   issue_publish: 'issues',
   issue_activity_read: 'issues',
   sprint_create: 'backlog',
@@ -164,6 +163,11 @@ const CATEGORY_OF: Record<string, McpCategory> = {
   kit_item_save: 'kit',
   kit_item_delete: 'kit',
   kit_version_check: 'kit',
+  knowledge_read: 'knowledge',
+  knowledge_export: 'knowledge',
+  knowledge_history: 'knowledge',
+  knowledge_save: 'knowledge',
+  knowledge_delete: 'knowledge',
   release_reopen: 'releases',
   release_archive: 'releases',
   release_notes_generate: 'releases',

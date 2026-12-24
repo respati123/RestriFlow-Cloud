@@ -19,6 +19,7 @@ export type WorkspaceSection =
   | 'admin-workspaces'
   | 'admin-skills'
   | 'skills'
+  | 'knowledge'
 
 export interface User {
   id: string
@@ -35,6 +36,12 @@ export type NotificationKind =
   | 'design_approved'
   | 'issue_assigned'
   | 'issue_updated'
+  | 'spec_published'
+  | 'contract_published'
+  | 'contract_changed'
+  | 'ticket_unassigned'
+  | 'ready_for_review'
+  | 'epic_ready_for_qa'
 
 export interface AppNotification {
   id: string
@@ -412,10 +419,10 @@ export const EPIC_DOCUMENT_SECTIONS: Record<EpicDocumentKind, readonly string[]>
   contract: ['summary', 'endpoints', 'errors', 'breakingChanges'],
 }
 
-export const EPIC_DOCUMENT_OWNER: Record<EpicDocumentKind, 'pm' | 'tech_lead'> = {
+export const EPIC_DOCUMENT_OWNER: Record<EpicDocumentKind, 'pm' | 'tech_lead' | 'backend'> = {
   spec: 'pm',
   design: 'tech_lead',
-  contract: 'tech_lead',
+  contract: 'backend',
 }
 
 export type EpicDocumentStatus = 'draft' | 'approved' | 'discarded'
@@ -553,6 +560,24 @@ export interface Ticket {
   issue: Issue
   details: TicketDetails
   readiness: Readiness
+}
+
+export type LinkKind = 'blocks' | 'relates' | 'found_in'
+
+export interface IssueLink {
+  id: string
+  kind: LinkKind
+  // out: this issue makes the link. in: the other issue points at this one.
+  direction: 'out' | 'in'
+  issueId: string
+  issueKey: string
+  issueTitle: string
+}
+
+export interface TicketFlow {
+  id: string
+  name: string
+  version: number
 }
 
 export interface EpicTicket extends Ticket {

@@ -90,7 +90,7 @@ export async function inviteUser(ctx: AppContext, actor: AuthUser, email: string
       await sendUserInviteEmail(ctx.config, email, actor.email, inviteUrl)
       emailSent = true
     } catch (error) {
-      ctx.logger.error('User invitation email delivery failed', { error })
+      ctx.logger.error('email.send_failed', { email: 'user_invite', recipientDomain: email.split('@').at(-1), error })
     }
   }
   return { id, email, token: rawToken, inviteUrl, expiresInDays: 7, emailSent }

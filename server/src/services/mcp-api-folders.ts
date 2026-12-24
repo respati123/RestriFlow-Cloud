@@ -5,14 +5,12 @@ import { countBranches } from '@/repositories/branches.repository'
 import { findUserById } from '@/repositories/users.repository'
 import { requireRole } from '@/services/access'
 import { stageBranchChanges } from '@/services/branch-changes'
-import { requireWorkspace } from '@/services/mcp-access'
 
 const MAX_FOLDER_NAME = 160
 
 // Adds an empty folder to the workspace API docs, as a waiting change on the branch the agent names. Nothing is committed
 // until someone asks for a commit. A workspace without branches has no branch to hold the folder, so it is refused.
-export async function createMcpApiFolder(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, input: { name?: unknown; parentId?: unknown; branchId?: unknown }) {
-  const id = await requireWorkspace(ctx.db, principal, 'api_folder_create', workspaceId)
+export async function createMcpApiFolder(ctx: AppContext, principal: McpPrincipal, id: string, input: { name?: unknown; parentId?: unknown; branchId?: unknown }) {
   await requireRole(ctx.db, id, principal.userId, ['owner', 'editor'])
   const name = typeof input.name === 'string' ? input.name.trim() : ''
   const parentId = input.parentId === undefined || input.parentId === null || input.parentId === '' ? null : input.parentId

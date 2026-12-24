@@ -54,6 +54,16 @@ describe('discussion rules', () => {
       expect(guide).toContain('@handle')
     }
   })
+
+  test('every agent learns to read the knowledge index, pull it again when it changed, and save only what was asked', () => {
+    for (const roles of [['pm'], ['tech_lead'], ['ui_ux'], ['backend'], ['frontend'], ['qa'], []] as const) {
+      const guide = guideFor(roles)
+      expect(guide).toContain('restriflow knowledge pull')
+      expect(guide).toContain('.restriflow/knowledge/INDEX.md')
+      expect(guide).toContain('knowledgeVersion')
+      expect(guide).toContain('expectedVersion')
+    }
+  })
 })
 
 describe('tech lead playbook', () => {
@@ -63,33 +73,46 @@ describe('tech lead playbook', () => {
 })
 
 describe('the team standard in the playbooks', () => {
-  test('every agent learns the epic hub order, Given / When / Then, and that grilling stays local', () => {
+  test('every agent learns the epic hub order, who may do what, and that grilling stays local', () => {
     for (const role of ['pm', 'tech_lead', 'ui_ux', 'backend', 'frontend', 'qa'] as const) {
       const guide = guideFor([role])
-      expect(guide).toContain('spec and its acceptance criteria approved by the PM')
+      expect(guide).toContain('The PM writes the spec and its acceptance criteria, and publishes the spec')
+      expect(guide).toContain('| Assign a ticket | tech lead |')
+      expect(guide).toContain('my_work')
+      expect(guide).toContain('do not write the code')
+      expect(guide).toContain('is fixed inside that ticket')
       expect(guide).toContain('UI design')
       expect(guide).toContain('Given / When / Then')
       expect(guide).toContain('Never upload a grilling transcript')
     }
   })
 
-  test('the PM playbook leads with the standard flow, names every spec section, approves the UI design and drafts tickets', () => {
+  test('the PM playbook leads with the standard flow, names every spec section, approves the UI design and writes tickets', () => {
     const guide = guideFor(['pm'])
     expect(guide.indexOf('## The standard flow')).toBeLessThan(guide.indexOf('## The older BRD and PRD flow'))
     for (const section of ['problem', 'goals', 'users', 'decisions', 'businessRules', 'flows', 'nonFunctional', 'impact', 'dependencies', 'outOfScope', 'openQuestions']) expect(guide).toContain(`- ${section}:`)
     expect(guide).toContain('acceptance_criterion_strike')
     expect(guide).toContain('ticket_draft')
-    expect(guide).toContain('role, goal, scope, outOfScope')
+    expect(guide).toContain('role, title, goal, and acNumbers')
     expect(guide).toContain('Only the PM approves the UI design')
     expect(guide).not.toContain('Create tasks with planning_draft_task')
   })
 
-  test('the tech lead playbook holds the ticket rules and all eleven Definition of Ready items', () => {
+  test('the tech lead assigns and finishes, and leaves writing tickets and the contract to others', () => {
     const guide = guideFor(['tech_lead'])
-    expect(guide).toContain('One ticket is one mergeable pull request in one repo')
-    for (const item of ['1. Goal, scope', '2. Parent criteria', '3. Spec, design', '4. Dependencies', '5. Design notes', '6. Skills', '7. Required tests', '8. Size S or M', '9. No blocking', '10. Test cases', '11. Approved by a tech lead']) expect(guide).toContain(item)
-    expect(guide).toContain('Leave repo, codeFollow and codeTouch to the engineer')
     expect(guide).toContain('Set assigneeId only after a person confirms it')
+    expect(guide).toContain('set status done with issue_update')
+    expect(guide).toContain('The PM writes tickets and the backend writes the contract')
+    expect(guide).not.toContain('ticket_draft, one per ticket')
+    expect(guideFor(['backend'])).toContain('epic_document_draft kind "contract"')
+  })
+
+  test('no playbook names the removed ticket approval or override', () => {
+    for (const role of ['pm', 'tech_lead', 'ui_ux', 'backend', 'frontend', 'qa'] as const) {
+      const guide = guideFor([role])
+      expect(guide).not.toContain('ticket_approve')
+      expect(guide).not.toContain('ticket_readiness_override')
+    }
   })
 
   test('the PM and tech lead approve through their tools, only when their person tells them to', () => {
@@ -100,8 +123,7 @@ describe('the team standard in the playbooks', () => {
       expect(guide).not.toContain('Only a person approves, in the web app')
     }
     for (const tool of ['epic_ui_design_approve', 'issue_publish', 'epic_document_discard']) expect(guideFor(['pm'])).toContain(tool)
-    for (const tool of ['ticket_approve', 'ticket_readiness_override', 'issue_publish']) expect(guideFor(['tech_lead'])).toContain(tool)
-  })
+      })
 
   test('the PM and tech lead run sprints, the backlog, WIP limits and releases through their tools', () => {
     for (const role of ['pm', 'tech_lead'] as const) {
@@ -143,19 +165,19 @@ describe('product flow & release playbooks & prompts', () => {
 })
 
 describe('prompts', () => {
-  test('the PM gets spec, flow & release prompts and no task prompt; the tech lead gets design, ticket, flow & release prompts', () => {
+  test('the PM gets spec, ticket, flow & release prompts; the tech lead gets design, assignment, flow & release prompts', () => {
     const pmNames = promptsFor(['pm']).map((prompt) => prompt.name)
     expect(pmNames).toContain('pm_spec_to_epic')
     expect(pmNames).toContain('map_product_flow')
     expect(pmNames).toContain('prepare_release')
-    expect(pmNames).not.toContain('pm_story_to_tasks')
-    expect(promptsFor(['tech_lead']).map((prompt) => prompt.name)).toEqual(['tl_design_epic', 'tl_split_tickets', 'map_product_flow', 'prepare_release', 'pm_story_to_tasks'])
+    expect(pmNames).toContain('pm_epic_to_tickets')
+    expect(promptsFor(['tech_lead']).map((prompt) => prompt.name)).toEqual(['tl_design_epic', 'tl_assign_tickets', 'map_product_flow', 'prepare_release'])
   })
 
   test('a member who is both PM and tech lead gets each prompt once, so the MCP server can register them', () => {
     const names = promptsFor(['pm', 'tech_lead']).map((prompt) => prompt.name)
     expect(names.length).toBe(new Set(names).size)
     expect(names).toContain('map_product_flow')
-    expect(names).toContain('pm_story_to_tasks')
+    expect(names).toContain('pm_epic_to_tickets')
   })
 })

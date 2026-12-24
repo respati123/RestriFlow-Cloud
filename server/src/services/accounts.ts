@@ -68,13 +68,13 @@ export async function requestPasswordReset(ctx: AppContext, email: string): Prom
     await insertReset(tx, { tokenHash: tokenHash(rawToken), userId: account.id, expiresAt: new Date(Date.now() + resetLifetimeMs) })
   })
   if (!ctx.config.smtp.host) {
-    ctx.logger.warn('SMTP_HOST is not set. A password reset email was not sent.')
+    ctx.logger.warn('email.smtp_not_configured', { email: 'password_reset' })
     return
   }
   try {
     await sendPasswordResetEmail(ctx.config, account.email, `${ctx.config.publicWebUrl}/reset-password?token=${encodeURIComponent(rawToken)}`)
   } catch (error) {
-    ctx.logger.error('Password reset email delivery failed', { error })
+    ctx.logger.error('email.send_failed', { email: 'password_reset', recipientDomain: account.email.split('@').at(-1), error })
   }
 }
 

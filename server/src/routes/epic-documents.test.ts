@@ -48,7 +48,7 @@ describe.skipIf(!databaseEnabled)('epic document routes', () => {
 
     const list = data(await call('GET', '/issues/AUTH-001/documents'))
     expect((list.documents as Body[]).map((document) => document.kind)).toEqual(['spec', 'design'])
-    expect(list.blocked).toEqual({ spec: null, design: null, contract: 'design_approved' })
+    expect(list.blocked).toEqual({ spec: null, design: null, contract: null })
   })
 
   test('errors keep the shared shape: missing sections, a blocked step, and an unknown section', async () => {

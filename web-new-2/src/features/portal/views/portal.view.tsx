@@ -38,6 +38,7 @@ function sectionCopy(t: TFunction): Record<WorkspaceSection, { title: string; de
     'admin-workspaces': { title: t('nav.adminWorkspaces'), description: t('desc.adminWorkspaces') },
     'admin-skills': { title: t('nav.adminSkills'), description: t('desc.adminSkills') },
     skills: { title: t('nav.skills'), description: t('desc.skills') },
+    knowledge: { title: t('nav.knowledge'), description: t('desc.knowledge') },
   }
 }
 

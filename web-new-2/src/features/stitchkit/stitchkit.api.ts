@@ -19,11 +19,9 @@ import type { DocumentPayload } from './stitchkit.doc'
 // Errors come from two places: the portal (`{ code, error }`, e.g. APP_UNAVAILABLE when the design server is down)
 // and the design server behind it (`{ error, conflict }`). Both end up here as one error type.
 export class StitchkitError extends ApiError {
-  readonly code: string | null
   readonly conflict: boolean
   constructor(message: string, status: number, code: string | null, conflict: boolean) {
-    super(message, status)
-    this.code = code
+    super(message, status, code)
     this.conflict = conflict
   }
 }

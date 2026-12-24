@@ -20,8 +20,10 @@ import type {
   EpicUiDesigns,
   Issue,
   IssueActivityEvent,
+  IssueLink,
   IssueType,
   KanbanFlowMetrics,
+  LinkKind,
   Page,
   PlanningComment,
   ProductFlow,
@@ -38,6 +40,7 @@ import type {
   SprintReport,
   Ticket,
   TicketDetails,
+  TicketFlow,
   TicketRole,
   UpdateIssueInput,
   UpdateProductFlowInput,
@@ -261,15 +264,27 @@ export const projectService = {
       await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/delivers`, 'PUT', { numbers }),
     ).criteria,
 
+  issueCriteria: async (workspaceId: string, projectId: string, ref: string) =>
+    data<{ criteria: AcceptanceCriterion[] }>(
+      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/delivers`),
+    ).criteria,
+
+  issueLinks: async (workspaceId: string, projectId: string, ref: string) =>
+    data<{ links: IssueLink[] }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/links`)).links,
+
+  addIssueLink: (workspaceId: string, projectId: string, ref: string, toId: string, kind: LinkKind) =>
+    request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/links`, 'POST', { toId, kind }),
+
+  removeIssueLink: (workspaceId: string, projectId: string, ref: string, linkId: string) =>
+    request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/links/${encodeURIComponent(linkId)}`, 'DELETE'),
+
+  ticketFlows: async (workspaceId: string, projectId: string, ref: string) =>
+    data<{ flows: TicketFlow[] }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/flows`)).flows,
+
   setTicketDependencies: async (workspaceId: string, projectId: string, ref: string, refs: string[]) =>
     data<{ dependsOn: string[] }>(
       await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/dependencies`, 'PUT', { refs }),
     ).dependsOn,
-
-  approveTicket: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/ticket-approval`, 'POST'),
-    ).ticket,
 
   saveTicketPlan: async (
     workspaceId: string,
@@ -298,16 +313,6 @@ export const projectService = {
     data<EpicUiDesigns>(
       await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(epicRef)}/ui-designs/approval`, 'POST'),
     ),
-
-  setReadinessOverride: async (workspaceId: string, projectId: string, ref: string, reason: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/readiness-override`, 'POST', { reason }),
-    ).ticket,
-
-  clearReadinessOverride: async (workspaceId: string, projectId: string, ref: string) =>
-    data<{ ticket: Ticket }>(
-      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/readiness-override`, 'DELETE'),
-    ).ticket,
 
   projectMembers: async (workspaceId: string, projectId: string) =>
     data<{ members: ProjectMember[] }>(await request(`${projectBase(workspaceId, projectId)}/members`)).members,

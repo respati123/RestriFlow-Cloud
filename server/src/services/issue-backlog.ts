@@ -6,6 +6,7 @@ import { findIssue, listBacklogPage, listSprintIssues, markPublished, neighbourR
 import { findProjectSettings } from '@/repositories/project-settings.repository'
 import { listSprintRows, type SprintRow } from '@/repositories/sprints.repository'
 import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
+import { tellUnassigned } from '@/services/handover'
 import { resolveProjectRoles } from '@/services/project-roles'
 
 export interface Placement {
@@ -62,6 +63,7 @@ export async function publishIssue(db: SQL, scope: IssueScope, actor: Actor, ref
       await markPublished(tx, scope.projectId, issue.id)
       await logEvent(tx, scope, actor, issue.id, 'issue.published', {})
     })
+    if (issue.isTicket && !issue.assigneeId) await tellUnassigned(db, { ...scope, actorId: actor.userId }, { id: issue.id, code: issue.ticketCode ?? issue.key, title: issue.title })
   }
   return (await findIssue(db, scope.projectId, issue.id)) as IssueRow
 }

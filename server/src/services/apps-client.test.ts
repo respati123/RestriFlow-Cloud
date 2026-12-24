@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { exportPKCS8, generateKeyPair, importJWK, jwtVerify } from 'jose'
 import { createOidcKeys } from './oidc-keys'
+import { runWithRequest } from '@/lib/request-context'
 import { createAppsClient } from './apps-client'
 
 const issuer = 'https://docs.example.test/api/oidc'
@@ -9,6 +10,7 @@ const actor = { id: 'user-1', email: 'ana@example.test', isAdmin: false }
 // A fake app: project lists in both app shapes, one project detail each, and an MCP endpoint that answers over SSE.
 function startFakeApp() {
   const seen: {
+    requestId?: string | null
     authorization?: string
     mcp?: { headers: Headers; body: { method: string; params: Record<string, unknown> } }
     sync?: { authorization?: string; body: unknown }
@@ -18,6 +20,7 @@ function startFakeApp() {
     async fetch(request) {
       const url = new URL(request.url)
       seen.authorization = request.headers.get('authorization') ?? undefined
+      seen.requestId = request.headers.get('x-request-id')
       if (url.pathname === '/api/sync/projects/d1/members' && request.method === 'PUT') {
         seen.sync = { authorization: seen.authorization, body: await request.json() }
         return Response.json({ ok: true })
@@ -52,6 +55,14 @@ describe('apps client', () => {
 
   afterAll(() => {
     fake.server.stop(true)
+  })
+
+  test('passes the request id on, so the log lines of both servers can be joined', async () => {
+    const client = createAppsClient({ apps: { dbdesign: fake.base, stitchkit: null }, keys })
+    await runWithRequest({ requestId: 'req-join-1' }, () => client.syncDbdesignMembers('d1', []))
+    expect(fake.seen.requestId).toBe('req-join-1')
+    await client.syncDbdesignMembers('d1', [])
+    expect(fake.seen.requestId).toBeNull()
   })
 
   test('an app without an address or without OIDC keys is not enabled', () => {

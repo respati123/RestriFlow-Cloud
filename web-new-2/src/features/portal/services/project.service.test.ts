@@ -45,7 +45,7 @@ it('posts sprint start and close actions to the sprint endpoints', async () => {
   expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ carryTo: 'backlog' })
 })
 
-it('calls readiness override, dependencies, disciplines, and wip limit endpoints with expected payloads', async () => {
+it('calls dependencies, disciplines, and wip limit endpoints with expected payloads', async () => {
   const fetcher = vi.fn().mockImplementation(
     async () =>
       new Response(
@@ -61,27 +61,19 @@ it('calls readiness override, dependencies, disciplines, and wip limit endpoints
   )
   vi.stubGlobal('fetch', fetcher)
 
-  await projectService.setReadinessOverride('w1', 'p1', 'AUTH-001-BE-1', 'Approved early')
-  await projectService.clearReadinessOverride('w1', 'p1', 'AUTH-001-BE-1')
   await projectService.setTicketDependencies('w1', 'p1', 'AUTH-001-BE-1', ['AUTH-001-BE-0'])
   await projectService.assignProjectMember('w1', 'p1', 'u1', ['pm', 'tech_lead'])
   await projectService.setWipLimit('w1', 'p1', 'in_progress', 2)
 
-  expect(fetcher.mock.calls[0][0]).toBe('/api/workspaces/w1/projects/p1/issues/AUTH-001-BE-1/readiness-override')
-  expect(fetcher.mock.calls[0][1].method).toBe('POST')
-  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ reason: 'Approved early' })
+  expect(fetcher.mock.calls[0][0]).toBe('/api/workspaces/w1/projects/p1/issues/AUTH-001-BE-1/dependencies')
+  expect(fetcher.mock.calls[0][1].method).toBe('PUT')
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ refs: ['AUTH-001-BE-0'] })
 
-  expect(fetcher.mock.calls[1][1].method).toBe('DELETE')
+  expect(fetcher.mock.calls[1][0]).toBe('/api/workspaces/w1/projects/p1/members')
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ userId: 'u1', disciplines: ['pm', 'tech_lead'] })
 
-  expect(fetcher.mock.calls[2][0]).toBe('/api/workspaces/w1/projects/p1/issues/AUTH-001-BE-1/dependencies')
-  expect(fetcher.mock.calls[2][1].method).toBe('PUT')
-  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ refs: ['AUTH-001-BE-0'] })
-
-  expect(fetcher.mock.calls[3][0]).toBe('/api/workspaces/w1/projects/p1/members')
-  expect(JSON.parse(fetcher.mock.calls[3][1].body)).toEqual({ userId: 'u1', disciplines: ['pm', 'tech_lead'] })
-
-  expect(fetcher.mock.calls[4][0]).toBe('/api/workspaces/w1/projects/p1/wip-limits/in_progress')
-  expect(JSON.parse(fetcher.mock.calls[4][1].body)).toEqual({ limit: 2 })
+  expect(fetcher.mock.calls[2][0]).toBe('/api/workspaces/w1/projects/p1/wip-limits/in_progress')
+  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ limit: 2 })
 })
 
 it('calls product flow list, read, create, update, and delete endpoints', async () => {

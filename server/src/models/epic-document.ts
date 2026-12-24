@@ -1,5 +1,5 @@
-// The documents an epic holds, in the order the team standard makes them: the PM's spec, then the tech lead's design,
-// then the tech lead's contract. Each one waits for the one before it to be approved.
+// The documents an epic holds: the PM's spec, the tech lead's optional design, and the backend's API contract.
+// The design and the contract both wait for the published spec.
 export const EPIC_DOCUMENT_KINDS = ['spec', 'design', 'contract'] as const
 export type EpicDocumentKind = (typeof EPIC_DOCUMENT_KINDS)[number]
 
@@ -16,10 +16,10 @@ export const EPIC_DOCUMENT_SECTIONS: Record<EpicDocumentKind, readonly string[]>
 }
 
 // The document a kind is built from. The spec stands first.
-export const EPIC_DOCUMENT_SOURCE: Record<EpicDocumentKind, EpicDocumentKind | null> = { spec: null, design: 'spec', contract: 'design' }
+export const EPIC_DOCUMENT_SOURCE: Record<EpicDocumentKind, EpicDocumentKind | null> = { spec: null, design: 'spec', contract: 'spec' }
 
-// The PM approves the spec. The tech lead approves the design and the contract.
-export const EPIC_DOCUMENT_OWNER: Record<EpicDocumentKind, 'pm' | 'tech_lead'> = { spec: 'pm', design: 'tech_lead', contract: 'tech_lead' }
+// Whoever writes a document publishes it: the PM the spec, the tech lead the design, the backend the contract.
+export const EPIC_DOCUMENT_OWNER: Record<EpicDocumentKind, 'pm' | 'tech_lead' | 'backend'> = { spec: 'pm', design: 'tech_lead', contract: 'backend' }
 
 export const SECTION_MAX_LENGTH = 20_000
 
@@ -56,8 +56,8 @@ export interface DocumentState {
   stale: boolean
 }
 
-// Why a kind cannot be drafted or approved yet, or null when it can. A design needs an approved spec that has not moved
-// on since, and a contract needs the same of the design.
+// Why a kind cannot be drafted or approved yet, or null when it can. A design or contract needs an approved spec that
+// has not moved on since.
 export function blockedBy(kind: EpicDocumentKind, live: Partial<Record<EpicDocumentKind, DocumentState>>): string | null {
   const sourceKind = EPIC_DOCUMENT_SOURCE[kind]
   if (sourceKind === null) return null

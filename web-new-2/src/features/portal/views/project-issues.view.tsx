@@ -33,7 +33,6 @@ import {
   nextBoardStatusForDrop,
 } from '../utils/project-issues.utils'
 import { ReadinessBadge } from './epic-tickets.view'
-import { statusesForType } from './project-dialogs.view'
 import { BoardSkeleton, EmptyView, ErrorView, RowsSkeleton } from './state.view'
 
 const PRIORITIES: IssuePriority[] = ['urgent', 'high', 'medium', 'low']
@@ -85,7 +84,8 @@ export function InlineIssueRow({
 
   const epic = issue.parentId ? epicsById.get(issue.parentId) : undefined
   const overdue = isOverdue(issue)
-  const statusOptions = statusesForType(issue.type)
+  const statusOptions = vm.rules.statusOptions(issue)
+  const canMove = vm.canEdit && statusOptions.length > 1
 
   return (
     <DraggableIssueSurface
@@ -102,7 +102,7 @@ export function InlineIssueRow({
               type="button"
               variant="ghost"
               size="icon-sm"
-              disabled={!vm.canEdit}
+              disabled={!vm.canEdit || !vm.rules.canEditContent(issue)}
               className="size-6 shrink-0 cursor-pointer"
               title={t(`projects.priority.${issue.priority}`)}
               onClick={(event) => event.stopPropagation()}
@@ -144,7 +144,7 @@ export function InlineIssueRow({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                disabled={!vm.canEdit}
+                disabled={!canMove}
                 className="size-6 shrink-0 cursor-pointer"
                 title={issue.status ? t(`projects.status.${issue.status}`) : ''}
                 onClick={(event) => event.stopPropagation()}
@@ -220,7 +220,7 @@ export function InlineIssueRow({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={!vm.canEdit}
+              disabled={!vm.canEdit || !vm.rules.canAssign(issue.type)}
               className="h-7 cursor-pointer px-2 text-xs font-normal text-muted-foreground"
               onClick={(event) => event.stopPropagation()}
             >
@@ -294,6 +294,7 @@ export function IssueKanbanBoard({
     if (!dropped) return
     if (boardColumnFor(dropped.status) === column) return
     const targetStatus: IssueStatus = nextBoardStatusForDrop(dropped.type, column)
+    if (!vm.rules.statusOptions(dropped).includes(targetStatus)) return
     vm.updateIssue.mutate({ ref: dropped.id, patch: { status: targetStatus } })
   }
 
@@ -327,7 +328,7 @@ export function IssueKanbanBoard({
                 >
                   {wipLimit !== null ? `${items.length} / ${wipLimit}` : items.length}
                 </Badge>
-                {vm.canEdit && (
+                {vm.canEdit && vm.rules.createTypes.includes('task') && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -357,13 +358,14 @@ export function IssueKanbanBoard({
                 {items.map((issue) => {
                   const epic = issue.parentId ? epicsById.get(issue.parentId) : undefined
                   const readiness = readinessByIssueId?.get(issue.id)
-                  const statusOptions = statusesForType(issue.type)
+                  const statusOptions = vm.rules.statusOptions(issue)
+                  const canMove = vm.canEdit && statusOptions.length > 1
 
                   return (
                     <DraggableIssueSurface
                       key={issue.id}
                       issueId={issue.id}
-                      disabled={!vm.canEdit}
+                      disabled={!canMove}
                       onClick={() => vm.setSelectedIssueId(issue.id)}
                       data-testid={`${testIdPrefix}-card-${issue.key}`}
                       className="cursor-pointer rounded-lg border border-border bg-card p-3 transition-colors duration-150 hover:bg-accent/50"
@@ -406,7 +408,7 @@ export function IssueKanbanBoard({
                             <ProjectText className="text-xs text-muted-foreground">
                               {shortHandle(issue.assigneeEmail, t('projects.unassigned'))}
                             </ProjectText>
-                            {vm.canEdit && statusOptions.length > 0 && (
+                            {canMove && (
                               <Popover>
                                 <PopoverTrigger asChild>
                                   <Button
@@ -567,7 +569,7 @@ export function ProjectIssuesView({
               </Select>
             )}
             <DisplayModeToggle mode={vm.viewMode} onChange={vm.setViewMode} />
-            {vm.canEdit && (
+            {vm.canEdit && vm.rules.createTypes.includes('bug') && (
               <Button
                 size="sm"
                 variant="outline"
@@ -692,7 +694,7 @@ export function ProjectIssuesView({
                     </Badge>
                   </Button>
 
-                  {vm.canEdit && (
+                  {vm.canEdit && vm.rules.createTypes.includes('task') && (
                     <Button
                       type="button"
                       variant="ghost"

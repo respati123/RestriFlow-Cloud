@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
+import { log } from '@/lib/logger'
 import { isCalendarDate } from '@/lib/calendar-date'
 import { findPlanningDocument } from '@/repositories/planning-documents.repository'
 import { AppError } from '@/lib/errors/app-error'
@@ -42,7 +43,9 @@ import { keyOwner } from '@/repositories/project-settings.repository'
 import { ensureAssigneeInProject } from '@/repositories/projects.repository'
 import { findReleaseRow } from '@/repositories/releases.repository'
 import { findSprint, insertScopeEvent } from '@/repositories/sprints.repository'
-import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
+import { tellIfReadyForQa, tellReadyForReview } from '@/services/handover'
+import { holdsRole, mayAssign, type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
+import { assertMayStart } from '@/services/tickets'
 
 export interface IssueScope {
   workspaceId: string
@@ -94,13 +97,13 @@ export interface UpdateIssueInput {
 export const invalid = () => new AppError('ISSUE_INPUT_INVALID')
 export const isAgent = (actor: Actor) => Boolean(actor.agent || actor.apiKeyId)
 const isIssueType = (value: unknown): value is IssueType => (ISSUE_TYPES as readonly unknown[]).includes(value)
-const hasDiscipline = (roles: ProjectRoles, discipline: string | null) => discipline !== null && roles.disciplines.includes(discipline)
+const hasDiscipline = (roles: ProjectRoles, discipline: string | null) => discipline !== null && holdsRole(roles, discipline)
 
 function mayCreate(type: IssueType, roles: ProjectRoles, subtaskRole: string | null): boolean {
   if (roles.workspaceRole === 'viewer') return false
-  if (type === 'bug') return true
+  if (type === 'bug') return roles.isPm || holdsRole(roles, 'qa')
   if (type === 'subtask') return roles.isTechLead || hasDiscipline(roles, subtaskRole)
-  return roles.isPm || roles.isTechLead
+  return roles.isPm
 }
 
 export async function createIssue(db: SQL, scope: IssueScope, actor: Actor, input: CreateIssueInput): Promise<IssueRow> {
@@ -114,9 +117,10 @@ export async function createIssue(db: SQL, scope: IssueScope, actor: Actor, inpu
     if (!mayAdd) throw new AppError('ROLE_NOT_ALLOWED')
     input = { ...input, assigneeId: input.assigneeId === undefined ? actor.userId : input.assigneeId }
   } else if (!mayCreate(input.type, roles, input.role ?? null)) throw new AppError('ROLE_NOT_ALLOWED')
+  if (input.type !== 'subtask' && input.assigneeId && !mayAssign(roles, input.type)) throw new AppError('ROLE_NOT_ALLOWED')
   const id = await db.begin((tx) => insertNewIssue(tx, scope, actor, input))
   const created = (await findIssue(db, scope.projectId, id)) as IssueRow
-  if (created.assigneeId) await notifyIssueChange(db, scope, actor, { ...created, assigneeId: null }, created, { assigneeId: { from: null, to: created.assigneeId } })
+  if (created.assigneeId) await notifyIssueChange(db, scope, actor, { ...created, assigneeId: null }, created, { assigneeId: { from: null, to: created.assigneeId } }, new Set())
   return created
 }
 
@@ -147,9 +151,9 @@ export async function insertNewIssue(tx: SQL, scope: IssueScope, actor: Actor, i
     sourceDocumentId: source.documentId,
     sourceVersion: source.version,
     sourceSection: input.sourceSection ?? null,
-    // Epics and stories wait for an approver to publish them. Agents only draft, except the steps an engineer's agent
-    // adds under a ticket, which are that engineer's own work and show right away.
-    published: (!isAgent(actor) && (input.type === 'task' || input.type === 'bug' || input.type === 'subtask')) || (input.type === 'subtask' && fields.parentType === 'task'),
+    // Epics and stories wait for an approver to publish them. Agents only draft, except a bug, which reaches the engineer
+    // it is handed to, and the steps an engineer's agent adds under a ticket, which show right away.
+    published: input.type === 'bug' || (!isAgent(actor) && (input.type === 'task' || input.type === 'subtask')) || (input.type === 'subtask' && fields.parentType === 'task'),
     createdBy: actor.userId,
     featurePrefix: fields.featurePrefix,
   })
@@ -217,6 +221,11 @@ export async function updateIssue(db: SQL, scope: IssueScope, actor: Actor, ref:
   if (roles.workspaceRole === 'viewer') throw new AppError('ROLE_NOT_ALLOWED')
   const fields = await validatedPatch(db, scope, issue, patch)
   checkPermissions(issue, roles, actor, patch)
+  // An agent starts a ticket, or a step of one, only once the ticket is Ready and planned.
+  if (isAgent(actor) && issue.status === 'todo' && patch.status !== undefined && patch.status !== 'todo') {
+    const ticket = issue.type === 'subtask' && issue.parentId ? await findIssue(db, scope.projectId, issue.parentId) : issue
+    if (ticket?.type === 'task' && ticket.isTicket) await assertMayStart(db, ticket)
+  }
   if (patch.status !== undefined && patch.status !== issue.status) await checkStatusRules(db, issue, patch)
 
   const changes = changesOf(issue, fields)
@@ -233,7 +242,7 @@ export async function updateIssue(db: SQL, scope: IssueScope, actor: Actor, ref:
     await logEvent(tx, scope, actor, issue.id, 'issue.updated', { fields: Object.keys(patch), changes })
   })
   const updated = (await findIssue(db, scope.projectId, issue.id)) as IssueRow
-  await notifyIssueChange(db, scope, actor, issue, updated, changes)
+  await notifyIssueChange(db, scope, actor, issue, updated, changes, await handOver(db, scope, actor, issue, updated))
   return updated
 }
 
@@ -254,12 +263,21 @@ function changesOf(issue: IssueRow, fields: IssuePatch): Record<string, { from: 
   return changes
 }
 
+// A ticket or bug that moves to review goes to the tech lead, and the last finished ticket of an epic to QA.
+async function handOver(db: SQL, scope: IssueScope, actor: Actor, before: IssueRow, after: IssueRow): Promise<Set<string>> {
+  if ((after.type !== 'task' && after.type !== 'bug') || before.status === after.status) return new Set()
+  const from = { ...scope, actorId: actor.userId }
+  if (after.status === 'in_review') return tellReadyForReview(db, from, { id: after.id, code: after.ticketCode ?? after.key, title: after.title })
+  if (after.status === 'done' && after.type === 'task' && after.parentId) await tellIfReadyForQa(db, from, after.parentId)
+  return new Set()
+}
+
 // Changes worth a notification. Editing the description alone stays quiet.
 const NOTIFY_FIELDS = new Set(['status', 'priority', 'assigneeId', 'dueDate', 'startDate', 'title', 'points', 'parentId'])
 
 // Tells the people around an issue what changed: its new assignee, its previous one, its creator and everyone who
 // commented on it. Only members who may open the issue hear about it, so a draft reaches only approvers and its creator.
-async function notifyIssueChange(db: SQL, scope: IssueScope, actor: Actor, before: IssueRow, after: IssueRow, changes: Record<string, unknown>): Promise<void> {
+async function notifyIssueChange(db: SQL, scope: IssueScope, actor: Actor, before: IssueRow, after: IssueRow, changes: Record<string, unknown>, told: Set<string>): Promise<void> {
   const fields = Object.keys(changes).filter((field) => NOTIFY_FIELDS.has(field))
   if (fields.length === 0) return
   try {
@@ -268,7 +286,7 @@ async function notifyIssueChange(db: SQL, scope: IssueScope, actor: Actor, befor
     for (const id of [after.assigneeId, before.assigneeId, after.createdBy, ...(await listCommentAuthorIds(db, scope.workspaceId, after.id))]) {
       if (id && !recipients.has(id)) recipients.set(id, 'issue_updated')
     }
-    recipients.delete(actor.userId)
+    for (const id of [actor.userId, ...told]) recipients.delete(id)
     if (recipients.size === 0) return
     const author = await findUserById(db, actor.userId)
     const data = {
@@ -286,8 +304,7 @@ async function notifyIssueChange(db: SQL, scope: IssueScope, actor: Actor, befor
       await notify(db, userId, kind, `/w/${scope.workspaceId}/projects?project=${scope.projectId}&issue=${after.id}`, data)
     }
   } catch (error) {
-    // shortcut: a failed notification is printed, not sent to the request logger, until services get the app context.
-    console.error('Issue change notification failed', error)
+    log().error('notification.issue_change_failed', { error })
   }
 }
 
@@ -403,26 +420,42 @@ async function validatedPatch(db: SQL, scope: IssueScope, issue: IssueRow, patch
   }
 }
 
-function checkPermissions(issue: IssueRow, roles: ProjectRoles, actor: Actor, patch: UpdateIssueInput): void {
+// Who moves an item. The tech lead finishes a ticket or a bug. Its assignee takes it up to review. QA sends a bug back.
+function mayMove(issue: IssueRow, roles: ProjectRoles, actor: Actor, next: string): boolean {
   const mine = issue.assigneeId === actor.userId
-  const matchingSubtask = issue.type === 'subtask' && hasDiscipline(roles, issue.role)
-  const editsContent = roles.isApprover || (issue.type === 'bug' && issue.createdBy === actor.userId) || matchingSubtask
+  if (issue.type === 'story') {
+    const qa = hasDiscipline(roles, 'qa')
+    return (roles.isApprover || qa) && (next !== 'done' || roles.isPm || qa)
+  }
+  if (issue.type === 'subtask') return roles.isApprover || mine || hasDiscipline(roles, issue.role)
+  if (roles.isTechLead) return true
+  if (next === 'done') return false
+  const retest = issue.type === 'bug' && next === 'todo' && holdsRole(roles, 'qa')
+  return retest || (mine && issue.status !== 'done')
+}
+
+export function checkPermissions(issue: IssueRow, roles: ProjectRoles, actor: Actor, patch: UpdateIssueInput): void {
+  const mine = issue.assigneeId === actor.userId
+  const subtask = issue.type === 'subtask'
+  const matchingSubtask = subtask && hasDiscipline(roles, issue.role)
+  const editsContent = roles.isPm || matchingSubtask || (subtask && roles.isTechLead) || (issue.type === 'bug' && holdsRole(roles, 'qa'))
 
   // The PM owns the product areas, so only the PM renames the code of a feature (owner may also do so via MCP).
   if (patch.featurePrefix !== undefined && (!roles.isPm || (isAgent(actor) && roles.workspaceRole !== 'owner'))) throw new AppError('ROLE_NOT_ALLOWED')
   if (patch.releaseId !== undefined && !roles.isApprover) throw new AppError('ROLE_NOT_ALLOWED')
-  if (patch.status !== undefined) {
-    // Non-owner agent keys move only a sub-task assigned to its owner.
-    if (isAgent(actor) && roles.workspaceRole !== 'owner' && !(issue.type === 'subtask' && mine)) throw new AppError('ISSUE_AGENT_FORBIDDEN')
-    const qa = hasDiscipline(roles, 'qa')
-    const allowed = issue.type === 'story' ? (roles.isApprover || qa) && (patch.status !== 'done' || roles.isPm || qa) : roles.isApprover || mine || matchingSubtask
-    if (!allowed) throw new AppError('ROLE_NOT_ALLOWED')
+  if (patch.status !== undefined && patch.status !== issue.status) {
+    // Non-owner agent keys move a ticket, a bug, or a sub-task assigned to their owner. Stories stay with people.
+    const agentMay = issue.type === 'task' || issue.type === 'bug' || (subtask && mine)
+    if (isAgent(actor) && roles.workspaceRole !== 'owner' && !agentMay) throw new AppError('ISSUE_AGENT_FORBIDDEN')
+    if (!mayMove(issue, roles, actor, patch.status)) throw new AppError('ROLE_NOT_ALLOWED')
   }
   const content = [patch.title, patch.description, patch.acceptanceCriteria, patch.priority, patch.parentId, patch.startDate, patch.dueDate]
   if (content.some((value) => value !== undefined) && !editsContent) throw new AppError('ROLE_NOT_ALLOWED')
-  // A member may take an issue for themselves or hand their own back.
-  const selfAssign = patch.assigneeId === actor.userId || (patch.assigneeId === null && mine)
-  if (patch.assigneeId !== undefined && !editsContent && !selfAssign) throw new AppError('ROLE_NOT_ALLOWED')
+  if (patch.assigneeId !== undefined && patch.assigneeId !== issue.assigneeId) {
+    // A sub-task is a step of an engineer: they may take it or hand their own back.
+    const selfAssign = patch.assigneeId === actor.userId || (patch.assigneeId === null && mine)
+    if (!(subtask ? editsContent || selfAssign : mayAssign(roles, issue.type))) throw new AppError('ROLE_NOT_ALLOWED')
+  }
 }
 
 async function checkStatusRules(db: SQL, issue: IssueRow, patch: UpdateIssueInput): Promise<void> {
@@ -431,8 +464,8 @@ async function checkStatusRules(db: SQL, issue: IssueRow, patch: UpdateIssueInpu
     if (criteria.trim() === '' || !issue.designApprovedAt) throw new AppError('ISSUE_NOT_READY')
   }
   if (patch.status === 'done' && issue.type !== 'subtask') {
-    const open = (await listChildren(db, issue.id)).some((child) => child.type === 'subtask' && child.status !== 'done')
-    if (open) throw new AppError('ISSUE_SUBTASKS_OPEN')
+    const open = (await listChildren(db, issue.id)).filter((child) => child.type === 'subtask' && child.status !== 'done')
+    if (open.length > 0) throw new AppError('ISSUE_SUBTASKS_OPEN', { details: { subtasks: open.map((child) => child.key) } })
   }
 }
 

@@ -83,7 +83,7 @@ export function EpicTicketsView({
   epic,
   workspaceId,
   members,
-  isTechLead,
+  canWrite,
   onSelectIssue,
   onEditTicket,
 }: {
@@ -91,7 +91,7 @@ export function EpicTicketsView({
   epic: Issue
   workspaceId: string
   members: MemberOption[]
-  isTechLead: boolean
+  canWrite: boolean
   onSelectIssue: (issueId: string) => void
   onEditTicket: (ticket: EpicTicket) => void
 }) {
@@ -247,7 +247,7 @@ export function EpicTicketsView({
                     <ProjectText className="min-w-16 text-right text-xs text-muted-foreground">
                       {shortHandle(ticket.issue.assigneeEmail, t('projects.unassigned'))}
                     </ProjectText>
-                    {isTechLead && (
+                    {canWrite && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -277,7 +277,7 @@ export function EpicTicketsView({
           </ProjectStack>
         )}
 
-        {isTechLead && (
+        {canWrite && (
           <ProjectStack className="gap-2 border-t border-border bg-muted/20 px-3 py-2">
             <ProjectRow className="flex-wrap gap-2">
               <Plus className="size-3.5 shrink-0 text-muted-foreground" />

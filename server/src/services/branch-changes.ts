@@ -55,7 +55,7 @@ function checkExpectedHead(branch: BranchRecord, expectedHeadCommitId: string | 
 // The branch head with every waiting change applied in order. A change that no longer fits fails here, not at commit.
 async function treeWithWaiting(db: SQL, workspaceId: string, branch: BranchRecord): Promise<TreeNode[]> {
   let tree = await treeAt(db, workspaceId, branch.headCommitId)
-  for (const change of await listPendingChanges(db, branch.id)) tree = applyApiOperations(tree, parseApiOperations(change.operations), change.id)
+  for (const change of await listPendingChanges(db, branch.id)) tree = applyApiOperations(tree, parseApiOperations(change.operations), change.id, true)
   return tree
 }
 
@@ -103,7 +103,7 @@ export async function commitBranchChanges(
     for (const change of waiting) {
       const operations = parseApiOperations(change.operations)
       const before = tree
-      tree = applyApiOperations(tree, operations, change.id)
+      tree = applyApiOperations(tree, operations, change.id, true)
       const commitId = randomUUID()
       const parentIds = headId ? [headId] : []
       await insertCommit(tx, {

@@ -2,15 +2,9 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useMemo, useRef, useState } from 'react'
 import { useSyncUrlSearch } from '@/hooks/use-sync-url-search'
 import type {
-  AddPlanningCommentInput,
-  AssignReleaseIssuesInput,
   BacklogData,
-  ChecklistItem,
-  CommentTargetKind,
   CreateIssueInput,
   CreateProductFlowInput,
-  CreateReleaseInput,
-  CreateSprintInput,
   EpicDocuments,
   Issue,
   IssuePriority,
@@ -20,15 +14,14 @@ import type {
   ProjectDiscipline,
   ProjectMode,
   ProjectReportTab,
-  PublishReleaseInput,
   TicketDetails,
   TicketRole,
   UpdateIssueInput,
   UpdateProductFlowInput,
-  UpdateReleaseInput,
   WorkspaceRole,
 } from '../models/portal.model'
 import { projectService } from '../services/project.service'
+import { memberRoles } from '../utils/member-roles.utils'
 import {
   type BoardColumnKey,
   createOnce,
@@ -50,6 +43,11 @@ import {
 import { ALL_FILTERS, rangeStartFor, shiftAnchor, type TimelineFilters, type TimelineScale, todayString } from '../utils/timeline.utils'
 import { portalKeys } from './portal.keys'
 import { useEpicWorkspaceViewModel } from './use-epic-workspace.viewmodel'
+import { useIssueChecklist } from './use-issue-checklist.viewmodel'
+import { useOpenIssueViewModel } from './use-open-issue.viewmodel'
+import { useProjectReleases } from './use-project-releases.viewmodel'
+import { useProjectReports } from './use-project-reports.viewmodel'
+import { useProjectSprints } from './use-project-sprints.viewmodel'
 
 export type { ProjectSubTab }
 
@@ -320,11 +318,11 @@ export function useProjectsViewModel(input: {
     enabled: projectEnabled && subTab === 'specs',
   })
 
-  const checklist = useQuery({
-    queryKey: portalKeys.issueChecklist(workspaceId, projectId, selectedIssueId ?? ''),
-    queryFn: () => projectService.checklist(workspaceId, projectId, selectedIssueId ?? ''),
-    enabled: projectEnabled && !!selectedIssueId,
-    staleTime: 10000,
+  const { checklist, addChecklistItem, toggleChecklistItem, deleteChecklistItem } = useIssueChecklist({
+    workspaceId,
+    projectId,
+    enabled: projectEnabled,
+    selectedIssueId,
   })
 
   const myDisciplines = useMemo(() => {
@@ -332,13 +330,11 @@ export function useProjectsViewModel(input: {
     return projectMembers.data?.find((member) => member.userId === currentUserId)?.disciplines ?? []
   }, [currentUserId, projectMembers.data])
 
-  const isOwner = workspaceRole === 'owner'
-  const isViewer = workspaceRole === 'viewer'
-  const isPm = !isViewer && (isOwner || myDisciplines.includes('pm'))
-  const isTechLead = !isViewer && (isOwner || myDisciplines.includes('tech_lead'))
-  const isApprover = isPm || isTechLead
-  const isUiUx = !isViewer && myDisciplines.includes('ui_ux')
-  const isQa = !isViewer && myDisciplines.includes('qa')
+  const { isOwner, isViewer, isPm, isTechLead, isApprover, isUiUx, isQa, rules } = memberRoles({
+    workspaceRole,
+    userId: currentUserId,
+    disciplines: myDisciplines,
+  })
 
   const invalidateProjectData = async () => {
     await Promise.all([
@@ -489,62 +485,6 @@ export function useProjectsViewModel(input: {
     onSuccess: invalidateProjectData,
   })
 
-  const createSprint = useMutation({
-    meta: { success: 'toast.sprintCreated' },
-    mutationFn: (payload: CreateSprintInput) => projectService.createSprint(workspaceId, projectId, payload),
-    onSuccess: async () => {
-      setCreateSprintOpen(false)
-      await invalidateProjectData()
-    },
-  })
-
-  const startSprint = useMutation({
-    meta: { success: 'toast.sprintStarted' },
-    mutationFn: (sprintId: string) => projectService.startSprint(workspaceId, projectId, sprintId),
-    onSuccess: invalidateProjectData,
-  })
-
-  const closeSprint = useMutation({
-    meta: { success: 'toast.sprintClosed' },
-    mutationFn: ({ sprintId, carryTo }: { sprintId: string; carryTo: string }) =>
-      projectService.closeSprint(workspaceId, projectId, sprintId, carryTo),
-    onSuccess: async () => {
-      setClosingSprintId(null)
-      await invalidateProjectData()
-    },
-  })
-
-  const addSprintItem = useMutation({
-    meta: { success: 'toast.addedToSprint' },
-    mutationFn: ({ sprintId, issueId }: { sprintId: string; issueId: string }) =>
-      projectService.addSprintItem(workspaceId, projectId, sprintId, issueId),
-    onSuccess: invalidateProjectData,
-  })
-
-  const removeSprintItem = useMutation({
-    meta: { success: 'toast.removedFromSprint' },
-    mutationFn: ({ sprintId, issueRef }: { sprintId: string; issueRef: string }) =>
-      projectService.removeSprintItem(workspaceId, projectId, sprintId, issueRef),
-    onSuccess: invalidateProjectData,
-  })
-
-  const moveIssueToSprint = async (issue: Issue, targetSprintId: string | null) => {
-    const currentSprintId = sprints.find((s) => s.issues.some((item) => item.id === issue.id))?.id ?? issue.sprintId ?? null
-    if (currentSprintId === targetSprintId) return
-    if (currentSprintId && targetSprintId === null) {
-      await removeSprintItem.mutateAsync({ sprintId: currentSprintId, issueRef: issue.id })
-      return
-    }
-    if (!currentSprintId && targetSprintId) {
-      await addSprintItem.mutateAsync({ sprintId: targetSprintId, issueId: issue.id })
-      return
-    }
-    if (currentSprintId && targetSprintId && currentSprintId !== targetSprintId) {
-      await removeSprintItem.mutateAsync({ sprintId: currentSprintId, issueRef: issue.id })
-      await addSprintItem.mutateAsync({ sprintId: targetSprintId, issueId: issue.id })
-    }
-  }
-
   const updateSettings = useMutation({
     meta: { success: 'toast.settingsSaved' },
     mutationFn: (patch: { key?: string; mode?: ProjectMode; productGoal?: string }) =>
@@ -566,49 +506,19 @@ export function useProjectsViewModel(input: {
     onSuccess: () => client.invalidateQueries({ queryKey: portalKeys.wipLimits(workspaceId, projectId) }),
   })
 
-  const addChecklistItem = useMutation({
-    mutationFn: ({ ref, title }: { ref: string; title: string }) => projectService.addChecklistItem(workspaceId, projectId, ref, title),
-    onSuccess: () => {
-      return client.invalidateQueries({ queryKey: portalKeys.issueChecklist(workspaceId, projectId, selectedIssueId ?? '') })
-    },
-  })
-
-  const toggleChecklistItem = useMutation({
-    mutationFn: ({ ref, itemId, done }: { ref: string; itemId: string; done: boolean }) =>
-      projectService.toggleChecklistItem(workspaceId, projectId, ref, itemId, done),
-    onMutate: async ({ ref, itemId, done }) => {
-      const key = portalKeys.issueChecklist(workspaceId, projectId, ref)
-      await client.cancelQueries({ queryKey: key })
-      const prev = client.getQueryData<ChecklistItem[]>(key)
-      if (prev) {
-        client.setQueryData<ChecklistItem[]>(
-          key,
-          prev.map((item) => (item.id === itemId ? { ...item, done } : item)),
-        )
-      }
-      return { prev, ref }
-    },
-    onError: (_error, _vars, context) => {
-      if (context?.prev) {
-        client.setQueryData(portalKeys.issueChecklist(workspaceId, projectId, context.ref), context.prev)
-      }
-    },
-    onSettled: (_data, _error, variables) =>
-      client.invalidateQueries({ queryKey: portalKeys.issueChecklist(workspaceId, projectId, variables.ref) }),
-  })
-
-  const deleteChecklistItem = useMutation({
-    mutationFn: ({ ref, itemId }: { ref: string; itemId: string }) =>
-      projectService.deleteChecklistItem(workspaceId, projectId, ref, itemId),
-    onSuccess: () => {
-      return client.invalidateQueries({ queryKey: portalKeys.issueChecklist(workspaceId, projectId, selectedIssueId ?? '') })
-    },
-  })
-
   const sprints = backlog.data?.sprints ?? []
   const activeSprint = sprints.find((sprint) => sprint.status === 'active') ?? null
   const plannedSprints = sprints.filter((sprint) => sprint.status === 'planned')
   const backlogItems = backlog.data?.backlog.items ?? []
+
+  const { createSprint, startSprint, closeSprint, addSprintItem, removeSprintItem, moveIssueToSprint } = useProjectSprints({
+    workspaceId,
+    projectId,
+    sprints,
+    invalidateProjectData,
+    onCreated: () => setCreateSprintOpen(false),
+    onClosed: () => setClosingSprintId(null),
+  })
 
   const reportSprints = timelineSprints.data ?? sprints
   const effectiveReportTab: ProjectReportTab = activeProject?.mode === 'kanban' ? 'flow' : reportTab
@@ -639,53 +549,38 @@ export function useProjectsViewModel(input: {
   })
   useSyncUrlSearch(active && epicUrlReady && flowUrlReady && reportUrlReady, nextUrlSearch, setAppliedLocation)
 
-  const burndownQuery = useQuery({
-    queryKey: portalKeys.sprintBurndown(workspaceId, projectId, reportSprintId),
-    queryFn: () => projectService.sprintBurndown(workspaceId, projectId, reportSprintId),
-    enabled: projectEnabled && subTab === 'reports' && effectiveReportTab === 'burndown' && !!reportSprintId,
-    staleTime: 15000,
-  })
-
-  const sprintReportQuery = useQuery({
-    queryKey: portalKeys.sprintReport(workspaceId, projectId, reportSprintId),
-    queryFn: () => projectService.sprintReport(workspaceId, projectId, reportSprintId),
-    enabled: projectEnabled && subTab === 'reports' && effectiveReportTab === 'burndown' && !!reportSprintId,
-    staleTime: 15000,
-  })
-
-  // Changing a report window keeps the last chart on screen until the new one lands, but never across projects.
-  const keepWithinProject = <T>(previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }) =>
-    previousQuery?.queryKey[3] === projectId ? previous : undefined
-
-  const velocityQuery = useQuery({
-    queryKey: portalKeys.velocityReport(workspaceId, projectId, velocityLimit),
-    queryFn: () => projectService.velocity(workspaceId, projectId, velocityLimit),
-    enabled: projectEnabled && subTab === 'reports' && effectiveReportTab === 'velocity',
-    staleTime: 30000,
-    placeholderData: keepWithinProject,
-  })
-
-  const flowMetricsQuery = useQuery({
-    queryKey: portalKeys.flowMetrics(workspaceId, projectId, flowDays),
-    queryFn: () => projectService.flowMetrics(workspaceId, projectId, flowDays),
-    enabled: projectEnabled && subTab === 'reports' && effectiveReportTab === 'flow',
-    staleTime: 15000,
-    placeholderData: keepWithinProject,
-  })
-
-  const releases = useQuery({
-    queryKey: portalKeys.releases(workspaceId, projectId),
-    queryFn: () => projectService.releases(workspaceId, projectId),
+  const { burndownQuery, sprintReportQuery, velocityQuery, flowMetricsQuery } = useProjectReports({
+    workspaceId,
+    projectId,
     enabled: projectEnabled,
-    staleTime: 15000,
+    open: subTab === 'reports',
+    tab: effectiveReportTab,
+    sprintId: reportSprintId,
+    velocityLimit,
+    flowDays,
   })
-  const releaseList = releases.data ?? []
-  const plannedReleaseCount = useMemo(() => releaseList.filter((rel) => rel.status === 'planned').length, [releaseList])
-  const selectedRelease = useQuery({
-    queryKey: portalKeys.release(workspaceId, projectId, selectedReleaseId ?? ''),
-    queryFn: () => projectService.release(workspaceId, projectId, selectedReleaseId ?? ''),
-    enabled: projectEnabled && subTab === 'releases' && !!selectedReleaseId,
-    staleTime: 10000,
+
+  const {
+    releases,
+    releaseList,
+    plannedReleaseCount,
+    selectedRelease,
+    createRelease,
+    updateRelease,
+    assignReleaseIssues,
+    publishRelease,
+    reopenRelease,
+    archiveRelease,
+    generateReleaseNotes,
+    deleteRelease,
+  } = useProjectReleases({
+    workspaceId,
+    projectId,
+    enabled: projectEnabled,
+    open: subTab === 'releases',
+    selectedReleaseId,
+    clearSelectedRelease: () => setSelectedReleaseId(null),
+    invalidateProjectData,
   })
 
   const allWorkIssues = useMemo(
@@ -726,76 +621,41 @@ export function useProjectsViewModel(input: {
   }, [allWorkIssues, epicList, timelineIssues.data])
 
   const selectedIssue = selectedIssueId ? (knownIssues.get(selectedIssueId) ?? null) : null
-  const selectedCommentKind: CommentTargetKind | null = selectedIssue
-    ? selectedIssue.type === 'epic'
-      ? 'epic'
-      : selectedIssue.type === 'story'
-        ? 'story'
-        : 'task'
-    : null
+  const {
+    selectedCommentKind,
+    selectedIssueActivity,
+    selectedIssueComments,
+    addIssueComment,
+    resolveIssueComment,
+    selectedTicket,
+    selectedIssueCriteria,
+    selectedIssueLinks,
+    selectedTicketFlows,
+    parentEpicDocuments,
+    parentEpicUiDesigns,
+    addIssueLink,
+    removeIssueLink,
+  } = useOpenIssueViewModel({ workspaceId, projectId, enabled: projectEnabled, selectedIssueId, selectedIssue, epicList })
 
-  const selectedIssueActivity = useQuery({
-    queryKey: portalKeys.issueActivity(workspaceId, projectId, selectedIssue?.id ?? ''),
-    queryFn: () => projectService.issueActivity(workspaceId, projectId, selectedIssue?.id ?? ''),
-    enabled: projectEnabled && !!selectedIssue,
-    staleTime: 15000,
-  })
+  // The server's rules for who works on an issue, so the panel only offers what it will accept.
+  const isMine = !!currentUserId && selectedIssue?.assigneeId === currentUserId
+  const inRole = !!selectedIssue?.role && (myDisciplines as string[]).includes(selectedIssue.role)
+  const canLinkSelected =
+    !isViewer &&
+    !!selectedIssue &&
+    selectedIssue.type !== 'epic' &&
+    (isApprover ||
+      isMine ||
+      (selectedIssue.type === 'subtask' && inRole) ||
+      (selectedIssue.type === 'bug' && selectedIssue.createdBy === currentUserId))
+  const canAddSubtask =
+    !isViewer && ((selectedIssue?.type === 'task' && (isApprover || isMine || inRole)) || (selectedIssue?.type === 'bug' && isTechLead))
 
-  const selectedIssueComments = useQuery({
-    queryKey: portalKeys.issueComments(workspaceId, selectedCommentKind ?? 'task', selectedIssue?.id ?? ''),
-    queryFn: () => projectService.issueComments(workspaceId, selectedCommentKind ?? 'task', selectedIssue?.id ?? ''),
-    enabled: projectEnabled && !!selectedIssue && !!selectedCommentKind,
-    staleTime: 10000,
-  })
-
-  const addIssueComment = useMutation({
-    meta: { success: 'toast.commentPosted' },
-    mutationFn: ({ targetKind, targetId, input }: { targetKind: CommentTargetKind; targetId: string; input: AddPlanningCommentInput }) =>
-      projectService.addIssueComment(workspaceId, targetKind, targetId, input),
-    onSuccess: (_data, variables) => {
-      return client.invalidateQueries({ queryKey: portalKeys.issueComments(workspaceId, variables.targetKind, variables.targetId) })
-    },
-  })
-
-  const resolveIssueComment = useMutation({
-    meta: { success: 'toast.commentResolved' },
-    mutationFn: ({ commentId }: { commentId: string; targetKind: CommentTargetKind; targetId: string }) =>
-      projectService.resolveIssueComment(workspaceId, commentId),
-    onSuccess: (_data, variables) => {
-      return client.invalidateQueries({ queryKey: portalKeys.issueComments(workspaceId, variables.targetKind, variables.targetId) })
-    },
-  })
-
-  const selectedTicket = useQuery({
-    queryKey: portalKeys.ticket(workspaceId, projectId, selectedIssueId ?? ''),
-    queryFn: () => projectService.ticket(workspaceId, projectId, selectedIssueId ?? ''),
-    enabled: projectEnabled && !!selectedIssueId && selectedIssue?.isTicket === true,
-    staleTime: 10000,
-  })
-
-  const setReadinessOverride = useMutation({
-    meta: { success: 'toast.overrideSet' },
-    mutationFn: ({ ref, reason }: { ref: string; reason: string }) =>
-      projectService.setReadinessOverride(workspaceId, projectId, ref, reason),
-    onSuccess: async (_data, variables) => {
-      await invalidateProjectData()
-      await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, variables.ref) })
-      if (epicFilter !== 'all') {
-        await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
-      }
-    },
-  })
-
-  const clearReadinessOverride = useMutation({
-    meta: { success: 'toast.overrideCleared' },
-    mutationFn: (ref: string) => projectService.clearReadinessOverride(workspaceId, projectId, ref),
-    onSuccess: async (_data, ref) => {
-      await invalidateProjectData()
-      await client.invalidateQueries({ queryKey: portalKeys.ticket(workspaceId, projectId, ref) })
-      if (epicFilter !== 'all') {
-        await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
-      }
-    },
+  const addSubtask = useMutation({
+    meta: { success: 'toast.issueCreated' },
+    mutationFn: ({ parent, title }: { parent: Issue; title: string }) =>
+      projectService.createIssue(workspaceId, projectId, { type: 'subtask', parentId: parent.id, title, role: parent.role }),
+    onSuccess: invalidateProjectData,
   })
 
   const ticketMutationDone = async (ref: string) => {
@@ -805,12 +665,6 @@ export function useProjectsViewModel(input: {
       await client.invalidateQueries({ queryKey: portalKeys.epicTickets(workspaceId, projectId, epicFilter) })
     }
   }
-
-  const approveTicket = useMutation({
-    meta: { success: 'toast.ticketApproved' },
-    mutationFn: (ref: string) => projectService.approveTicket(workspaceId, projectId, ref),
-    onSuccess: (_data, ref) => ticketMutationDone(ref),
-  })
 
   const saveTicketPlan = useMutation({
     meta: { success: 'toast.ticketPlanSaved' },
@@ -844,64 +698,6 @@ export function useProjectsViewModel(input: {
     onSuccess: async (_data, flowId) => {
       if (selectedFlowId === flowId) setSelectedFlowId('')
       await client.invalidateQueries({ queryKey: portalKeys.productFlows(workspaceId, projectId) })
-    },
-  })
-
-  const syncReleaseCache = async (updated: { id: string }) => {
-    client.setQueryData(portalKeys.release(workspaceId, projectId, updated.id), updated)
-    await Promise.all([client.invalidateQueries({ queryKey: portalKeys.releases(workspaceId, projectId) }), invalidateProjectData()])
-  }
-
-  const createRelease = useMutation({
-    meta: { success: 'toast.releaseCreated' },
-    mutationFn: (input: CreateReleaseInput) => projectService.createRelease(workspaceId, projectId, input),
-    onSuccess: syncReleaseCache,
-  })
-
-  const updateRelease = useMutation({
-    mutationFn: ({ releaseId, input }: { releaseId: string; input: UpdateReleaseInput }) =>
-      projectService.updateRelease(workspaceId, projectId, releaseId, input),
-    onSuccess: syncReleaseCache,
-  })
-
-  const assignReleaseIssues = useMutation({
-    meta: { success: 'toast.releaseIssuesAdded' },
-    mutationFn: ({ releaseId, input }: { releaseId: string; input: AssignReleaseIssuesInput }) =>
-      projectService.assignReleaseIssues(workspaceId, projectId, releaseId, input),
-    onSuccess: syncReleaseCache,
-  })
-
-  const publishRelease = useMutation({
-    meta: { success: 'toast.releasePublished' },
-    mutationFn: ({ releaseId, input }: { releaseId: string; input?: PublishReleaseInput }) =>
-      projectService.publishRelease(workspaceId, projectId, releaseId, input),
-    onSuccess: syncReleaseCache,
-  })
-
-  const reopenRelease = useMutation({
-    meta: { success: 'toast.releaseReopened' },
-    mutationFn: (releaseId: string) => projectService.reopenRelease(workspaceId, projectId, releaseId),
-    onSuccess: syncReleaseCache,
-  })
-
-  const archiveRelease = useMutation({
-    meta: { success: 'toast.releaseArchived' },
-    mutationFn: (releaseId: string) => projectService.archiveRelease(workspaceId, projectId, releaseId),
-    onSuccess: syncReleaseCache,
-  })
-
-  const generateReleaseNotes = useMutation({
-    meta: { success: 'toast.releaseNotesGenerated' },
-    mutationFn: (releaseId: string) => projectService.generateReleaseNotes(workspaceId, projectId, releaseId),
-    onSuccess: syncReleaseCache,
-  })
-
-  const deleteRelease = useMutation({
-    meta: { success: 'toast.releaseDeleted' },
-    mutationFn: (releaseId: string) => projectService.deleteRelease(workspaceId, projectId, releaseId),
-    onSuccess: async (_data, releaseId) => {
-      if (selectedReleaseId === releaseId) setSelectedReleaseId(null)
-      await Promise.all([client.invalidateQueries({ queryKey: portalKeys.releases(workspaceId, projectId) }), invalidateProjectData()])
     },
   })
 
@@ -978,9 +774,20 @@ export function useProjectsViewModel(input: {
     workspaceId,
     currentUserId,
     canEdit,
+    selectedIssueCriteria,
+    selectedIssueLinks,
+    selectedTicketFlows,
+    parentEpicDocuments,
+    parentEpicUiDesigns,
+    canLinkSelected,
+    canAddSubtask,
+    addSubtask,
+    addIssueLink,
+    removeIssueLink,
     isOwner,
     isPm,
     isTechLead,
+    rules,
     isUiUx,
     isQa,
     isApprover,
@@ -1125,9 +932,6 @@ export function useProjectsViewModel(input: {
     updateSettings,
     assignProjectMember,
     setWipLimit,
-    setReadinessOverride,
-    clearReadinessOverride,
-    approveTicket,
     saveTicketPlan,
     addChecklistItem,
     toggleChecklistItem,

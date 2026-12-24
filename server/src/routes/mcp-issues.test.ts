@@ -133,7 +133,7 @@ describe.skipIf(!databaseEnabled)('MCP issue tools', () => {
   })
 
   test('an agent comments on an issue and a comment can be answered', async () => {
-    const task = data(await api('POST', '/issues', pm, { type: 'task', title: 'Talk about me', assigneeId: dev.user.id })).issue as Body
+    const task = data(await api('POST', '/issues', owner, { type: 'task', title: 'Talk about me', assigneeId: dev.user.id })).issue as Body
     const first = await call(pmKey, 'issue_comment', { issueId: task.id, body: 'Please look at this' })
     expect(first.isError).toBe(false)
     expect(first.value).toMatchObject({ mentioned: [], unknownMentions: [] })
@@ -143,13 +143,13 @@ describe.skipIf(!databaseEnabled)('MCP issue tools', () => {
     expect((await call(pmKey, 'issue_comment', { issueId: 'nope-nope', body: 'x' })).value.code).toBe('ISSUE_NOT_FOUND')
   })
 
-  test('any member holds issue_draft, and drafts a bug with it', async () => {
+  test('every role lists issue_draft, and a bug its PM files is visible at once', async () => {
     const names = ((await http.mcp(devKey, 'tools/list')).json.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name)
-    expect(names).toContain('issue_draft')
     expect(names.filter((name) => name === 'issue_draft')).toHaveLength(1)
-    const drafted = await call(devKey, 'issue_draft', { type: 'bug', title: 'Crash on refund', clientRequestId: 'bug-by-dev' })
-    expect(drafted.isError).toBe(false)
-    expect(drafted.value).toMatchObject({ type: 'bug', title: 'Crash on refund', publishedAt: null })
+    expect((await call(devKey, 'issue_draft', { type: 'bug', title: 'Crash on refund' })).value.code).toBe('ROLE_NOT_ALLOWED')
+    const drafted = await call(pmKey, 'issue_draft', { type: 'bug', title: 'Crash on refund', clientRequestId: 'bug-by-pm' })
+    expect(drafted.value).toMatchObject({ type: 'bug', title: 'Crash on refund' })
+    expect(drafted.value.publishedAt).not.toBeNull()
   })
 
   test('the older tools that another tool replaces are gone, and an agent moves its own sub-task with the new one', async () => {

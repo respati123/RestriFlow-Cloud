@@ -43,9 +43,8 @@ describe('blockedBy', () => {
     expect(blockedBy('design', { spec: { status: 'approved', stale: false } })).toBeNull()
   })
 
-  test('a contract waits for an approved design that is still built on the current spec', () => {
-    expect(blockedBy('contract', { design: { status: 'draft', stale: false } })).toBe('design_approved')
-    expect(blockedBy('contract', { design: { status: 'approved', stale: true } })).toBe('design_current')
-    expect(blockedBy('contract', { design: { status: 'approved', stale: false } })).toBeNull()
+  test('a contract waits for the same as a design, not for the design', () => {
+    expect(blockedBy('contract', {})).toBe('spec_approved')
+    expect(blockedBy('contract', { spec: { status: 'approved', stale: false } })).toBeNull()
   })
 })

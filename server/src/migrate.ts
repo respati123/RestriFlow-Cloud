@@ -25,7 +25,7 @@ export async function runMigrations(db: SQL, directory: URL, log: MigrationLog):
 
   for (const file of pending) {
     await applyOne(db, file)
-    log.info('migration applied', { version: file.version, name: file.name })
+    log.info('db.migration_applied', { version: file.version, name: file.name })
   }
   return pending.length
 }

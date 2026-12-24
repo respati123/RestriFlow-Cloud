@@ -40,7 +40,7 @@ describe.skipIf(!databaseEnabled)('ticket routes', () => {
     const epic = data(await call('POST', '/issues', { type: 'epic', title: 'Sign in', featurePrefix: 'AUTH' })).issue as Body
     const task = data(await call('POST', '/issues', { type: 'task', title: 'Endpoint', parentId: epic.id })).issue as Body
 
-    const saved = await call('PUT', `/issues/${task.key}/ticket`, { role: 'backend', goal: 'Sign in works.', size: 'M' })
+    const saved = await call('PUT', `/issues/${task.key}/ticket`, { role: 'backend', goal: 'Sign in works.', size: 'M', usesApi: false })
     expect(saved.status).toBe(200)
     expect(data(saved).ticket.issue).toMatchObject({ ticketCode: 'AUTH-001-BE-1', points: 3, role: 'backend' })
     expect(data(saved).ticket.readiness.ready).toBe(false)
@@ -63,8 +63,8 @@ describe.skipIf(!databaseEnabled)('ticket routes', () => {
     const epic = data(await call('POST', '/issues', { type: 'epic', title: 'Payments', featurePrefix: 'PAY' })).issue as Body
     const first = data(await call('POST', '/issues', { type: 'task', title: 'Charge API', parentId: epic.id, assigneeId: owner.user.id })).issue as Body
     const second = data(await call('POST', '/issues', { type: 'task', title: 'Charge screen', parentId: epic.id })).issue as Body
-    await call('PUT', `/issues/${first.key}/ticket`, { role: 'backend', size: 'M' })
-    await call('PUT', `/issues/${second.key}/ticket`, { role: 'frontend', size: 'S' })
+    await call('PUT', `/issues/${first.key}/ticket`, { role: 'backend', size: 'M', usesApi: false })
+    await call('PUT', `/issues/${second.key}/ticket`, { role: 'frontend', size: 'S', usesApi: false })
     await call('POST', `/issues/${first.key}/links`, { toId: second.id, kind: 'blocks' })
 
     const listed = await call('GET', '/issues/PAY-001/tickets')
@@ -83,8 +83,8 @@ describe.skipIf(!databaseEnabled)('ticket routes', () => {
     const epic = data(await call('POST', '/issues', { type: 'epic', title: 'Search', featurePrefix: 'SRCH' })).issue as Body
     const first = data(await call('POST', '/issues', { type: 'task', title: 'Index API', parentId: epic.id })).issue as Body
     const second = data(await call('POST', '/issues', { type: 'task', title: 'Search UI', parentId: epic.id })).issue as Body
-    await call('PUT', `/issues/${first.key}/ticket`, { role: 'backend', size: 'S' })
-    await call('PUT', `/issues/${second.key}/ticket`, { role: 'frontend', size: 'S' })
+    await call('PUT', `/issues/${first.key}/ticket`, { role: 'backend', size: 'S', usesApi: false })
+    await call('PUT', `/issues/${second.key}/ticket`, { role: 'frontend', size: 'S', usesApi: false })
 
     const setDeps = await call('PUT', `/issues/${second.key}/dependencies`, { refs: [first.key] })
     expect(setDeps.status).toBe(200)
@@ -111,7 +111,7 @@ describe.skipIf(!databaseEnabled)('ticket routes', () => {
   test('a tech lead approves a ticket, and the engineer names the repo and code areas', async () => {
     const epic = data(await call('POST', '/issues', { type: 'epic', title: 'Login', featurePrefix: 'LOGN' })).issue as Body
     const task = data(await call('POST', '/issues', { type: 'task', title: 'Login API', parentId: epic.id, assigneeId: dev.user.id })).issue as Body
-    await call('PUT', `/issues/${task.key}/ticket`, { role: 'backend', size: 'S' })
+    await call('PUT', `/issues/${task.key}/ticket`, { role: 'backend', size: 'S', usesApi: false })
 
     expect((await http.call('POST', `${base}/issues/${task.key}/ticket-approval`, { token: dev.token })).status).toBe(403)
     expect((await http.call('POST', `${base}/issues/${task.key}/ticket-approval`)).status).toBe(401)

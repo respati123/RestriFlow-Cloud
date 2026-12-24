@@ -47,7 +47,9 @@ describe.skipIf(!databaseEnabled)('kit items', () => {
   const publish = (token: string) => http.call('POST', `/api/workspaces/${workspaceId}/kit/publish`, { token })
   const keyOf = async (member: TestAccount) => {
     const created = await http.call('POST', '/api/me/mcp-keys', { token: member.token, body: { name: 'kit agent', validDays: 30 } })
-    return (created.json.data as { secret: string }).secret
+    const { secret } = created.json.data as { secret: string }
+    await http.mcp(secret, 'tools/call', { name: 'planning_guide', arguments: {} })
+    return secret
   }
   const call = async (key: string, tool: string, args: Record<string, unknown>) => {
     const result = (await http.mcp(key, 'tools/call', { name: tool, arguments: args })).json.result as { content: Array<{ text: string }>; isError: boolean }

@@ -16,7 +16,7 @@ import { issueTypeTone, toneChip } from '@/components/ui/tone'
 import { portalKeys } from '../hooks/portal.keys'
 import type { ApiNode, RequestBacklinks, RequestBodyField, ResponseExample } from '../models/portal.model'
 import { portalService } from '../services/portal.service'
-import { isSensitiveName, MASKED_VALUE, redactText } from '../utils/documentation-redaction'
+import { isSensitiveName, MASKED_VALUE, redactText, shownValue } from '../utils/documentation-redaction'
 import { buildProjectUrlSearch, readProjectUrlState } from '../utils/project-url.utils'
 import {
   authenticationLabel,
@@ -386,7 +386,7 @@ function ContractTableSection({ title, rows }: { title: string; rows: ReturnType
               <TableRow key={row.id}>
                 <TableCell className="max-w-48 whitespace-normal break-words px-3 font-mono text-xs">{row.name}</TableCell>
                 <TableCell className="max-w-64 whitespace-normal break-all font-mono text-xs">
-                  {isSensitiveName(row.name) ? MASKED_VALUE : row.value || t('endpoint.notSet')}
+                  {shownValue(row.name, row.value) || t('endpoint.notSet')}
                 </TableCell>
                 <TableCell className="min-w-32 whitespace-normal break-words text-muted-foreground">
                   {row.description || t('endpoint.noDescription')}
@@ -465,7 +465,7 @@ function BodyFieldsTable({ fields }: { fields: RequestBodyField[] }) {
                   ? MASKED_VALUE
                   : field.type === 'file'
                     ? field.fileName || t('body.file')
-                    : field.value || t('endpoint.notSet')}
+                    : shownValue(field.name, field.value) || t('endpoint.notSet')}
               </TableCell>
               <TableCell className="text-muted-foreground">{field.type}</TableCell>
             </TableRow>

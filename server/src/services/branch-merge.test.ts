@@ -85,6 +85,32 @@ describe.skipIf(!databaseEnabled)('merging a branch into main', () => {
     expect(users).toMatchObject({ children: [expect.objectContaining({ id: 'r1', name: 'Main name' })] })
   })
 
+  test('folders moved into each other on the branch and on main both survive the merge', async () => {
+    const { workspaceId, owner } = await enabledWorkspace(db, usersWith([request('r1', 'Users list')]))
+    const branch = await createBranch(db, workspaceId, owner, { name: 'nest' })
+    const main = await mainOf(db, workspaceId)
+    await applyBranchChanges(db, workspaceId, owner, { branchId: branch.id, operations: [{ action: 'move_node', nodeId: 'users', parentId: 'orders' }] })
+    await applyBranchChanges(db, workspaceId, owner, { branchId: main.id, operations: [{ action: 'move_node', nodeId: 'orders', parentId: 'users' }] })
+    const preview = await previewBranchMerge(db, workspaceId, owner, branch.id)
+
+    await applyBranchMerge(db, workspaceId, owner, { branchId: branch.id, mainHeadCommitId: preview.mainHeadCommitId, branchHeadCommitId: preview.branchHeadCommitId })
+
+    const after = (await findHeadSnapshot(db, workspaceId)) as { tree: TreeNode[] }
+    expect(after.tree).toMatchObject([{ id: 'orders', children: [{ id: 'users', children: [{ id: 'r1' }] }] }])
+  })
+
+  test('a new order made on a branch reaches main', async () => {
+    const { workspaceId, owner } = await enabledWorkspace(db, usersWith([request('r1', 'One'), request('r2', 'Two'), request('r3', 'Three')]))
+    const branch = await createBranch(db, workspaceId, owner, { name: 'order' })
+    await applyBranchChanges(db, workspaceId, owner, { branchId: branch.id, operations: [{ action: 'move_node', nodeId: 'r3', parentId: 'users', index: 0 }] })
+    const preview = await previewBranchMerge(db, workspaceId, owner, branch.id)
+
+    await applyBranchMerge(db, workspaceId, owner, { branchId: branch.id, mainHeadCommitId: preview.mainHeadCommitId, branchHeadCommitId: preview.branchHeadCommitId })
+
+    const after = (await findHeadSnapshot(db, workspaceId)) as { tree: TreeNode[] }
+    expect(after.tree[0]).toMatchObject({ id: 'users', children: [{ id: 'r3' }, { id: 'r1' }, { id: 'r2' }] })
+  })
+
   test('a merge made from heads that have moved on is refused', async () => {
     const { workspaceId, owner } = await enabledWorkspace(db, usersWith([]))
     const branch = await createBranch(db, workspaceId, owner, { name: 'add' })

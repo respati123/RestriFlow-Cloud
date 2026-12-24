@@ -26,7 +26,8 @@ import {
   updatePlanningDocumentStatus,
 } from '@/repositories/planning-documents.repository'
 import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
-import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
+import { tellContractChanged, tellPublished } from '@/services/handover'
+import { holdsRole, type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
 
 export interface EpicDocument {
   id: string
@@ -78,11 +79,12 @@ async function loadEpic(db: SQL, scope: IssueScope, actor: Actor, ref: string): 
 const stateOf = (rows: EpicDocumentRow[]): Partial<Record<EpicDocumentKind, DocumentState>> =>
   Object.fromEntries(rows.map((row) => [row.kind, { status: row.status, stale: row.stale }]))
 
-// The PM writes the spec and the tech lead writes the design and the contract. The workspace owner may do both.
+// The PM writes the spec, the tech lead the design and the backend the contract. The workspace owner may do all of it.
 // An agent key works for the person who owns it, so it may draft what that person may draft.
 function mayWrite(kind: EpicDocumentKind, roles: ProjectRoles): boolean {
   if (roles.workspaceRole === 'viewer') return false
-  return EPIC_DOCUMENT_OWNER[kind] === 'pm' ? roles.isPm : roles.isTechLead
+  const owner = EPIC_DOCUMENT_OWNER[kind]
+  return owner === 'pm' ? roles.isPm : owner === 'tech_lead' ? roles.isTechLead : holdsRole(roles, 'backend')
 }
 
 function sectionsOf(kind: EpicDocumentKind, input: unknown): EpicDocumentSections {
@@ -101,8 +103,9 @@ function titleOf(value: unknown, fallback: string): string {
   return value.trim()
 }
 
-// Drafts are read by the PM and the tech lead, and by whoever made them. Every member reads an approved document.
-const visible = (row: EpicDocumentRow, roles: ProjectRoles, actor: Actor) => row.status === 'approved' || roles.isApprover || row.createdBy === actor.userId
+// Drafts are read by the PM and the tech lead, and by whoever made them. Every member reads an approved document, and
+// the contract draft too, since the whole team discusses it.
+const visible = (row: EpicDocumentRow, roles: ProjectRoles, actor: Actor) => row.status === 'approved' || row.kind === 'contract' || roles.isApprover || row.createdBy === actor.userId
 
 export async function listEpicDocuments(db: SQL, scope: IssueScope, actor: Actor, epicRef: string): Promise<EpicDocuments> {
   const { epic, roles } = await loadEpic(db, scope, actor, epicRef)
@@ -154,8 +157,9 @@ const sourceRow = (kind: EpicDocumentKind, rows: EpicDocumentRow[]) => {
   return sourceKind ? rows.find((row) => row.kind === sourceKind) : undefined
 }
 
-// A new version goes back to draft and needs approval again. A design or contract revised now is built on the current
-// version of its source, which is how a stale document catches up.
+// A new version goes back to draft and needs approval again, except a published contract: its new version is published
+// at once, so tickets built on it stay ready. A design or contract revised now is built on the current version of its
+// source, which is how a stale document catches up.
 export async function reviseEpicDocument(
   db: SQL,
   scope: IssueScope,
@@ -181,12 +185,21 @@ export async function reviseEpicDocument(
     const version = await bumpPlanningDocumentVersion(tx, { workspaceId: scope.workspaceId, documentId, expectedVersion: input.expectedVersion as number, title, status: 'draft' })
     if (version === undefined) throw new AppError('PLANNING_CONFLICT')
     await insertPlanningDocumentVersion(tx, { documentId, version, content: JSON.stringify(sections), sourceVersion: source ? Number(source.currentVersion) : null, createdBy: actor.userId })
+    if (kind === 'contract' && current.status === 'approved') {
+      await updatePlanningDocumentStatus(tx, { workspaceId: scope.workspaceId, documentId, from: 'draft', version, status: 'approved', approvedBy: actor.userId, approvedAt: new Date() })
+    }
     await logEvent(tx, scope, actor, epic.id, 'epic_document.revised', { kind, documentId, version })
   })
+  if (kind === 'contract' && current.status === 'approved') {
+    const before = parseSections(current.content)
+    const changed = Object.keys(sections).filter((name) => sections[name] !== before[name])
+    if (changed.length > 0) await tellContractChanged(db, { ...scope, actorId: actor.userId }, subjectOf(epic), changed)
+  }
   return toDocument((await findEpicDocument(db, epic.id, documentId)) as EpicDocumentRow)
 }
 
-// The PM approves the spec, the tech lead the design and the contract, in the web app or through their agent key.
+// The PM publishes the spec, the tech lead the design and the backend the contract, in the web app or through their
+// agent key.
 // A document built on an old version of its source, or whose source is no longer approved, waits.
 export async function approveEpicDocument(db: SQL, scope: IssueScope, actor: Actor, epicRef: string, documentId: string): Promise<EpicDocument> {
   return moveStatus(db, scope, actor, epicRef, documentId, 'approved')
@@ -196,6 +209,8 @@ export async function approveEpicDocument(db: SQL, scope: IssueScope, actor: Act
 export async function discardEpicDocument(db: SQL, scope: IssueScope, actor: Actor, epicRef: string, documentId: string): Promise<EpicDocument> {
   return moveStatus(db, scope, actor, epicRef, documentId, 'discarded')
 }
+
+const subjectOf = (epic: IssueRow) => ({ id: epic.id, code: epic.featureCode ?? epic.key, title: epic.title })
 
 async function moveStatus(db: SQL, scope: IssueScope, actor: Actor, epicRef: string, documentId: string, status: 'approved' | 'discarded'): Promise<EpicDocument> {
   const { epic, roles } = await loadEpic(db, scope, actor, epicRef)
@@ -228,5 +243,6 @@ async function moveStatus(db: SQL, scope: IssueScope, actor: Actor, epicRef: str
     if (!moved) throw new AppError('PLANNING_CONFLICT')
     await logEvent(tx, scope, actor, epic.id, `epic_document.${status}`, { kind, documentId, version: Number(current.currentVersion) })
   })
+  if (status === 'approved' && (kind === 'spec' || kind === 'contract')) await tellPublished(db, { ...scope, actorId: actor.userId }, kind, subjectOf(epic))
   return toDocument((await findEpicDocument(db, epic.id, documentId)) as EpicDocumentRow)
 }

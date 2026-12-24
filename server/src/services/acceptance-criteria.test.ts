@@ -46,7 +46,7 @@ describe.skipIf(!databaseEnabled)('acceptance criteria', () => {
   }
   const add = (who: Person, epic: string, title = 'Locked after failures') => addEpicCriterion(world.db, world.scope, world.as(who), epic, criterion(title))
   const task = async (epicId: string, title: string) => {
-    const made = await createIssue(world.db, world.scope, world.as('lead'), { type: 'task', title, parentId: epicId })
+    const made = await createIssue(world.db, world.scope, world.as('pm'), { type: 'task', title, parentId: epicId })
     return made.id
   }
 
@@ -75,12 +75,18 @@ describe.skipIf(!databaseEnabled)('acceptance criteria', () => {
     await world.rejectsWith(() => updateEpicCriterion(world.db, world.scope, world.as('pm'), epicId, 3, criterion('edit struck')), 'PLANNING_CONFLICT')
   })
 
+  test('a viewer who holds the QA role still cannot write a test case', async () => {
+    const { epicId } = await epicWithSpec('VWQA')
+    await add('pm', epicId, 'checked')
+    await world.rejectsWith(() => addCriterionTestCase(world.db, world.scope, world.as('viewerQa'), epicId, 1, { title: 'Check', steps: ['do it'], expected: ['it works'] }), 'ROLE_NOT_ALLOWED')
+  })
+
   test('AC9: striking a criterion flags the tasks and test cases that point at it', async () => {
     const { epicId } = await epicWithSpec('FLAG')
     await add('pm', epicId, 'kept')
     await add('pm', epicId, 'dropped')
     const taskId = await task(epicId, 'Endpoint')
-    await setIssueCriteria(world.db, world.scope, world.as('lead'), taskId, [1, 2])
+    await setIssueCriteria(world.db, world.scope, world.as('pm'), taskId, [1, 2])
     await addCriterionTestCase(world.db, world.scope, world.as('qa'), epicId, 2, { title: 'Dropped check', steps: ['do it'], expected: ['it works'] })
 
     await strikeEpicCriterion(world.db, world.scope, world.as('pm'), epicId, 2, 'Out of this release')
@@ -102,7 +108,7 @@ describe.skipIf(!databaseEnabled)('acceptance criteria', () => {
     await approveEpicDocument(world.db, world.scope, world.as('pm'), epicId, specId)
     await createEpicDocument(world.db, world.scope, world.as('lead'), epicId, { kind: 'design', sections: sections('design') })
     await mapEpicCriterion(world.db, world.scope, world.as('lead'), epicId, 1, [{ repo: 'backend', component: '423 ACCOUNT_LOCKED', testLevel: 'integration' }])
-    await setIssueCriteria(world.db, world.scope, world.as('lead'), await task(epicId, 'Endpoint'), [1])
+    await setIssueCriteria(world.db, world.scope, world.as('pm'), await task(epicId, 'Endpoint'), [1])
     await addCriterionTestCase(world.db, world.scope, world.as('qa'), epicId, 1, { title: 'Locked', steps: ['fail 10 times'], expected: ['423'] })
 
     const { criteria } = await listEpicCriteria(world.db, world.scope, world.as('dev'), epicId)
@@ -131,14 +137,14 @@ describe.skipIf(!databaseEnabled)('acceptance criteria', () => {
     await expect(mapEpicCriterion(world.db, world.scope, world.as('lead'), epicId, 1, [])).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'design_draft' } })
   })
 
-  test('who may do what: the PM writes criteria, the tech lead maps them, the PM or tech lead links tasks, QA writes test cases', async () => {
+  test('who may do what: the PM writes criteria, the tech lead maps them, the PM links tasks, QA writes test cases', async () => {
     const { epicId } = await epicWithSpec('WHO')
     await world.rejectsWith(() => add('lead', epicId), 'ROLE_NOT_ALLOWED')
     await world.rejectsWith(() => add('dev', epicId), 'ROLE_NOT_ALLOWED')
     // An agent key drafts criteria for its PM owner.
     expect((await addEpicCriterion(world.db, world.scope, world.agent('pm'), epicId, criterion('by agent'))).number).toBe(1)
     const taskId = await task(epicId, 'Screen')
-    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('qa'), taskId, [1]), 'ROLE_NOT_ALLOWED')
+    for (const who of ['qa', 'lead'] as const) await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as(who), taskId, [1]), 'ROLE_NOT_ALLOWED')
     await world.rejectsWith(() => addCriterionTestCase(world.db, world.scope, world.as('dev'), epicId, 1, { title: 'x', steps: ['a'], expected: ['b'] }), 'ROLE_NOT_ALLOWED')
   })
 
@@ -148,11 +154,11 @@ describe.skipIf(!databaseEnabled)('acceptance criteria', () => {
     await add('pm', epicId, 'two')
     await strikeEpicCriterion(world.db, world.scope, world.as('pm'), epicId, 2, 'gone')
     const taskId = await task(epicId, 'Endpoint')
-    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('lead'), taskId, [2]), 'ISSUE_INPUT_INVALID')
-    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('lead'), taskId, [9]), 'ISSUE_INPUT_INVALID')
-    const loose = await createIssue(world.db, world.scope, world.as('lead'), { type: 'task', title: 'No epic' })
-    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('lead'), loose.id, [1]), 'ISSUE_INPUT_INVALID')
-    expect((await setIssueCriteria(world.db, world.scope, world.as('lead'), taskId, [1, 1])).map((item) => item.code)).toEqual(['AC1'])
+    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('pm'), taskId, [2]), 'ISSUE_INPUT_INVALID')
+    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('pm'), taskId, [9]), 'ISSUE_INPUT_INVALID')
+    const loose = await createIssue(world.db, world.scope, world.as('pm'), { type: 'task', title: 'No epic' })
+    await world.rejectsWith(() => setIssueCriteria(world.db, world.scope, world.as('pm'), loose.id, [1]), 'ISSUE_INPUT_INVALID')
+    expect((await setIssueCriteria(world.db, world.scope, world.as('pm'), taskId, [1, 1])).map((item) => item.code)).toEqual(['AC1'])
   })
 
   test('members read the criteria once the spec is approved, the PM and tech lead read the draft', async () => {

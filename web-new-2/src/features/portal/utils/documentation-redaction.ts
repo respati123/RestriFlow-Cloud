@@ -1,23 +1,19 @@
+import { isSensitiveName, redactText as redact } from './redaction'
+
+export { isSensitiveName }
 export const MASKED_VALUE = '••••••'
 
-const SENSITIVE_NAME = /authorization|cookie|token|secret|password|api[-_]?key/i
-const SENSITIVE_ASSIGNMENT = /((?:authorization|cookie|token|secret|password|api[-_]?key)[\w-]*["']?\s*[:=]\s*["']?)([^"'`;\r\n,&}]+)/gi
-
-export function isSensitiveName(value: string): boolean {
-  return SENSITIVE_NAME.test(value)
-}
-
+// The docs show JSON indented, with every literal secret hidden.
 export function redactText(value: string): string {
+  const safe = redact(value, MASKED_VALUE)
   try {
-    return JSON.stringify(redactValue(JSON.parse(value)), null, 2)
+    return JSON.stringify(JSON.parse(safe), null, 2)
   } catch {
-    return value.replace(SENSITIVE_ASSIGNMENT, `$1${MASKED_VALUE}`)
+    return safe
   }
 }
 
-function redactValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redactValue)
-  if (!value || typeof value !== 'object') return value
-
-  return Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, isSensitiveName(key) ? MASKED_VALUE : redactValue(nested)]))
+// The value of a header, param or form field, as the docs show it.
+export function shownValue(name: string, value: string): string {
+  return isSensitiveName(name) ? MASKED_VALUE : redact(value, MASKED_VALUE)
 }

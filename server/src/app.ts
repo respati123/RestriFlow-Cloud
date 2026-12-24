@@ -4,7 +4,8 @@ import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { negotiateLocale } from '@/lib/locale'
 import { routeLabel } from '@/lib/route-label'
-import { runWithRequestId } from '@/lib/request-context'
+import { runWithRequest } from '@/lib/request-context'
+import { traceRequest } from '@/lib/telemetry'
 import type { SyncSocketData } from '@/models/workspace'
 import { errorResponse } from '@/middleware/error-response'
 import { resolveRequestId } from '@/middleware/request-id'
@@ -17,11 +18,29 @@ export function createApp(ctx: AppContext) {
   const { logger, config, syncSockets } = ctx
   onNotification((userId, notification) => sendToUser(ctx, userId, JSON.stringify({ type: 'notification.created', notification })))
 
-  function logRequest({ method, path, status, durationMs, requestId }: { method: string; path: string; status: number; durationMs: number; requestId: string }) {
-    const fields = { method, route: routeLabel(path), status, durationMs: Math.round(durationMs), requestId }
-    if (status >= 500) logger.error('request', fields)
-    else if (status >= 400) logger.warn('request', fields)
-    else logger.info('request', fields)
+  // The method, route, ids, and user come from the request context.
+  function logRequest(status: number, durationMs: number) {
+    const fields = { status, durationMs: Math.round(durationMs) }
+    if (status >= 500) logger.error('http.request', fields)
+    else if (status >= 400) logger.warn('http.request', fields)
+    else logger.info('http.request', fields)
+  }
+
+  async function handle(request: Request, path: string, requestId: string, server?: Bun.Server<SyncSocketData>): Promise<Response | undefined> {
+    const started = performance.now()
+    const locale = negotiateLocale(request.headers.get('Accept-Language'))
+    const origin = request.headers.get('Origin')
+    let response: Response | undefined
+    try {
+      response = await routeRequest(ctx, request, server)
+    } catch (error) {
+      const duplicate = isRecord(error) && error.code === '23505'
+      response = errorResponse(duplicate ? new AppError('ALREADY_MEMBER') : error, { requestId, locale, logger })
+    }
+    if (!response) return undefined
+    // The container health check runs every few seconds, so only a failed one is worth a line.
+    if (path !== '/health' || response.status >= 400) logRequest(response.status, performance.now() - started)
+    return withResponseHeaders(response, { requestId, origin, allowedOrigins: config.corsOrigins, sensitive: isSensitivePath(path) })
   }
 
   return {
@@ -32,21 +51,11 @@ export function createApp(ctx: AppContext) {
       close(socket: Bun.ServerWebSocket<SyncSocketData>) { syncSockets.delete(socket) }
     },
     async fetch(request: Request, server?: Bun.Server<SyncSocketData>): Promise<Response | undefined> {
-      const started = performance.now()
-      const requestId = resolveRequestId(request.headers.get('X-Request-Id'))
-      const locale = negotiateLocale(request.headers.get('Accept-Language'))
-      const origin = request.headers.get('Origin')
       const path = new URL(request.url).pathname
-      let response: Response | undefined
-      try {
-        response = await runWithRequestId(requestId, () => routeRequest(ctx, request, server))
-      } catch (error) {
-        const duplicate = isRecord(error) && error.code === '23505'
-        response = errorResponse(duplicate ? new AppError('ALREADY_MEMBER') : error, { requestId, locale, logger })
-      }
-      if (!response) return undefined
-      logRequest({ method: request.method, path, status: response.status, durationMs: performance.now() - started, requestId })
-      return withResponseHeaders(response, { requestId, origin, allowedOrigins: config.corsOrigins, sensitive: isSensitivePath(path) })
+      const route = routeLabel(path)
+      const requestId = resolveRequestId(request.headers.get('X-Request-Id'))
+      const run = () => runWithRequest({ requestId, method: request.method, route }, () => handle(request, path, requestId, server))
+      return path === '/health' ? run() : traceRequest(request.method, route, run)
     }
   }
 }

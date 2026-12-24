@@ -1,6 +1,7 @@
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { ok } from '@/lib/http'
+import { identifyRequest } from '@/lib/request-context'
 import type { SyncSocketData } from '@/models/workspace'
 import { preflightResponse } from '@/middleware/cors'
 import { currentUser } from '@/services/auth'
@@ -28,12 +29,13 @@ import { handleSprintRoutes } from '@/routes/sprints'
 import { handleOidcRoutes } from '@/routes/oidc'
 import { handleAppRoutes } from '@/routes/app-integrations'
 import { handleDbdesignProxy } from '@/routes/dbdesign'
-import { broadcastPlanningChange, planningScopeOf } from '@/services/events'
-import { audienceFromAction, planningAudience } from '@/services/planning-audience'
+import { announcePlanningChange, planningScopeOf } from '@/services/events'
+import { audienceFromAction } from '@/services/planning-audience'
 import { handleAdminWorkspaceRoutes } from '@/routes/admin-workspaces'
 import { handleMcpCatalogRoutes } from '@/routes/mcp-catalog'
 import { handleAdminUserRoutes } from '@/routes/admin-users'
 import { handleAdminKitRoutes, handleWorkspaceKitRoutes } from '@/routes/kit-items'
+import { handleKnowledgeRoutes } from '@/routes/knowledge'
 import { handleMcpKeyRoutes } from '@/routes/mcp-keys'
 import { handleNotificationRoutes } from '@/routes/notifications'
 import { handlePlanningRoutes } from '@/routes/planning'
@@ -98,6 +100,7 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   const workspaceMatch = path.match(/^\/api\/workspaces\/([\w-]+)(?:\/(.*))?$/)
   if (!workspaceMatch) throw new AppError('ROUTE_NOT_FOUND')
   const workspaceId = workspaceMatch[1]
+  identifyRequest({ workspaceId })
   const action = workspaceMatch[2] || ''
   if (method !== 'GET') await refuseAdminWrite(ctx.db, workspaceId, user.id)
 
@@ -129,6 +132,8 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   if (variablesResponse) return variablesResponse
   const kitResponse = await handleWorkspaceKitRoutes(ctx, request, url, method, workspaceId, action, user)
   if (kitResponse) return kitResponse
+  const knowledgeResponse = await handleKnowledgeRoutes(ctx, request, url, method, workspaceId, action, user)
+  if (knowledgeResponse) return knowledgeResponse
   // Stitchkit's live events can be quiet for longer than Bun's 10-second idle limit.
   if (/^apps\/stitchkit\/api\/projects\/[^/]+\/events$/.test(action)) server?.timeout(request, 0)
   const appResponse = await handleAppRoutes(ctx, request, method, workspaceId, action, user)
@@ -141,6 +146,6 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
 async function announcePlanningWrite(ctx: AppContext, method: string, workspaceId: string, action: string, actorId: string, response: Response): Promise<Response> {
   const scope = planningScopeOf(action)
   const target = audienceFromAction(action)
-  if (method !== 'GET' && response.ok && scope && target) broadcastPlanningChange(ctx, workspaceId, scope, actorId, await planningAudience(ctx.db, workspaceId, target))
+  if (method !== 'GET' && response.ok && scope && target) await announcePlanningChange(ctx, workspaceId, actorId, scope, target)
   return response
 }

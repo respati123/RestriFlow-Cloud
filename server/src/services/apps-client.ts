@@ -1,3 +1,4 @@
+import { currentRequestId } from '@/lib/request-context'
 import { AppError } from '@/lib/errors/app-error'
 import type { AppName } from '@/repositories/app-links.repository'
 import type { OidcKeys, OidcUser } from './oidc-keys'
@@ -37,7 +38,12 @@ function mcpRequest(app: AppName, method: string, params: unknown): { headers: R
 // so the app applies the member's own access. An app without an address, or a portal without OIDC keys, is not enabled.
 // The Stitchkit editor lives in the portal (restri-ui has no pages), so its links open the portal's Design › UI.
 export function createAppsClient(options: { apps: Record<AppName, string | null>; keys: OidcKeys | null; portalUrl?: string; fetchFn?: typeof fetch }) {
-  const fetchFn = options.fetchFn ?? fetch
+  const baseFetch = options.fetchFn ?? fetch
+  // The app logs the same request id, so one search finds the lines of both servers.
+  const fetchFn = (url: string, init: RequestInit & { headers: Record<string, string> }) => {
+    const requestId = currentRequestId()
+    return baseFetch(url, requestId ? { ...init, headers: { ...init.headers, 'x-request-id': requestId } } : init)
+  }
 
   function baseOf(app: AppName): string {
     const base = options.apps[app]

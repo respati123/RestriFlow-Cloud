@@ -28,7 +28,7 @@ describe.skipIf(!databaseEnabled)('sprint reports', () => {
   const pm = () => world.as('pm')
 
   async function task(scope: { workspaceId: string; projectId: string }, title: string, points: number) {
-    return createIssue(world.db, scope, world.as('lead'), { type: 'task', title, points })
+    return createIssue(world.db, scope, world.as('pm'), { type: 'task', title, points })
   }
 
   // Sprint with tasks A (5) and B (3). B is done, C (2) is added after the start, and A is re-estimated to 8.
@@ -39,7 +39,7 @@ describe.skipIf(!databaseEnabled)('sprint reports', () => {
     await addSprintItem(world.db, scope, pm(), sprint.id, a.id)
     await addSprintItem(world.db, scope, pm(), sprint.id, b.id)
     await startSprint(world.db, scope, pm(), sprint.id)
-    await updateIssue(world.db, scope, pm(), b.id, { status: 'done' })
+    await updateIssue(world.db, scope, world.as('lead'), b.id, { status: 'done' })
     await addSprintItem(world.db, scope, pm(), sprint.id, c.id)
     await updateIssue(world.db, scope, world.as('plain'), a.id, { points: 8 })
     return { scope, sprint, a, b, c }
@@ -83,7 +83,7 @@ describe.skipIf(!databaseEnabled)('sprint reports', () => {
       const item = await task(scope, name, points)
       await addSprintItem(world.db, scope, pm(), sprint.id, item.id)
       await startSprint(world.db, scope, pm(), sprint.id)
-      await updateIssue(world.db, scope, pm(), item.id, { status: 'done' })
+      await updateIssue(world.db, scope, world.as('lead'), item.id, { status: 'done' })
       await closeSprint(world.db, scope, pm(), sprint.id, { carryTo: 'backlog' })
     }
     await run('First', day(-30), day(-16), 5)

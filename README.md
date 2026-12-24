@@ -3,7 +3,7 @@
 Cloud side of RestriFlow. It has two apps that run independently:
 
 - `web-new-2/`: the browser portal (React, Vite).
-- `server/`: the API (Bun, PostgreSQL), including the sync logic in `server/shared/`.
+- `server/`: the API (Bun, PostgreSQL), including the tree merge in `server/shared/desktop/`.
 
 The portal's design rules are in `web-new-2/DESIGN_RULES.md`, and the server's guide is `server/AGENTS.md`.
 
@@ -27,7 +27,7 @@ bun run api:test
 bun run cloud:build
 ```
 
-`server/shared/` holds the sync and merge logic that the server tests run against. It is copied from the desktop app, so keep the two copies in step when that logic changes.
+`server/shared/desktop/` is the tree merge of the desktop app, used when an API branch is merged. Do not edit it here: change it in the desktop app, then run `bun scripts/copy-desktop-merge.ts` in `server/`. With the desktop repo checked out next to this one, the server tests fail while the copy is stale.
 
 ## Docker
 

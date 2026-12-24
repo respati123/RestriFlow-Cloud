@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { created, noContent, ok } from './http'
-import { runWithRequestId } from './request-context'
+import { runWithRequest } from './request-context'
 
-const run = <T>(fn: () => T) => runWithRequestId('req-42', async () => fn())
+const run = <T>(fn: () => T) => runWithRequest({ requestId: 'req-42' }, async () => fn())
 
 describe('response builders', () => {
   test('ok wraps the payload in the response base with code OK', async () => {

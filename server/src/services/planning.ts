@@ -9,7 +9,6 @@ import { findUserById } from '@/repositories/users.repository'
 import { notify } from '@/services/notifications'
 import { ensureAssigneeInWorkspace, ensureWorkspaceProject } from '@/repositories/projects.repository'
 import { findTaskVisibility, listUserDisciplines } from '@/repositories/planning-audience.repository'
-import { isItemParticipant } from '@/repositories/planning.repository'
 import {
   bumpPlanningDocumentVersion,
   countDocumentDependents,
@@ -57,17 +56,14 @@ function validText(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max
 }
 
-// Set when the call comes through an MCP key. A key whose role holds planning tools works on planning as a PM.
-// Workspace membership is still required, and a viewer stays read-only.
-// The member's roles in the workspace decide which documents it reads.
-export type PlanningVia = { apiKeyId?: string | null; planning: boolean; roles?: string[] }
+// Set when the call comes through an MCP key or a CLI session. The member's rights there are the ones they have in the web app.
+export type PlanningVia = { apiKeyId?: string | null; roles?: string[] }
 
-async function isPm(db: SQL, workspaceId: string, userId: string, via?: PlanningVia): Promise<boolean> {
+async function isPm(db: SQL, workspaceId: string, userId: string): Promise<boolean> {
   const role = (await resolveAccess(db, workspaceId, userId))?.role
   if (!role) throw new AppError('WORKSPACE_NOT_FOUND')
   if (role === 'owner') return true
   if (role === 'viewer') return false
-  if (via?.planning) return true
   return (await listUserDisciplines(db, workspaceId, userId)).includes('pm')
 }
 
@@ -76,12 +72,12 @@ export const canManagePlanning = isPm
 // The tech lead reads every draft the PM reads, since it approves them. The admin reading a workspace they are not
 // a member of sees the same, but writes nothing.
 async function readsAsPm(db: SQL, workspaceId: string, userId: string, via?: PlanningVia): Promise<boolean> {
-  if ((await isPm(db, workspaceId, userId, via)) || (await isApprover(db, workspaceId, userId))) return true
+  if ((await isPm(db, workspaceId, userId)) || (await isApprover(db, workspaceId, userId))) return true
   return !via && (await resolveAccess(db, workspaceId, userId))?.viaAdmin === true
 }
 
-export async function requirePlanningPm(db: SQL, workspaceId: string, userId: string, via?: PlanningVia) {
-  if (!(await isPm(db, workspaceId, userId, via))) throw new AppError('ROLE_NOT_ALLOWED')
+export async function requirePlanningPm(db: SQL, workspaceId: string, userId: string) {
+  if (!(await isPm(db, workspaceId, userId))) throw new AppError('ROLE_NOT_ALLOWED')
 }
 
 // Approving a PRD, marking a story ready, and publishing an epic: the workspace owner, a PM, or a tech lead.
@@ -166,7 +162,7 @@ export async function getPlanningDocumentFile(db: SQL, workspaceId: string, docu
 }
 
 export async function createPlanningDocument(db: SQL, workspaceId: string, actorId: string, input: { kind?: unknown; title?: unknown; content?: unknown; sourceDocumentId?: unknown; fileName?: unknown; mimeType?: unknown; fileBytes?: Uint8Array }, via?: PlanningVia) {
-  await requirePlanningPm(db, workspaceId, actorId, via)
+  await requirePlanningPm(db, workspaceId, actorId)
   await ensureWorkspaceProject(db, workspaceId)
   if ((input.kind !== 'brd' && input.kind !== 'prd') || !validText(input.title, 180) || !validText(input.content, 500_000) || (input.fileName !== undefined && !validText(input.fileName, 255)) || (input.mimeType !== undefined && !validText(input.mimeType, 100))) throw new AppError('PLANNING_INPUT_INVALID')
   const kind = input.kind as DocumentKind
@@ -268,7 +264,7 @@ export async function listPlanningItems(db: SQL, workspaceId: string, userId: st
 }
 
 export async function createPlanningItem(db: SQL, workspaceId: string, actorId: string, input: { kind?: unknown; parentId?: unknown; title?: unknown; description?: unknown; acceptanceCriteria?: unknown; sourceDocumentId?: unknown; sourceSection?: unknown; participantIds?: unknown }, via?: PlanningVia) {
-  await requirePlanningPm(db, workspaceId, actorId, via)
+  await requirePlanningPm(db, workspaceId, actorId)
   await ensureWorkspaceProject(db, workspaceId)
   if ((input.kind !== 'epic' && input.kind !== 'story') || !validText(input.title, 180) || (input.description !== undefined && (typeof input.description !== 'string' || input.description.length > 20_000)) || (input.acceptanceCriteria !== undefined && (typeof input.acceptanceCriteria !== 'string' || input.acceptanceCriteria.length > 20_000)) || typeof input.sourceDocumentId !== 'string' || (input.sourceSection !== undefined && (typeof input.sourceSection !== 'string' || input.sourceSection.length > 500)) || (input.participantIds !== undefined && (!Array.isArray(input.participantIds) || input.participantIds.length > 50 || input.participantIds.some((id) => typeof id !== 'string')))) throw new AppError('PLANNING_INPUT_INVALID')
   const document = await documentRow(db, workspaceId, input.sourceDocumentId as string)
@@ -341,7 +337,7 @@ export async function updatePlanningItem(db: SQL, workspaceId: string, itemId: s
 }
 
 export async function createPlanningTaskDraft(db: SQL, workspaceId: string, actorId: string, input: { storyId?: unknown; title?: unknown; description?: unknown; assigneeId?: unknown; priority?: unknown; role?: unknown }, via?: PlanningVia) {
-  await requirePlanningPm(db, workspaceId, actorId, via)
+  await requirePlanningPm(db, workspaceId, actorId)
   if (typeof input.storyId !== 'string' || !validText(input.title, 180) || (input.description !== undefined && (typeof input.description !== 'string' || input.description.length > 8000)) || (input.assigneeId !== undefined && input.assigneeId !== null && typeof input.assigneeId !== 'string') || (input.priority !== undefined && !['low', 'medium', 'high', 'urgent'].includes(String(input.priority)))) throw new AppError('PLANNING_INPUT_INVALID')
   if (input.role !== undefined && input.role !== null && !isWorkRole(input.role)) throw new AppError('PLANNING_INPUT_INVALID')
   const story = await itemRow(db, workspaceId, input.storyId)
@@ -432,14 +428,10 @@ async function canReadTarget(db: SQL, workspaceId: string, targetKind: TargetKin
   return task
 }
 
-// Reading a discussion is open to everyone who reads its target. Writing in one is not: on a task only its assignee,
-// on an epic or story its participants and approvers, and on a document everyone who reads it.
-async function requireCommentWriter(db: SQL, workspaceId: string, targetKind: TargetKind, targetId: string, userId: string, via?: PlanningVia) {
-  if (targetKind === 'document' || (await isPm(db, workspaceId, userId, via))) return
-  if (targetKind === 'task') {
-    if ((await findTaskVisibility(db, workspaceId, targetId))?.assigneeId === userId) return
-  } else if ((await isApprover(db, workspaceId, userId)) || (await isItemParticipant(db, workspaceId, targetId, userId))) return
-  throw new AppError('ROLE_NOT_ALLOWED')
+// Everyone who reads a target may write in its discussion, agents and the portal alike: every role asks about
+// tickets and discusses epics. Only a viewer does not.
+async function requireCommentWriter(db: SQL, workspaceId: string, userId: string) {
+  if ((await resolveAccess(db, workspaceId, userId))?.role === 'viewer') throw new AppError('ROLE_NOT_ALLOWED')
 }
 
 export async function listPlanningComments(db: SQL, workspaceId: string, actorId: string, targetKind: TargetKind, targetId: string, via?: PlanningVia) {
@@ -449,10 +441,10 @@ export async function listPlanningComments(db: SQL, workspaceId: string, actorId
 
 export async function addPlanningComment(db: SQL, workspaceId: string, actorId: string, targetKind: TargetKind, targetId: string, input: { body?: unknown; parentId?: unknown; isDecision?: unknown; mentionIds?: unknown }, via?: PlanningVia) {
   await canReadTarget(db, workspaceId, targetKind, targetId, actorId, via)
-  await requireCommentWriter(db, workspaceId, targetKind, targetId, actorId, via)
+  await requireCommentWriter(db, workspaceId, actorId)
   if (input.mentionIds !== undefined && (!Array.isArray(input.mentionIds) || input.mentionIds.length > 20 || input.mentionIds.some((id) => typeof id !== 'string'))) throw new AppError('PLANNING_INPUT_INVALID')
   if (!validText(input.body, 8000) || (input.parentId !== undefined && typeof input.parentId !== 'string') || (input.isDecision !== undefined && typeof input.isDecision !== 'boolean')) throw new AppError('PLANNING_INPUT_INVALID')
-  if (input.isDecision && !(await isPm(db, workspaceId, actorId, via))) throw new AppError('ROLE_NOT_ALLOWED')
+  if (input.isDecision && !(await isPm(db, workspaceId, actorId))) throw new AppError('ROLE_NOT_ALLOWED')
   if (typeof input.parentId === 'string' && !(await commentExistsOnTarget(db, workspaceId, input.parentId, targetKind, targetId))) throw new AppError('PLANNING_INPUT_INVALID')
   const id = randomUUID()
   const parentId = typeof input.parentId === 'string' ? input.parentId : null

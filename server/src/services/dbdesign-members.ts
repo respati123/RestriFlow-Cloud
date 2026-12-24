@@ -44,7 +44,7 @@ export async function reconcileDbdesign(ctx: AppContext): Promise<void> {
 
 // Runs reconcileDbdesign now and then every five minutes. A failed run is logged and the next one tries again.
 export function startDbdesignReconcile(ctx: AppContext, everyMs = 5 * 60_000): void {
-  const run = () => reconcileDbdesign(ctx).catch((error: unknown) => ctx.logger.error('DBDesign reconcile failed', { error }))
+  const run = () => reconcileDbdesign(ctx).catch((error: unknown) => ctx.logger.error('dbdesign.reconcile_failed', { error }))
   void run()
   setInterval(run, everyMs).unref()
 }
@@ -55,6 +55,6 @@ async function syncQuietly(ctx: AppContext, appProjectId: string): Promise<void>
   } catch (error) {
     // A project in DBDesign's trash answers not found. It is synced again after a restore, so that is not an error to log.
     if (error instanceof AppError && error.code === 'APP_PROJECT_NOT_FOUND') return
-    ctx.logger.error('DBDesign member sync failed', { appProjectId, error })
+    ctx.logger.error('dbdesign.member_sync_failed', { appProjectId, error })
   }
 }

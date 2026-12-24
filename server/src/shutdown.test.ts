@@ -27,12 +27,28 @@ describe('createShutdownHandler', () => {
       { code: 1001, reason: 'Server restarting' },
     ])
     expect(events).toEqual([
-      'log:API server shutting down:SIGTERM',
+      'log:server.stopping:SIGTERM',
       'socket1.close',
       'socket2.close',
       'server.stop',
       'db.close',
       'exit:0',
     ])
+  })
+
+  test('sends the remaining telemetry after the database closes, and still exits when that fails', async () => {
+    const events: string[] = []
+    const shutdown = createShutdownHandler({
+      logger: { info: () => undefined },
+      syncSockets: [],
+      server: { stop: async () => undefined },
+      db: { close: async () => { events.push('db.close') } },
+      telemetry: { shutdown: async () => { events.push('telemetry.shutdown'); throw new Error('collector is down') } },
+      exit: (code) => events.push(`exit:${code}`),
+    })
+
+    await shutdown('SIGTERM')
+
+    expect(events).toEqual(['db.close', 'telemetry.shutdown', 'exit:0'])
   })
 })

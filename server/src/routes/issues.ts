@@ -52,7 +52,7 @@ import {
 import { approveEpicDocument, createEpicDocument, discardEpicDocument, getEpicDocument, listEpicDocuments, reviseEpicDocument } from '@/services/epic-documents'
 import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
 import { approveEpicUiDesign, attachEpicUiDesign, listEpicUiDesigns } from '@/services/epic-ui-designs'
-import { approveTicket, clearReadinessOverride, getReadiness, getTicket, listEpicTickets, saveTicket, saveTicketPlan, setReadinessOverride, setTicketDependencies } from '@/services/tickets'
+import { approveTicket, clearReadinessOverride, getReadiness, getTicket, listEpicTickets, listTicketFlows, saveTicket, saveTicketPlan, setReadinessOverride, setTicketDependencies } from '@/services/tickets'
 
 async function bodyAs<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
   return parseInput(schema, await bodyOf(request), 'ISSUE_INPUT_INVALID')
@@ -118,10 +118,11 @@ export async function handleIssueRoutes(
     if (uiDesigns[3] && method === 'POST') return ok(await approveEpicUiDesign(ctx.db, scope, actor, uiDesigns[2]))
     throw new AppError('ROUTE_NOT_FOUND')
   }
-  const ticket = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/(ticket|readiness|readiness-override|dependencies|ticket-approval|ticket-plan)$/)
+  const ticket = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/(ticket|readiness|readiness-override|dependencies|ticket-approval|ticket-plan|flows)$/)
   if (ticket) {
     const scope = { workspaceId, projectId: ticket[1] }
     const actor = { userId: user.id }
+    if (ticket[3] === 'flows' && method === 'GET') return ok({ flows: await listTicketFlows(ctx.db, scope, actor, ticket[2]) })
     if (ticket[3] === 'ticket' && method === 'GET') return ok({ ticket: await getTicket(ctx.db, scope, actor, ticket[2]) })
     if (ticket[3] === 'ticket' && method === 'PUT') return ok({ ticket: await saveTicket(ctx.db, scope, actor, ticket[2], await bodyAs(request, ticketBody)) })
     if (ticket[3] === 'readiness' && method === 'GET') return ok({ readiness: await getReadiness(ctx.db, scope, actor, ticket[2]) })

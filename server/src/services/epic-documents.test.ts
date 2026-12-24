@@ -47,21 +47,19 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
     await expect(create('pm', epic, 'spec', body)).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_INCOMPLETE', details: { missing: ['goals', 'users'] } })
   })
 
-  test('AC3: a design waits for an approved spec, and a contract for an approved design', async () => {
+  test('a design and a contract each wait for the published spec, and not for each other', async () => {
     const epic = await newEpic('GATE')
+    await publishIssueForTest(world, epic)
     await expect(create('lead', epic, 'design')).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'spec_approved' } })
     const spec = await create('pm', epic, 'spec')
-    await expect(create('lead', epic, 'design')).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'spec_approved' } })
+    await expect(create('dev', epic, 'contract')).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'spec_approved' } })
     await approve('pm', epic, spec.id)
+    expect((await create('dev', epic, 'contract')).sourceDocumentId).toBe(spec.id)
     const design = await create('lead', epic, 'design')
-    expect(design.sourceDocumentId).toBe(spec.id)
-    expect(design.sourceVersion).toBe(1)
-    await expect(create('lead', epic, 'contract')).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_BLOCKED', details: { needs: 'design_approved' } })
-    await approve('lead', epic, design.id)
-    expect((await create('lead', epic, 'contract')).sourceDocumentId).toBe(design.id)
+    expect(design).toMatchObject({ sourceDocumentId: spec.id, sourceVersion: 1 })
   })
 
-  test('AC4: the PM writes and approves the spec, the tech lead the design and contract, and an agent key acts with the role of its owner', async () => {
+  test('AC4: the PM writes and approves the spec, the tech lead the design, the backend the contract, and an agent key acts with the role of its owner', async () => {
     const epic = await newEpic('ROLE')
     // Published, so a developer sees the epic and the refusal is about the role, not about a hidden draft.
     await publishIssueForTest(world, epic)
@@ -76,9 +74,13 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
     const design = await createEpicDocument(world.db, world.scope, world.agent('lead'), epic, { kind: 'design', sections: sections('design') })
     await world.rejectsWith(() => approve('pm', epic, design.id), 'ROLE_NOT_ALLOWED')
     expect((await approve('lead', epic, design.id)).approvedBy).toBe(world.people.lead)
+    await world.rejectsWith(() => create('lead', epic, 'contract'), 'ROLE_NOT_ALLOWED')
+    const contract = await createEpicDocument(world.db, world.scope, world.agent('dev'), epic, { kind: 'contract', sections: sections('contract') })
+    await world.rejectsWith(() => approve('lead', epic, contract.id), 'ROLE_NOT_ALLOWED')
+    expect((await approve('dev', epic, contract.id)).approvedBy).toBe(world.people.dev)
   })
 
-  test('AC5: a new spec version makes the design stale, blocks the contract, and a revised design catches up', async () => {
+  test('AC5: a new spec version makes the design stale, blocks design and contract, and a revised design catches up', async () => {
     const epic = await newEpic('STALE')
     const spec = await create('pm', epic, 'spec')
     await approve('pm', epic, spec.id)
@@ -88,7 +90,7 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
     const revised = await reviseEpicDocument(world.db, world.scope, world.as('pm'), epic, spec.id, { expectedVersion: 1, sections: sections('spec', 'v2') })
     expect(revised).toMatchObject({ version: 2, status: 'draft', approvedBy: null })
     expect((await getEpicDocument(world.db, world.scope, world.as('lead'), epic, design.id)).stale).toBe(true)
-    expect((await listEpicDocuments(world.db, world.scope, world.as('lead'), epic)).blocked).toEqual({ spec: null, design: 'spec_approved', contract: 'design_current' })
+    expect((await listEpicDocuments(world.db, world.scope, world.as('lead'), epic)).blocked).toEqual({ spec: null, design: 'spec_approved', contract: 'spec_approved' })
 
     // The design cannot catch up until the new spec is approved.
     await world.rejectsWith(() => reviseEpicDocument(world.db, world.scope, world.as('lead'), epic, design.id, { expectedVersion: 1, sections: sections('design', 'v2') }), 'EPIC_DOCUMENT_BLOCKED')

@@ -4,8 +4,8 @@ import type { ErrorCode } from '@/lib/errors/codes'
 import { AppError } from '@/lib/errors/app-error'
 import { closeBranch, findBranch, listBranches } from '@/repositories/branches.repository'
 import { createBranch, pullBranch } from '@/services/branches'
-import { listPendingChanges } from '@/repositories/branch-pending-changes.repository'
-import { previewBranchChanges, stageBranchChanges } from '@/services/branch-changes'
+import { insertPendingChange, listPendingChanges } from '@/repositories/branch-pending-changes.repository'
+import { commitBranchChanges, previewBranchChanges, stageBranchChanges } from '@/services/branch-changes'
 import { applyBranchChanges } from '@/testing/branch-changes'
 import { databaseEnabled, openTestDatabase } from '@/testing/database'
 import { enabledWorkspace, memberIn } from '@/testing/api-docs'
@@ -30,6 +30,19 @@ describe.skipIf(!databaseEnabled)('changes to a branch', () => {
 
   afterAll(async () => {
     await db.close()
+  })
+
+  test('a change already waiting under an older secret rule can still be committed', async () => {
+    const { workspaceId, owner } = await enabledWorkspace(db)
+    const branch = await createBranch(db, workspaceId, owner, { name: 'older' })
+    const operations = [{ action: 'create_request', parentId: 'users', request: { name: 'Old', method: 'GET', url: '/x?secretKey=abc123', body: '' } }]
+    await insertPendingChange(db, { id: crypto.randomUUID(), workspaceId, branchId: branch.id, authorId: owner.id, operations })
+
+    await pullBranch(db, workspaceId, branch.id, owner)
+    await stageBranchChanges(db, workspaceId, owner, { branchId: branch.id, operations: [...addLogin] })
+    const result = await commitBranchChanges(db, workspaceId, owner, { branchId: branch.id })
+
+    expect(result.committed).toHaveLength(2)
   })
 
   test('a preview lists the changes and leaves the branch where it was', async () => {

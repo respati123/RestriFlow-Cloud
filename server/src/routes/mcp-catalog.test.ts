@@ -5,6 +5,7 @@ import { databaseEnabled, openTestDatabase } from '@/testing/database'
 import { createTestHttp, type TestAccount } from '@/testing/http'
 import { catalogForAdmin, categoryFor, MCP_CATEGORIES } from '@/services/mcp-tool-catalog'
 import { DBDESIGN_TOOL_NAMES } from '@/services/dbdesign-tool-names'
+import type { McpTool } from '@/models/mcp'
 
 const row = (app: string, name: string, category = 'issues'): McpCatalogRow => ({
   app,
@@ -17,11 +18,38 @@ const row = (app: string, name: string, category = 'issues'): McpCatalogRow => (
   roles: ['backend'],
 })
 
+describe('every write tool announces itself', () => {
+  test('a tool that is not a read is in MCP_WRITES, or is listed as not project data', async () => {
+    const { MCP_WRITES, NOT_PLANNING_WRITES, portalToolCatalog } = await import('@/routes/mcp-tools')
+    const { isReadTool } = await import('@/models/mcp')
+    const names = portalToolCatalog().map((tool) => tool.name as McpTool)
+    expect(names.filter((name) => !isReadTool(name) && !(name in MCP_WRITES) && !NOT_PLANNING_WRITES.has(name))).toEqual([])
+    expect([...NOT_PLANNING_WRITES].filter((name) => name in MCP_WRITES || isReadTool(name) || !names.includes(name))).toEqual([])
+  })
+})
+
+describe('the tables beside the tool definitions agree with them', () => {
+  test('a tool that takes a clientRequestId is replayable, and only such a tool is', async () => {
+    const { portalToolCatalog, REPLAYABLE } = await import('@/routes/mcp-tools')
+    const catalog = portalToolCatalog()
+    const takesId = catalog.filter((tool) => 'clientRequestId' in ((tool.inputSchema as { properties?: object }).properties ?? {})).map((tool) => tool.name)
+    expect(takesId.filter((name) => !REPLAYABLE.has(name as McpTool))).toEqual([])
+    expect([...REPLAYABLE].filter((name) => !takesId.includes(name))).toEqual([])
+  })
+
+  test('a read tool is never marked destructive or replayable', async () => {
+    const { portalToolCatalog, REPLAYABLE } = await import('@/routes/mcp-tools')
+    const { isReadTool } = await import('@/models/mcp')
+    const reads = portalToolCatalog().filter((tool) => isReadTool(tool.name as McpTool))
+    expect(reads.filter((tool) => REPLAYABLE.has(tool.name as McpTool) || (tool.annotations as { destructiveHint?: boolean }).destructiveHint)).toEqual([])
+  })
+})
+
 describe('every tool has a group the catalog page can show', () => {
   test('no portal or DBDesign tool falls into "other"', async () => {
-    const { portalToolCatalog } = await import('@/routes/mcp')
+    const { portalToolCatalog } = await import('@/routes/mcp-tools')
     const names = portalToolCatalog().map((tool) => tool.name)
-    const { BLOCKED_APP_TOOLS } = await import('@/routes/mcp')
+    const { BLOCKED_APP_TOOLS } = await import('@/services/mcp-app-tools')
     expect(names.filter((name) => categoryFor(name) === 'other')).toEqual([])
     expect(DBDESIGN_TOOL_NAMES.filter((name) => !BLOCKED_APP_TOOLS.has(name) && categoryFor(name) === 'other')).toEqual([])
     // Where the DBDesign repository sits next to this one, its catalog must match the list, so a new tool cannot skip the check.

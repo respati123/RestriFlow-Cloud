@@ -124,13 +124,11 @@ export function EpicPipelineStrip({
 export function EpicDocumentsView({
   vm,
   activeKind,
-  isPm,
-  isTechLead,
+  canAuthor,
 }: {
   vm: EpicWorkspaceViewModel
   activeKind: EpicDocumentKind
-  isPm: boolean
-  isTechLead: boolean
+  canAuthor: boolean
 }) {
   const { t } = useTranslation()
   const [editingKey, setEditingKey] = useState<string | null>(null)
@@ -142,7 +140,6 @@ export function EpicDocumentsView({
   const data = vm.documents.data
   const doc: EpicDocument | undefined = data?.documents.find((item) => item.kind === activeKind)
   const blocked = data?.blocked[activeKind] ?? null
-  const canAuthor = EPIC_DOCUMENT_OWNER[activeKind] === 'pm' ? isPm : isTechLead
   const sectionKeys = EPIC_DOCUMENT_SECTIONS[activeKind]
   const currentDocKey = `${activeKind}:${doc?.id ?? 'new'}`
   const editing = editingKey === currentDocKey
@@ -262,7 +259,9 @@ export function EpicDocumentsView({
               >
                 <Check className="size-3.5" />
                 <ProjectText className="text-xs text-primary-foreground">
-                  {vm.approveDocument.isPending ? t('common.saving') : t('projects.approveDocument')}
+                  {vm.approveDocument.isPending
+                    ? t('common.saving')
+                    : t(activeKind === 'design' ? 'projects.approveDocument' : 'projects.publishAction')}
                 </ProjectText>
               </Button>
             )}
@@ -298,7 +297,9 @@ export function EpicDocumentsView({
           {doc?.status === 'approved' && (
             <Alert>
               <AlertTitle>{t('projects.docEditor.reviseApprovedTitle')}</AlertTitle>
-              <AlertDescription>{t('projects.docEditor.reviseApprovedWarning')}</AlertDescription>
+              <AlertDescription>
+                {t(`projects.docEditor.${activeKind === 'contract' ? 'reviseContractWarning' : 'reviseApprovedWarning'}`)}
+              </AlertDescription>
             </Alert>
           )}
 

@@ -28,3 +28,9 @@ export async function resolveProjectRoles(db: SQL, workspaceId: string, projectI
   const isTechLead = disciplines.includes('tech_lead')
   return { ...base, isPm, isTechLead, isApprover: isPm || isTechLead }
 }
+
+// The team's division of work. The workspace owner holds every role; a viewer holds none.
+export const holdsRole = (roles: ProjectRoles, discipline: string) => roles.workspaceRole === 'owner' || (roles.workspaceRole !== 'viewer' && roles.disciplines.includes(discipline))
+
+// The tech lead assigns the work. QA also hands a bug straight to an engineer.
+export const mayAssign = (roles: ProjectRoles, type: string) => roles.isTechLead || (type === 'bug' && holdsRole(roles, 'qa'))

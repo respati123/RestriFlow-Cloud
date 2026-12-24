@@ -32,6 +32,20 @@ export function notificationMessage(t: TFunction, notification: AppNotification)
       const changed = fields.map((field) => t(`projects.activity.field.${field}`, { defaultValue: field })).join(', ')
       return t('notif.issueUpdated', { actor, key, title, fields: changed })
     }
+    case 'spec_published':
+      return t('notif.specPublished', { actor, key: value(notification, 'key'), title })
+    case 'contract_published':
+      return t('notif.contractPublished', { actor, key: value(notification, 'key'), title })
+    case 'contract_changed': {
+      const changed = Array.isArray(notification.data?.changed) ? notification.data.changed.map(String).join(', ') : ''
+      return t('notif.contractChanged', { actor, key: value(notification, 'key'), title, sections: changed })
+    }
+    case 'ticket_unassigned':
+      return t('notif.ticketUnassigned', { actor, key: value(notification, 'key'), title })
+    case 'ready_for_review':
+      return t('notif.readyForReview', { actor, key: value(notification, 'key'), title })
+    case 'epic_ready_for_qa':
+      return t('notif.epicReadyForQa', { key: value(notification, 'key'), title })
     default:
       return t('notif.fallback')
   }

@@ -9,7 +9,7 @@ import {
   removeLink,
   setChecklistItemDone,
 } from '@/services/issue-details'
-import { createIssue } from '@/services/issues'
+import { createIssue, updateIssue } from '@/services/issues'
 import { databaseEnabled } from '@/testing/database'
 import { type IssueWorld, openIssueWorld } from '@/testing/issue-world'
 
@@ -24,8 +24,11 @@ describe.skipIf(!databaseEnabled)('issue checklist and links', () => {
     await world.close()
   })
 
-  const make = (type: 'epic' | 'story' | 'task' | 'bug', title: string = type, extra: Record<string, unknown> = {}) =>
-    createIssue(world.db, world.scope, world.as('lead'), { type, title, ...extra })
+  // The PM writes the item and the tech lead hands it to someone.
+  const make = async (type: 'epic' | 'story' | 'task' | 'bug', title: string = type, { assigneeId, ...extra }: Record<string, unknown> = {}) => {
+    const issue = await createIssue(world.db, world.scope, world.as('pm'), { type, title, ...extra })
+    return assigneeId ? updateIssue(world.db, world.scope, world.as('lead'), issue.id, { assigneeId: assigneeId as string }) : issue
+  }
 
   describe('checklist', () => {
     test('items keep the order they were added in and can be ticked and removed', async () => {

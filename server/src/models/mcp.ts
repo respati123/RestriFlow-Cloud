@@ -54,6 +54,7 @@ export const MCP_TOOLS = [
   'acceptance_criterion_map',
   'criterion_test_case_write',
   'ticket_read',
+  'my_work',
   'ticket_readiness',
   'ticket_draft',
   'ticket_update',
@@ -85,9 +86,6 @@ export const MCP_TOOLS = [
   'issue_delete',
   'epic_document_delete',
   'epic_ui_design_approve',
-  'ticket_approve',
-  'ticket_readiness_override',
-  'ticket_readiness_override_clear',
   'issue_publish',
   'release_reopen',
   'release_archive',
@@ -139,10 +137,15 @@ export const MCP_TOOLS = [
   'kit_item_save',
   'kit_item_delete',
   'kit_version_check',
+  'knowledge_read',
+  'knowledge_export',
+  'knowledge_history',
+  'knowledge_save',
+  'knowledge_delete',
 ] as const
 export type McpTool = (typeof MCP_TOOLS)[number]
 
-// Tools that only read. A viewer of a workspace may call these there and nothing else.
+// Tools that only read. Every other tool waits until the agent has read the planning guide.
 export const MCP_READ_TOOLS: readonly McpTool[] = [
   'workspaces_list',
   'api_branch_list',
@@ -167,6 +170,7 @@ export const MCP_READ_TOOLS: readonly McpTool[] = [
   'epic_documents_read',
   'acceptance_criteria_list',
   'ticket_read',
+  'my_work',
   'ticket_readiness',
   'product_flows_list',
   'product_flow_read',
@@ -184,13 +188,25 @@ export const MCP_READ_TOOLS: readonly McpTool[] = [
   'kit_bundle',
   'kit_stack_read',
   'kit_version_check',
+  'knowledge_read',
+  'knowledge_export',
+  'knowledge_history',
+  'epic_ui_designs_read',
+  'admin_users_list',
+  'admin_user_invites_list',
+  'admin_roles_list',
+  'admin_workspaces_list',
+  'admin_mcp_keys_list',
+  'sessions_list',
+  'apps_list',
+  'app_projects_available',
 ]
 
 export function isReadTool(tool: McpTool): boolean {
   return MCP_READ_TOOLS.includes(tool)
 }
 
-// Tools that act on planning drafts. A key holding any of them works on planning as a PM would.
+// Tools that act on planning drafts.
 export const PLANNING_TOOLS: readonly McpTool[] = ['planning_list', 'planning_draft_prd', 'planning_draft_item', 'planning_draft_task', 'planning_comment']
 
 const memberTools: McpTool[] = [
@@ -232,6 +248,7 @@ const memberTools: McpTool[] = [
   'epic_documents_read',
   'acceptance_criteria_list',
   'ticket_read',
+  'my_work',
   'ticket_readiness',
   'subtask_add',
   'product_flows_list',
@@ -254,6 +271,12 @@ const memberTools: McpTool[] = [
   'kit_bundle',
   'kit_stack_read',
   'kit_version_check',
+  'knowledge_read',
+  'knowledge_export',
+  'knowledge_history',
+  // The service checks who may write which page.
+  'knowledge_save',
+  'knowledge_delete',
 ]
 
 // Documents the role may read: the PM and tech lead read all of them, backend the BRD and approved PRDs.
@@ -263,16 +286,16 @@ const artifactTools: McpTool[] = ['story_attach_design', 'story_link_api_contrac
 const storyDetailTools: McpTool[] = ['story_write_details']
 
 // The team standard: the PM writes the spec and its acceptance criteria and approves the UI design, UI/UX attaches the
-// screens, the tech lead writes the design and contract, QA writes the test cases, the PM or the tech lead drafts the
-// tickets, and the tech lead approves them. Approvals work through the key as in the web app.
+// screens, the backend writes the contract, QA writes the test cases, the PM writes the tickets, and the tech lead
+// assigns and finishes them. Approvals work through the key as in the web app.
 const pmStandardTools: McpTool[] = ['project_settings_update', 'project_member_disciplines_set', 'sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'epic_ui_design_approve', 'issue_publish', 'epic_ui_design_attach', 'ticket_draft', 'ticket_update', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_add', 'acceptance_criterion_update', 'acceptance_criterion_strike', 'criterion_test_case_write', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete', 'issue_delete', 'epic_document_delete']
-const techLeadStandardTools: McpTool[] = ['sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'ticket_approve', 'ticket_readiness_override', 'ticket_readiness_override_clear', 'issue_publish', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
+const techLeadStandardTools: McpTool[] = ['sprint_create', 'sprint_update', 'sprint_add_item', 'sprint_remove_item', 'sprint_start', 'sprint_close', 'wip_limit_set', 'backlog_rank', 'release_reopen', 'release_archive', 'release_notes_generate', 'epic_document_approve', 'epic_document_discard', 'issue_publish', 'epic_document_draft', 'epic_document_revise', 'acceptance_criterion_map', 'criterion_test_case_write', 'ticket_draft', 'ticket_update', 'product_flow_save', 'product_flow_delete', 'release_save', 'release_assign_issues', 'release_publish', 'release_delete']
 
 export const roleTools: Record<McpKeyRole, McpTool[]> = {
   pm: [...memberTools, ...PLANNING_TOOLS.filter((tool) => tool !== 'planning_draft_task'), 'planning_upload_brd', ...documentTools, ...artifactTools, ...storyDetailTools, ...pmStandardTools],
   tech_lead: [...memberTools, 'api_folder_create', 'api_branch_create', 'api_branch_delete', 'api_changes_apply', 'api_merge_apply', 'planning_list', 'planning_draft_task', 'planning_comment', ...documentTools, ...artifactTools, ...storyDetailTools, ...techLeadStandardTools],
   ui_ux: [...memberTools, 'story_attach_design', 'epic_ui_design_attach'],
-  backend: [...memberTools, ...documentTools, 'planning_comment', 'story_link_api_contract', 'story_link_data_model', 'api_folder_create', 'api_branch_create', 'api_branch_delete', 'api_changes_apply', 'api_merge_apply'],
+  backend: [...memberTools, ...documentTools, 'epic_document_draft', 'epic_document_revise', 'epic_document_approve', 'epic_document_discard', 'planning_comment', 'story_link_api_contract', 'story_link_data_model', 'api_folder_create', 'api_branch_create', 'api_branch_delete', 'api_changes_apply', 'api_merge_apply'],
   frontend: memberTools,
   mobile: memberTools,
   qa: [...memberTools, 'story_write_test_case', 'criterion_test_case_write'],

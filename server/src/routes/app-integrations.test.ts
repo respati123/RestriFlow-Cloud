@@ -4,7 +4,7 @@ import { decodeJwt, exportPKCS8, generateKeyPair } from 'jose'
 import type { SQL } from 'bun'
 import { databaseEnabled, openTestDatabase } from '@/testing/database'
 import { createTestHttp, type TestAccount } from '@/testing/http'
-import { resetAppToolCacheForTests } from '@/routes/mcp'
+import { resetAppToolCacheForTests } from '@/services/mcp-app-tools'
 
 type Seen = {
   audience?: unknown

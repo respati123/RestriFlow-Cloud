@@ -4,7 +4,7 @@ import { AppError } from '@/lib/errors/app-error'
 import { listEpicDocumentRows } from '@/repositories/planning-documents.repository'
 import { countDesigns, insertDesign, listDesigns, setEpicUiDesignApproval } from '@/repositories/stories.repository'
 import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
-import { resolveProjectRoles } from '@/services/project-roles'
+import { holdsRole, resolveProjectRoles } from '@/services/project-roles'
 
 export interface EpicUiDesigns {
   designs: Array<{ id: string; title: string; url: string; note: string; createdBy: string; viaKey: string | null }>
@@ -50,7 +50,7 @@ const text = (value: unknown, max: number, required: boolean): string | null => 
 // UI/UX attaches a screen, usually a Stitchkit link, once the spec is approved. A new screen needs the PM's approval again.
 export async function attachEpicUiDesign(db: SQL, scope: IssueScope, actor: Actor, epicRef: string, input: { title?: unknown; url?: unknown; note?: unknown }): Promise<EpicUiDesigns> {
   const { epic, roles } = await loadEpic(db, scope, actor, epicRef)
-  if (!roles.isPm && !roles.disciplines.includes('ui_ux')) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isPm && !holdsRole(roles, 'ui_ux')) throw new AppError('ROLE_NOT_ALLOWED')
   if ((await approvedSpecAt(db, epic.id)) === null) throw new AppError('EPIC_DOCUMENT_BLOCKED', { details: { needs: 'spec_approved' } })
   const title = text(input.title, 180, true)
   const url = text(input.url, 2000, true)

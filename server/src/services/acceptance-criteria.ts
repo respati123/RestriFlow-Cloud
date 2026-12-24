@@ -30,9 +30,8 @@ import {
 import { findIssue } from '@/repositories/issues.repository'
 import { listEpicDocumentRows } from '@/repositories/planning-documents.repository'
 import { insertTestCase } from '@/repositories/stories.repository'
-import { clearTicketApproval } from '@/repositories/ticket-details.repository'
 import { type Actor, invalid, type IssueScope, loadVisible, logEvent } from '@/services/issues'
-import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
+import { type ProjectRoles, holdsRole, resolveProjectRoles } from '@/services/project-roles'
 
 export interface AcceptanceCriterion {
   id: string
@@ -204,7 +203,7 @@ export async function addCriterionTestCase(
   input: { title?: unknown; precondition?: unknown; steps?: unknown; expected?: unknown; kind?: unknown },
 ): Promise<AcceptanceCriterion> {
   const { epic, roles } = await loadEpic(db, scope, actor, epicRef)
-  if (!roles.isApprover && !roles.disciplines.includes('qa')) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isApprover && !holdsRole(roles, 'qa')) throw new AppError('ROLE_NOT_ALLOWED')
   const row = await criterionOf(db, epic.id, number)
   if (row.status === 'struck') throw new AppError('PLANNING_CONFLICT')
   const title = typeof input.title === 'string' ? input.title.trim() : ''
@@ -235,7 +234,7 @@ export async function addCriterionTestCase(
 export async function setIssueCriteria(db: SQL, scope: IssueScope, actor: Actor, issueRef: string, numbers: unknown): Promise<AcceptanceCriterion[]> {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, issueRef)
-  if (!roles.isTechLead && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
+  if (!roles.isPm && !(issue.type === 'bug' && holdsRole(roles, 'qa'))) throw new AppError('ROLE_NOT_ALLOWED')
   if ((issue.type !== 'task' && issue.type !== 'bug') || !issue.parentId) throw invalid()
   const epic = await findIssue(db, scope.projectId, issue.parentId)
   if (epic?.type !== 'epic') throw invalid()
@@ -243,12 +242,8 @@ export async function setIssueCriteria(db: SQL, scope: IssueScope, actor: Actor,
   const rows = await listAcceptanceCriteria(db, epic.id)
   const chosen = [...new Set(numbers as number[])].map((number) => rows.find((row) => row.number === number))
   if (chosen.some((row) => !row || row.status !== 'active')) throw invalid()
-  const before = new Set((await listIssueCriteria(db, issue.id)).map((row) => row.id))
-  const changed = before.size !== chosen.length || chosen.some((row) => !before.has((row as AcceptanceCriterionRow).id))
   await db.begin(async (tx) => {
     await replaceIssueCriteria(tx, issue.id, chosen.map((row) => (row as AcceptanceCriterionRow).id), actor.userId)
-    // Other criteria change what the ticket delivers, so the tech lead approves it again.
-    if (changed) await clearTicketApproval(tx, issue.id)
     await logEvent(tx, scope, actor, issue.id, 'issue.acceptance_criteria_set', { numbers: chosen.map((row) => (row as AcceptanceCriterionRow).number) })
   })
   return listCriteriaOfIssue(db, scope, actor, issue.id)

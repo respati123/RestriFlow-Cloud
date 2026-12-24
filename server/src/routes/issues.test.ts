@@ -96,7 +96,8 @@ describe.skipIf(!databaseEnabled)('issue, backlog, and sprint routes', () => {
 
   test('who may do what is decided by the project role', async () => {
     expect((await call('POST', '/issues', plain, { type: 'epic', title: 'No' })).json.code).toBe('ROLE_NOT_ALLOWED')
-    expect((await call('POST', '/issues', plain, { type: 'bug', title: 'Filed by anyone' })).status).toBe(201)
+    expect((await call('POST', '/issues', plain, { type: 'bug', title: 'No' })).json.code).toBe('ROLE_NOT_ALLOWED')
+    expect((await call('POST', '/issues', pm, { type: 'bug', title: 'Filed by the PM' })).status).toBe(201)
     expect((await call('GET', '/issues', viewer)).status).toBe(200)
     expect((await call('POST', '/issues', viewer, { type: 'bug', title: 'No' })).json.code).toBe('ROLE_NOT_ALLOWED')
     const hidden = await call('GET', '/issues', stranger)
@@ -110,7 +111,9 @@ describe.skipIf(!databaseEnabled)('issue, backlog, and sprint routes', () => {
     expect(data(await call('PATCH', `/issues/${task.id}`, plain, { points: 8 })).issue.points).toBe(8)
     expect((await call('PATCH', `/issues/${task.id}`, plain, { title: 'hijack' })).json.code).toBe('ROLE_NOT_ALLOWED')
     expect((await call('PATCH', `/issues/${task.id}`, pm, { status: 'draft' })).json.code).toBe('ISSUE_STATUS_NOT_ALLOWED')
-    expect(data(await call('PATCH', `/issues/${task.id}`, pm, { status: 'in_progress' })).issue.status).toBe('in_progress')
+    // The PM writes the task; the tech lead and its assignee move it.
+    expect((await call('PATCH', `/issues/${task.id}`, pm, { status: 'in_progress' })).json.code).toBe('ROLE_NOT_ALLOWED')
+    expect(data(await call('PATCH', `/issues/${task.id}`, owner, { status: 'in_progress' })).issue.status).toBe('in_progress')
   })
 
   test('items are ranked, drafts are published, and the backlog reads in order', async () => {

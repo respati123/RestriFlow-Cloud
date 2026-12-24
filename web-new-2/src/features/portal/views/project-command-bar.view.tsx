@@ -46,24 +46,26 @@ function ProjectCommandBarContent({ vm }: { vm: ProjectsViewModel }) {
     const list: CommandEntry[] = []
 
     if (vm.canEdit) {
-      list.push(
-        {
+      if (vm.rules.createTypes.includes('task')) {
+        list.push({
           id: 'act-new-issue',
           group: 'actions',
           label: t('projects.command.newIssue'),
           shortcut: 'C',
           icon: Plus,
           run: close(() => vm.openCreateIssue({ type: 'task' })),
-        },
-        {
+        })
+      }
+      if (vm.rules.createTypes.includes('bug')) {
+        list.push({
           id: 'act-report-bug',
           group: 'actions',
           label: t('projects.reportBug'),
           icon: Bug,
           run: close(() => vm.openCreateIssue({ type: 'bug' })),
-        },
-      )
-      if (vm.isApprover) {
+        })
+      }
+      if (vm.rules.createTypes.includes('epic')) {
         list.push({
           id: 'act-new-epic',
           group: 'actions',
@@ -71,6 +73,8 @@ function ProjectCommandBarContent({ vm }: { vm: ProjectsViewModel }) {
           icon: Layers,
           run: close(() => vm.openCreateIssue('epic')),
         })
+      }
+      if (vm.isApprover) {
         if (project?.mode === 'scrum') {
           list.push({
             id: 'act-new-sprint',

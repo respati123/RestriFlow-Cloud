@@ -17,7 +17,7 @@ import {
   setChecklistRowDone,
 } from '@/repositories/issues.repository'
 import { type Actor, invalid, isAgent, type IssueScope, loadVisible, logEvent } from '@/services/issues'
-import { type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
+import { type ProjectRoles, holdsRole, resolveProjectRoles } from '@/services/project-roles'
 
 export const LINK_KINDS = ['blocks', 'relates', 'found_in'] as const
 export type LinkKind = (typeof LINK_KINDS)[number]
@@ -28,7 +28,7 @@ export type IssueLink = Omit<LinkRow, 'issuePublishedAt' | 'issueCreatedBy'>
 // and the person who filed a bug. A viewer never does.
 function mayWork(issue: IssueRow, roles: ProjectRoles, actor: Actor): boolean {
   if (roles.workspaceRole === 'viewer') return false
-  const matching = issue.type === 'subtask' && issue.role !== null && roles.disciplines.includes(issue.role)
+  const matching = issue.type === 'subtask' && issue.role !== null && holdsRole(roles, issue.role)
   return roles.isApprover || issue.assigneeId === actor.userId || matching || (issue.type === 'bug' && issue.createdBy === actor.userId)
 }
 
@@ -87,6 +87,8 @@ export async function addLink(db: SQL, scope: IssueScope, actor: Actor, fromRef:
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const to = await loadVisible(db, scope, actor, roles, toRef)
   if (from.id === to.id) throw invalid()
+  // What a ticket waits for is part of the ticket, which the PM writes.
+  if (kind === 'blocks' && to.type === 'task' && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
   if (kind === 'blocks' && (from.type === 'epic' || to.type === 'epic' || (await blocksReach(db, to.id, from.id)))) throw invalid()
   if (kind === 'found_in' && (from.type !== 'bug' || to.type !== 'story')) throw invalid()
   await insertLinkRow(db, { id: randomUUID(), fromId: from.id, toId: to.id, kind, createdBy: actor.userId })
@@ -97,5 +99,7 @@ export async function removeLink(db: SQL, scope: IssueScope, actor: Actor, ref: 
   const issue = await loadForWork(db, scope, actor, ref, false)
   const link = await findLinkRow(db, issue.id, linkId)
   if (!link) throw new AppError('ISSUE_NOT_FOUND')
+  const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
+  if (link.kind === 'blocks' && link.to_type === 'task' && !roles.isPm) throw new AppError('ROLE_NOT_ALLOWED')
   await deleteLinkRow(db, link.id)
 }

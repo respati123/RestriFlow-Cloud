@@ -49,6 +49,11 @@ describe.skipIf(!databaseEnabled)('epic UI designs', () => {
     await world.rejectsWith(() => attachEpicUiDesign(world.db, world.scope, world.as('ux'), epic.id, { ...screen, url: 'javascript:alert(1)' }), 'ISSUE_INPUT_INVALID')
   })
 
+  test('a viewer who holds the UI/UX role still only reads', async () => {
+    const epic = await epicWithSpec('UIV')
+    await world.rejectsWith(() => attachEpicUiDesign(world.db, world.scope, world.as('viewerUx'), epic.id, screen), 'ROLE_NOT_ALLOWED')
+  })
+
   test('only the PM approves, in the web app or through an agent key, with at least one screen', async () => {
     const epic = await epicWithSpec('UID')
     await world.rejectsWith(() => approveEpicUiDesign(world.db, world.scope, world.as('pm'), epic.id), 'ISSUE_INPUT_INVALID')

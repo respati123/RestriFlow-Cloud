@@ -21,8 +21,10 @@ import { approveEpicUiDesign, attachEpicUiDesign, listEpicUiDesigns } from '@/se
 import { publishIssue } from '@/services/issue-backlog'
 import { deleteChecklistItem } from '@/services/issue-details'
 import { createIssue, getIssue, listIssueActivity, listIssuePage, updateIssue } from '@/services/issues'
+import { readMyWork } from '@/services/my-work'
 import { getFlowMetrics, listWipLimits } from '@/services/kanban'
-import { asAgent, issueRef, issueScope, requireWorkspace } from '@/services/mcp-access'
+import { exportKnowledge } from '@/services/knowledge-export'
+import { asAgent, issueRef, issueScope } from '@/services/mcp-access'
 import { deleteEpicDocuments, deleteIssues } from '@/services/project-delete'
 import { createProductFlow, deleteProductFlow, getProductFlow, linkedFlowsForTicket, listProductFlows, updateProductFlow } from '@/services/product-flows'
 import {
@@ -44,14 +46,12 @@ import { rankIssue } from '@/services/issue-backlog'
 import { setWipLimit } from '@/services/kanban'
 import { updateProjectSettings } from '@/services/project-settings'
 import {
-  approveTicket,
-  clearReadinessOverride,
+  assertContractPublished,
   getReadiness,
   getTicket,
   listEpicTickets,
   saveTicket,
   saveTicketPlan,
-  setReadinessOverride,
   setTicketDependencies,
 } from '@/services/tickets'
 
@@ -68,51 +68,42 @@ const numberOf = (value: unknown): number => {
   return value as number
 }
 
-export async function readMcpEpicDocuments(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
-  const id = await requireWorkspace(db, principal, 'epic_documents_read', workspaceId)
+export async function readMcpEpicDocuments(db: SQL, principal: McpPrincipal, id: string, epicId: unknown) {
   return listEpicDocuments(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
 }
 
-export async function draftMcpEpicDocument(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'epic_document_draft', workspaceId)
+export async function draftMcpEpicDocument(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return createEpicDocument(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), { kind: args.kind, title: args.title, sections: args.sections })
 }
 
-export async function reviseMcpEpicDocument(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'epic_document_revise', workspaceId)
+export async function reviseMcpEpicDocument(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   if (typeof args.documentId !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
   return reviseEpicDocument(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), args.documentId, { expectedVersion: args.expectedVersion, title: args.title, sections: args.sections })
 }
 
-export async function listMcpCriteria(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
-  const id = await requireWorkspace(db, principal, 'acceptance_criteria_list', workspaceId)
+export async function listMcpCriteria(db: SQL, principal: McpPrincipal, id: string, epicId: unknown) {
   return listEpicCriteria(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
 }
 
 const criterionInput = (args: Record<string, unknown>) => ({ flow: args.flow, title: args.title, given: args.given, when: args.when, then: args.then })
 
-export async function addMcpCriterion(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'acceptance_criterion_add', workspaceId)
+export async function addMcpCriterion(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return addEpicCriterion(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), criterionInput(args))
 }
 
-export async function updateMcpCriterion(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'acceptance_criterion_update', workspaceId)
+export async function updateMcpCriterion(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return updateEpicCriterion(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), numberOf(args.number), criterionInput(args))
 }
 
-export async function strikeMcpCriterion(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'acceptance_criterion_strike', workspaceId)
+export async function strikeMcpCriterion(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return strikeEpicCriterion(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), numberOf(args.number), args.reason)
 }
 
-export async function mapMcpCriterion(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'acceptance_criterion_map', workspaceId)
+export async function mapMcpCriterion(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return mapEpicCriterion(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), numberOf(args.number), args.entries)
 }
 
-export async function writeMcpCriterionTestCase(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'criterion_test_case_write', workspaceId)
+export async function writeMcpCriterionTestCase(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   // Agents always say whether a case is positive or negative; the web form may still leave it out.
   if (args.kind !== 'positive' && args.kind !== 'negative') throw new AppError('ISSUE_INPUT_INVALID', { details: { kind: 'positive or negative' } })
   return addCriterionTestCase(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), numberOf(args.number), {
@@ -126,13 +117,14 @@ export async function writeMcpCriterionTestCase(db: SQL, principal: McpPrincipal
 
 // One ticket in one call: the task under the epic, its ticket fields, the criteria it delivers and what it depends on.
 // The task is a draft until the PM or the tech lead publishes it.
-export async function draftMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'ticket_draft', workspaceId)
+export async function draftMcpTicket(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const scope = await issueScope(db, id)
   const actor = asAgent(principal)
   const epic = await getIssue(db, scope, actor, issueRef(args.epicId))
   if (epic.type !== 'epic') throw new AppError('ISSUE_INPUT_INVALID')
   if (typeof args.title !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
+  // Checked before the task is made, so a refused ticket leaves no empty task behind.
+  await assertContractPublished(db, epic, typeof args.role === 'string' ? args.role : null, args.usesApi !== false)
   const task = await createIssue(db, scope, actor, {
     type: 'task',
     title: args.title,
@@ -145,8 +137,7 @@ export async function draftMcpTicket(db: SQL, principal: McpPrincipal, workspace
   return updateTicketParts(db, scope, actor, task.id, args)
 }
 
-export async function updateMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'ticket_update', workspaceId)
+export async function updateMcpTicket(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const scope = await issueScope(db, id)
   return updateTicketParts(db, scope, asAgent(principal), issueRef(args.ticketId), args)
 }
@@ -179,19 +170,22 @@ async function readTicket(db: SQL, scope: { workspaceId: string; projectId: stri
 
 // Everything an engineer needs to start: the ticket fields, readiness, the criteria with their Given / When / Then and
 // test cases, the sub-tasks, the epic's UI design and contract, and linked product flows.
-export async function readMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
-  const id = await requireWorkspace(db, principal, 'ticket_read', workspaceId)
+export async function readMcpMyWork(db: SQL, principal: McpPrincipal, id: string) {
+  const work = await readMyWork(db, await issueScope(db, id), asAgent(principal))
+  // shortcut: builds the whole export to fingerprint it, store a change counter if this gets slow
+  return { ...work, knowledgeVersion: (await exportKnowledge(db, id, asAgent(principal))).version }
+}
+
+export async function readMcpTicket(db: SQL, principal: McpPrincipal, id: string, ticketId: unknown) {
   return readTicket(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
 }
 
-export async function readMcpReadiness(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
-  const id = await requireWorkspace(db, principal, 'ticket_readiness', workspaceId)
+export async function readMcpReadiness(db: SQL, principal: McpPrincipal, id: string, ticketId: unknown) {
   return getReadiness(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
 }
 
 // A step of the ticket for the member who owns the key. It goes to them and shows right away.
-export async function addMcpSubtask(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'subtask_add', workspaceId)
+export async function addMcpSubtask(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const scope = await issueScope(db, id)
   const actor = asAgent(principal)
   const ticket = await getIssue(db, scope, actor, issueRef(args.ticketId))
@@ -199,19 +193,16 @@ export async function addMcpSubtask(db: SQL, principal: McpPrincipal, workspaceI
   return createIssue(db, scope, actor, { type: 'subtask', title: args.title, parentId: ticket.id, description: typeof args.description === 'string' ? args.description : undefined })
 }
 
-export async function listMcpProductFlows(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
-  const id = await requireWorkspace(db, principal, 'product_flows_list', workspaceId)
+export async function listMcpProductFlows(db: SQL, principal: McpPrincipal, id: string) {
   return { flows: await listProductFlows(db, await issueScope(db, id), asAgent(principal)) }
 }
 
-export async function readMcpProductFlow(db: SQL, principal: McpPrincipal, workspaceId: unknown, flowId: unknown) {
-  const id = await requireWorkspace(db, principal, 'product_flow_read', workspaceId)
+export async function readMcpProductFlow(db: SQL, principal: McpPrincipal, id: string, flowId: unknown) {
   if (typeof flowId !== 'string' || flowId.trim() === '') throw new AppError('PRODUCT_FLOW_INPUT_INVALID')
   return { flow: await getProductFlow(db, await issueScope(db, id), asAgent(principal), flowId.trim()) }
 }
 
-export async function saveMcpProductFlow(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'product_flow_save', workspaceId)
+export async function saveMcpProductFlow(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const scope = await issueScope(db, id)
   const actor = asAgent(principal)
   if (typeof args.flowId === 'string' && args.flowId.trim() !== '') {
@@ -241,85 +232,71 @@ export async function saveMcpProductFlow(db: SQL, principal: McpPrincipal, works
   }
 }
 
-export async function deleteMcpProductFlow(db: SQL, principal: McpPrincipal, workspaceId: unknown, flowId: unknown) {
-  const id = await requireWorkspace(db, principal, 'product_flow_delete', workspaceId)
+export async function deleteMcpProductFlow(db: SQL, principal: McpPrincipal, id: string, flowId: unknown) {
   if (typeof flowId !== 'string' || flowId.trim() === '') throw new AppError('PRODUCT_FLOW_INPUT_INVALID')
   await deleteProductFlow(db, await issueScope(db, id), asAgent(principal), flowId.trim())
   return { deleted: true, flowId: flowId.trim() }
 }
 
-export async function readMcpProject(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
-  const id = await requireWorkspace(db, principal, 'project_read', workspaceId)
+export async function readMcpProject(db: SQL, id: string) {
   const [project] = await getProjects(db, id)
   return { project: project ?? null }
 }
 
-export async function listMcpEpicTickets(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
-  const id = await requireWorkspace(db, principal, 'epic_tickets_list', workspaceId)
+export async function listMcpEpicTickets(db: SQL, principal: McpPrincipal, id: string, epicId: unknown) {
   return listEpicTickets(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
 }
 
-export async function listMcpSprints(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
-  const id = await requireWorkspace(db, principal, 'sprints_list', workspaceId)
+export async function listMcpSprints(db: SQL, principal: McpPrincipal, id: string) {
   return { sprints: await listSprints(db, await issueScope(db, id), asAgent(principal)) }
 }
 
-export async function listMcpWipLimits(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
-  const id = await requireWorkspace(db, principal, 'wip_limits_list', workspaceId)
+export async function listMcpWipLimits(db: SQL, principal: McpPrincipal, id: string) {
   return { limits: await listWipLimits(db, await issueScope(db, id), asAgent(principal)) }
 }
 
-export async function readMcpKanbanFlowMetrics(db: SQL, principal: McpPrincipal, workspaceId: unknown, days: unknown) {
-  const id = await requireWorkspace(db, principal, 'kanban_flow_metrics', workspaceId)
+export async function readMcpKanbanFlowMetrics(db: SQL, principal: McpPrincipal, id: string, days: unknown) {
   if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days))) throw new AppError('ISSUE_INPUT_INVALID')
   return getFlowMetrics(db, await issueScope(db, id), asAgent(principal), { days })
 }
 
-export async function readMcpSprintBurndown(db: SQL, principal: McpPrincipal, workspaceId: unknown, sprintId: unknown) {
-  const id = await requireWorkspace(db, principal, 'sprint_burndown', workspaceId)
+export async function readMcpSprintBurndown(db: SQL, principal: McpPrincipal, id: string, sprintId: unknown) {
   if (typeof sprintId !== 'string' || sprintId.trim() === '') throw new AppError('SPRINT_INPUT_INVALID')
   return getBurndown(db, await issueScope(db, id), asAgent(principal), sprintId.trim())
 }
 
-export async function readMcpSprintReport(db: SQL, principal: McpPrincipal, workspaceId: unknown, sprintId: unknown) {
-  const id = await requireWorkspace(db, principal, 'sprint_report', workspaceId)
+export async function readMcpSprintReport(db: SQL, principal: McpPrincipal, id: string, sprintId: unknown) {
   if (typeof sprintId !== 'string' || sprintId.trim() === '') throw new AppError('SPRINT_INPUT_INVALID')
   return getSprintReport(db, await issueScope(db, id), asAgent(principal), sprintId.trim())
 }
 
-export async function readMcpVelocityReport(db: SQL, principal: McpPrincipal, workspaceId: unknown, limit: unknown) {
-  const id = await requireWorkspace(db, principal, 'velocity_report', workspaceId)
+export async function readMcpVelocityReport(db: SQL, principal: McpPrincipal, id: string, limit: unknown) {
   const resolved = typeof limit === 'number' && Number.isInteger(limit) && limit >= 1 ? Math.min(limit, 24) : 6
   return getVelocity(db, await issueScope(db, id), asAgent(principal), resolved)
 }
 
-export async function updateMcpIssue(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'issue_update', workspaceId)
-  const { workspaceId: _workspace, issueId, status: _blockedStatus, featurePrefix: _blockedPrefix, ...fields } = args
+export async function updateMcpIssue(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
+  const { workspaceId: _workspace, issueId, featurePrefix: _blockedPrefix, ...fields } = args
   const patch = parseInput(updateIssueBody, fields, 'ISSUE_INPUT_INVALID')
   return { issue: await updateIssue(db, await issueScope(db, id), asAgent(principal), issueRef(issueId), patch) }
 }
 
-export async function deleteMcpChecklistItem(db: SQL, principal: McpPrincipal, workspaceId: unknown, issueId: unknown, itemId: unknown) {
-  const id = await requireWorkspace(db, principal, 'checklist_delete', workspaceId)
+export async function deleteMcpChecklistItem(db: SQL, principal: McpPrincipal, id: string, issueId: unknown, itemId: unknown) {
   if (typeof itemId !== 'string' || itemId.trim() === '') throw new AppError('ISSUE_INPUT_INVALID')
   await deleteChecklistItem(db, await issueScope(db, id), asAgent(principal), issueRef(issueId), itemId.trim())
   return { deleted: true }
 }
 
-export async function listMcpReleases(db: SQL, principal: McpPrincipal, workspaceId: unknown) {
-  const id = await requireWorkspace(db, principal, 'releases_list', workspaceId)
+export async function listMcpReleases(db: SQL, principal: McpPrincipal, id: string) {
   return { releases: await listReleases(db, await issueScope(db, id), asAgent(principal)) }
 }
 
-export async function readMcpRelease(db: SQL, principal: McpPrincipal, workspaceId: unknown, releaseId: unknown) {
-  const id = await requireWorkspace(db, principal, 'release_read', workspaceId)
+export async function readMcpRelease(db: SQL, principal: McpPrincipal, id: string, releaseId: unknown) {
   if (typeof releaseId !== 'string' || releaseId.trim() === '') throw new AppError('RELEASE_INPUT_INVALID')
   return { release: await getRelease(db, await issueScope(db, id), asAgent(principal), releaseId.trim()) }
 }
 
-export async function saveMcpRelease(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'release_save', workspaceId)
+export async function saveMcpRelease(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const scope = await issueScope(db, id)
   const actor = asAgent(principal)
 
@@ -355,8 +332,7 @@ export async function saveMcpRelease(db: SQL, principal: McpPrincipal, workspace
   }
 }
 
-export async function assignMcpReleaseIssues(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'release_assign_issues', workspaceId)
+export async function assignMcpReleaseIssues(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   if (typeof args.releaseId !== 'string' || args.releaseId.trim() === '') throw new AppError('RELEASE_INPUT_INVALID')
   return {
     release: await assignReleaseIssues(db, await issueScope(db, id), asAgent(principal), args.releaseId.trim(), {
@@ -368,8 +344,7 @@ export async function assignMcpReleaseIssues(db: SQL, principal: McpPrincipal, w
   }
 }
 
-export async function publishMcpRelease(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'release_publish', workspaceId)
+export async function publishMcpRelease(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   if (typeof args.releaseId !== 'string' || args.releaseId.trim() === '') throw new AppError('RELEASE_INPUT_INVALID')
   return {
     release: await publishRelease(db, await issueScope(db, id), asAgent(principal), args.releaseId.trim(), {
@@ -379,81 +354,67 @@ export async function publishMcpRelease(db: SQL, principal: McpPrincipal, worksp
   }
 }
 
-export async function reopenMcpRelease(db: SQL, principal: McpPrincipal, workspaceId: unknown, releaseId: unknown) {
-  const id = await requireWorkspace(db, principal, 'release_reopen', workspaceId)
+export async function reopenMcpRelease(db: SQL, principal: McpPrincipal, id: string, releaseId: unknown) {
   return { release: await reopenRelease(db, await issueScope(db, id), asAgent(principal), issueRef(releaseId)) }
 }
 
-export async function archiveMcpRelease(db: SQL, principal: McpPrincipal, workspaceId: unknown, releaseId: unknown) {
-  const id = await requireWorkspace(db, principal, 'release_archive', workspaceId)
+export async function archiveMcpRelease(db: SQL, principal: McpPrincipal, id: string, releaseId: unknown) {
   return { release: await archiveRelease(db, await issueScope(db, id), asAgent(principal), issueRef(releaseId)) }
 }
 
-export async function generateMcpReleaseNotes(db: SQL, principal: McpPrincipal, workspaceId: unknown, releaseId: unknown) {
-  const id = await requireWorkspace(db, principal, 'release_notes_generate', workspaceId)
+export async function generateMcpReleaseNotes(db: SQL, principal: McpPrincipal, id: string, releaseId: unknown) {
   return { release: await generateReleaseNotes(db, await issueScope(db, id), asAgent(principal), issueRef(releaseId)) }
 }
 
-export async function readMcpIssueActivity(db: SQL, principal: McpPrincipal, workspaceId: unknown, issueId: unknown) {
-  const id = await requireWorkspace(db, principal, 'issue_activity_read', workspaceId)
+export async function readMcpIssueActivity(db: SQL, principal: McpPrincipal, id: string, issueId: unknown) {
   return { events: await listIssueActivity(db, await issueScope(db, id), asAgent(principal), issueRef(issueId)) }
 }
 
-export async function createMcpSprint(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'sprint_create', workspaceId)
+export async function createMcpSprint(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return { sprint: await createSprint(db, await issueScope(db, id), asAgent(principal), parseInput(sprintBody, pick(args, ['name', 'goal', 'startsOn', 'endsOn']), 'SPRINT_INPUT_INVALID')) }
 }
 
-export async function updateMcpSprint(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'sprint_update', workspaceId)
+export async function updateMcpSprint(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const patch = parseInput(sprintPatchBody, pick(args, ['name', 'goal', 'startsOn', 'endsOn']), 'SPRINT_INPUT_INVALID')
   return { sprint: await updateSprint(db, await issueScope(db, id), asAgent(principal), String(args.sprintId), patch) }
 }
 
-export async function addMcpSprintItem(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'sprint_add_item', workspaceId)
+export async function addMcpSprintItem(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const body = parseInput(sprintItemBody, pick(args, ['issueId', 'overrideReason']), 'SPRINT_INPUT_INVALID')
   await addSprintItem(db, await issueScope(db, id), asAgent(principal), String(args.sprintId), body.issueId, { overrideReason: body.overrideReason })
   return { added: true, sprintId: args.sprintId, issueId: body.issueId }
 }
 
-export async function removeMcpSprintItem(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'sprint_remove_item', workspaceId)
+export async function removeMcpSprintItem(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   await removeSprintItem(db, await issueScope(db, id), asAgent(principal), String(args.sprintId), issueRef(args.issueId))
   return { removed: true, sprintId: args.sprintId, issueId: args.issueId }
 }
 
-export async function startMcpSprint(db: SQL, principal: McpPrincipal, workspaceId: unknown, sprintId: unknown) {
-  const id = await requireWorkspace(db, principal, 'sprint_start', workspaceId)
+export async function startMcpSprint(db: SQL, principal: McpPrincipal, id: string, sprintId: unknown) {
   return { sprint: await startSprint(db, await issueScope(db, id), asAgent(principal), String(sprintId)) }
 }
 
-export async function closeMcpSprint(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'sprint_close', workspaceId)
+export async function closeMcpSprint(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const body = parseInput(sprintCloseBody, pick(args, ['carryTo']), 'SPRINT_INPUT_INVALID')
   return { sprint: await closeSprint(db, await issueScope(db, id), asAgent(principal), String(args.sprintId), { carryTo: body.carryTo }) }
 }
 
-export async function setMcpWipLimit(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'wip_limit_set', workspaceId)
+export async function setMcpWipLimit(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return { limits: await setWipLimit(db, await issueScope(db, id), asAgent(principal), String(args.status), args.limit === undefined ? null : (args.limit as number | null)) }
 }
 
-export async function updateMcpProjectSettings(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'project_settings_update', workspaceId)
+export async function updateMcpProjectSettings(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const patch = parseInput(projectSettingsBody, pick(args, ['key', 'mode', 'productGoal']), 'PROJECT_INPUT_INVALID')
   return updateProjectSettings(db, await issueScope(db, id), asAgent(principal), patch)
 }
 
-export async function rankMcpBacklogItem(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'backlog_rank', workspaceId)
+export async function rankMcpBacklogItem(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const placement = { afterId: typeof args.afterId === 'string' ? issueRef(args.afterId) : null, beforeId: typeof args.beforeId === 'string' ? issueRef(args.beforeId) : null }
   return rankIssue(db, await issueScope(db, id), asAgent(principal), issueRef(args.issueId), placement)
 }
 
 // The disciplines a member has in the project: the PM sets them, as in the web app. The workspace owner may too.
-export async function setMcpMemberDisciplines(ctx: AppContext, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(ctx.db, principal, 'project_member_disciplines_set', workspaceId)
+export async function setMcpMemberDisciplines(ctx: AppContext, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   const scope = await issueScope(ctx.db, id)
   if (typeof args.userId !== 'string' || !Array.isArray(args.disciplines)) throw new AppError('PROJECT_INPUT_INVALID')
   return assignProjectMember(ctx, id, scope.projectId, principal.userId, args.userId, args.disciplines as ProjectDiscipline[])
@@ -464,63 +425,40 @@ function pick(args: Record<string, unknown>, keys: string[]): Record<string, unk
   return Object.fromEntries(keys.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]))
 }
 
-export async function deleteMcpRelease(db: SQL, principal: McpPrincipal, workspaceId: unknown, releaseId: unknown) {
-  const id = await requireWorkspace(db, principal, 'release_delete', workspaceId)
+export async function deleteMcpRelease(db: SQL, principal: McpPrincipal, id: string, releaseId: unknown) {
   if (typeof releaseId !== 'string' || releaseId.trim() === '') throw new AppError('RELEASE_INPUT_INVALID')
   await deleteRelease(db, await issueScope(db, id), asAgent(principal), releaseId.trim())
   return { deleted: true, releaseId: releaseId.trim() }
 }
 
-export async function saveMcpTicketPlan(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'ticket_plan_save', workspaceId)
+export async function saveMcpTicketPlan(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return saveTicketPlan(db, await issueScope(db, id), asAgent(principal), issueRef(args.ticketId), { repo: args.repo, codeFollow: args.codeFollow, codeTouch: args.codeTouch })
 }
 
-export async function attachMcpEpicUiDesign(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'epic_ui_design_attach', workspaceId)
+export async function attachMcpEpicUiDesign(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return attachEpicUiDesign(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), { title: args.title, url: args.url, note: args.note })
 }
 
 // Approvals and the other gates act with the roles of the key's owner, as in the web app.
-export async function approveMcpEpicDocument(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'epic_document_approve', workspaceId)
+export async function approveMcpEpicDocument(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   if (typeof args.documentId !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
   return approveEpicDocument(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), args.documentId)
 }
 
-export async function discardMcpEpicDocument(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'epic_document_discard', workspaceId)
+export async function discardMcpEpicDocument(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   if (typeof args.documentId !== 'string') throw new AppError('ISSUE_INPUT_INVALID')
   return discardEpicDocument(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), args.documentId)
 }
 
-export async function approveMcpEpicUiDesign(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
-  const id = await requireWorkspace(db, principal, 'epic_ui_design_approve', workspaceId)
+export async function approveMcpEpicUiDesign(db: SQL, principal: McpPrincipal, id: string, epicId: unknown) {
   return approveEpicUiDesign(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
 }
 
-export async function approveMcpTicket(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
-  const id = await requireWorkspace(db, principal, 'ticket_approve', workspaceId)
-  return approveTicket(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
-}
-
-export async function overrideMcpReadiness(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'ticket_readiness_override', workspaceId)
-  return setReadinessOverride(db, await issueScope(db, id), asAgent(principal), issueRef(args.ticketId), args.reason)
-}
-
-export async function clearMcpReadinessOverride(db: SQL, principal: McpPrincipal, workspaceId: unknown, ticketId: unknown) {
-  const id = await requireWorkspace(db, principal, 'ticket_readiness_override_clear', workspaceId)
-  return clearReadinessOverride(db, await issueScope(db, id), asAgent(principal), issueRef(ticketId))
-}
-
-export async function publishMcpIssue(db: SQL, principal: McpPrincipal, workspaceId: unknown, issueId: unknown) {
-  const id = await requireWorkspace(db, principal, 'issue_publish', workspaceId)
+export async function publishMcpIssue(db: SQL, principal: McpPrincipal, id: string, issueId: unknown) {
   return publishIssue(db, await issueScope(db, id), asAgent(principal), issueRef(issueId))
 }
 
-export async function readMcpEpicUiDesigns(db: SQL, principal: McpPrincipal, workspaceId: unknown, epicId: unknown) {
-  const id = await requireWorkspace(db, principal, 'epic_ui_designs_read', workspaceId)
+export async function readMcpEpicUiDesigns(db: SQL, principal: McpPrincipal, id: string, epicId: unknown) {
   return listEpicUiDesigns(db, await issueScope(db, id), asAgent(principal), issueRef(epicId))
 }
 
@@ -532,12 +470,10 @@ function idList(value: unknown): string[] {
 
 const confirmArg = (value: unknown): string | undefined => (value === undefined ? undefined : issueRef(value))
 
-export async function deleteMcpIssues(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'issue_delete', workspaceId)
+export async function deleteMcpIssues(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return deleteIssues(db, await issueScope(db, id), asAgent(principal), idList(args.issueIds), confirmArg(args.confirm))
 }
 
-export async function deleteMcpEpicDocuments(db: SQL, principal: McpPrincipal, workspaceId: unknown, args: Record<string, unknown>) {
-  const id = await requireWorkspace(db, principal, 'epic_document_delete', workspaceId)
+export async function deleteMcpEpicDocuments(db: SQL, principal: McpPrincipal, id: string, args: Record<string, unknown>) {
   return deleteEpicDocuments(db, await issueScope(db, id), asAgent(principal), issueRef(args.epicId), idList(args.documentIds), confirmArg(args.confirm))
 }

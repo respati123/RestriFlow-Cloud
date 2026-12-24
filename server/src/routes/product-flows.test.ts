@@ -66,4 +66,16 @@ describe.skipIf(!databaseEnabled)('product flow routes', () => {
     const removed = await call('DELETE', `/product-flows/${flow.id}`)
     expect(removed.status).toBe(204)
   })
+
+  test('a ticket lists the flows that point at it or at its epic', async () => {
+    const epic = data(await call('POST', '/issues', { type: 'epic', title: 'Sign in', featurePrefix: 'SGN' })).issue as Body
+    const ticket = data(await call('POST', '/issues', { type: 'task', title: 'Session endpoint', parentId: epic.id })).issue as Body
+    const flow = data(await call('POST', '/product-flows', { name: 'Sign in flow', nodes: [{ id: 'n1', kind: 'start', label: 'Open', x: 0, y: 0, epicId: epic.id }], edges: [] })).flow as Body
+    await call('POST', '/product-flows', { name: 'Unrelated', nodes: [{ id: 'n1', kind: 'start', label: 'Else', x: 0, y: 0 }], edges: [] })
+
+    const listed = await call('GET', `/issues/${ticket.key}/flows`)
+    expect(listed.status).toBe(200)
+    expect(data(listed).flows).toEqual([{ id: flow.id, name: 'Sign in flow', version: 1 }])
+    expect((await call('GET', `/issues/${epic.key}/flows`)).status).toBe(400)
+  })
 })

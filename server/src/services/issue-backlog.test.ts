@@ -87,7 +87,7 @@ describe.skipIf(!databaseEnabled)('issue backlog order and publishing', () => {
     })
 
     test('publishing twice keeps the first time', async () => {
-      const epic = await createIssue(world.db, world.scope, world.as('lead'), { type: 'epic', title: 'Twice' })
+      const epic = await createIssue(world.db, world.scope, world.as('pm'), { type: 'epic', title: 'Twice' })
       const first = await publishIssue(world.db, world.scope, world.as('lead'), epic.id)
       const second = await publishIssue(world.db, world.scope, world.as('pm'), epic.id)
       expect(second.publishedAt).toEqual(first.publishedAt)
@@ -97,7 +97,7 @@ describe.skipIf(!databaseEnabled)('issue backlog order and publishing', () => {
       const story = await createIssue(world.db, world.scope, world.as('pm'), { type: 'story', title: 'Not yours' })
       await world.rejectsWith(() => publishIssue(world.db, world.scope, world.as('plain'), story.id), 'ISSUE_NOT_FOUND')
       await world.rejectsWith(() => publishIssue(world.db, world.scope, world.as('viewer'), story.id), 'ISSUE_NOT_FOUND')
-      const agentDraft = await createIssue(world.db, world.scope, world.agent('dev'), { type: 'bug', title: 'Agent bug' })
+      const agentDraft = await createIssue(world.db, world.scope, world.agent('dev'), { type: 'subtask', title: 'Agent step', parentId: story.id, role: 'backend' })
       await world.rejectsWith(() => publishIssue(world.db, world.scope, world.as('dev'), agentDraft.id), 'ROLE_NOT_ALLOWED')
       expect((await publishIssue(world.db, world.scope, world.agent('pm'), story.id)).publishedAt).toBeInstanceOf(Date)
     })
