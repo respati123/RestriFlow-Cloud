@@ -157,9 +157,9 @@ const event = {
   createdAt: stamp,
 }
 
-async function open(page: Page, disciplines: string[], assigneeId = 'me') {
+async function open(page: Page, disciplines: string[], assigneeId = 'me', releases: Array<{ id: string }> = []) {
   const posts: Array<{ path: string; body: unknown }> = []
-  const current = { ...ticket, assigneeId }
+  const current = { ...ticket, assigneeId, releaseId: releases[0]?.id ?? null }
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -194,7 +194,7 @@ async function open(page: Page, disciplines: string[], assigneeId = 'me') {
     else if (tail?.endsWith('/activity')) data = { events: [event] }
     else if (path.endsWith('/comments')) data = { comments: [comment] }
     else if (tail === '/sprints') data = { sprints: [] }
-    else if (tail === '/releases') data = { releases: [] }
+    else if (tail === '/releases') data = { releases }
     else if (tail === '/wip-limits') data = { limits: [] }
     else if (tail === '/backlog') data = { sprints: [], backlog: { items: [current], nextCursor: null } }
     await route.fulfill({ json: { data, meta: { nextCursor: null } } })
@@ -258,3 +258,18 @@ test('someone else’s ticket offers no sub-task or link', async ({ page }, info
   await expect(page.getByTestId('project-detail-add-subtask')).toHaveCount(0)
   await expect(page.getByTestId('project-detail-add-link')).toHaveCount(0)
 })
+
+for (const [name, releasedAt] of [
+  ['keeps the issues of a release that shipped', stamp],
+  ['lets go of the issues of a release that never shipped', null],
+] as const) {
+  test(`an archived release ${name}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'The rules do not depend on the viewport')
+    const release = { id: 'r1', projectId: 'p1', name: 'v1', description: '', status: 'archived', targetDate: null, releasedAt, checklist: [], createdAt: stamp, updatedAt: stamp }
+    await open(page, ['pm'], 'me', [release])
+    const select = page.getByTestId('project-detail-release')
+    await expect(select).toContainText('v1')
+    if (releasedAt) await expect(select).toBeDisabled()
+    else await expect(select).toBeEnabled()
+  })
+}

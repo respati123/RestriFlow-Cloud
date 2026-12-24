@@ -28,7 +28,7 @@ export async function listWorkEpics(db: SQL, projectId: string): Promise<WorkEpi
     (SELECT count(*)::int FROM issues t WHERE t.parent_id = i.id AND t.type = 'task') AS tickets,
     ${db.unsafe(buildTickets(''))} AS "buildTickets",
     ${db.unsafe(buildTickets("AND t.status <> 'done'"))} AS "openBuildTickets",
-    ${db.unsafe(buildTickets("AND r.status IS DISTINCT FROM 'released'"))} AS "unreleasedBuildTickets",
+    ${db.unsafe(buildTickets("AND r.released_at IS NULL"))} AS "unreleasedBuildTickets",
     (SELECT count(*)::int FROM acceptance_criteria ac WHERE ac.epic_id = i.id AND ac.status = 'active' AND NOT EXISTS (SELECT 1 FROM story_test_cases tc WHERE tc.ac_id = ac.id)) AS "criteriaWithoutTestCase"
     FROM issues i WHERE i.project_id = ${projectId} AND i.type = 'epic' ORDER BY i.number`
 }

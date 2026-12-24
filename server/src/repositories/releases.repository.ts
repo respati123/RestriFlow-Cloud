@@ -156,7 +156,7 @@ export async function assignIssuesToRelease(db: SQL, projectId: string, releaseI
     WHERE project_id = ${projectId}
       AND type IN ('story', 'task', 'bug')
       AND id = ANY(ARRAY(SELECT jsonb_array_elements_text((${JSON.stringify(issueIds)}::text)::jsonb)))
-      AND (release_id IS NULL OR release_id NOT IN (SELECT id FROM project_releases WHERE project_id = ${projectId} AND status = 'released'))`
+      AND (release_id IS NULL OR release_id NOT IN (SELECT id FROM project_releases WHERE project_id = ${projectId} AND released_at IS NOT NULL))`
 }
 
 export async function unassignIssuesFromRelease(db: SQL, projectId: string, releaseId: string, issueIds: string[]): Promise<void> {
@@ -174,7 +174,7 @@ export async function assignSprintIssuesToRelease(db: SQL, projectId: string, re
     WHERE project_id = ${projectId}
       AND sprint_id = ${sprintId}
       AND type IN ('story', 'task', 'bug')
-      AND (release_id IS NULL OR release_id NOT IN (SELECT id FROM project_releases WHERE project_id = ${projectId} AND status = 'released'))`
+      AND (release_id IS NULL OR release_id NOT IN (SELECT id FROM project_releases WHERE project_id = ${projectId} AND released_at IS NOT NULL))`
 }
 
 export async function assignEpicIssuesToRelease(db: SQL, projectId: string, releaseId: string, epicId: string): Promise<void> {
@@ -183,7 +183,7 @@ export async function assignEpicIssuesToRelease(db: SQL, projectId: string, rele
     WHERE project_id = ${projectId}
       AND parent_id = ${epicId}
       AND type IN ('story', 'task', 'bug')
-      AND (release_id IS NULL OR release_id NOT IN (SELECT id FROM project_releases WHERE project_id = ${projectId} AND status = 'released'))`
+      AND (release_id IS NULL OR release_id NOT IN (SELECT id FROM project_releases WHERE project_id = ${projectId} AND released_at IS NOT NULL))`
 }
 
 export async function moveIncompleteReleaseIssues(
