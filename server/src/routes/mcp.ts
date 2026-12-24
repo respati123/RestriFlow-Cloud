@@ -4,6 +4,7 @@ import { APP_PREFIX, type AppTool, appToolList, appToolsOf, callAppTool } from '
 import { type CallToolResult, createMcpHandler, LATEST_PROTOCOL_VERSION, McpServer, ProtocolError, ResourceTemplate, SUPPORTED_PROTOCOL_VERSIONS, type StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
+import { identifyRequest } from '@/lib/request-context'
 import { isRecord } from '@/lib/validation'
 import { isReadTool, type McpPrincipal, type McpTool } from '@/models/mcp'
 import { findMcpReplay, releaseMcpReplay, reserveMcpReplay, saveMcpReplay } from '@/repositories/mcp-replays.repository'
@@ -71,6 +72,7 @@ export async function handleMcpRequest(ctx: AppContext, request: Request, method
 
   const principal = await authenticate(ctx, request, id)
   if (principal instanceof Response) return principal
+  identifyRequest({ userId: principal.userId })
   if (!ctx.limiter.hit(`mcp:${principal.keyId}`, MCP_CALLS_PER_MINUTE, 60_000)) {
     const limited = new AppError('MCP_RATE_LIMITED')
     return errorResponse(id, RPC.rateLimited, limited.message, { status: limited.status, data: { code: limited.code }, headers: { 'Retry-After': '60' } })

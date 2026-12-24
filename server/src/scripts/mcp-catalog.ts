@@ -48,7 +48,7 @@ const db = new SQL(config.databaseUrl)
 try {
   await runMigrations(db, new URL('../../migrations/', import.meta.url), logger)
   await replaceMcpCatalog(db, rows)
-  logger.info('mcp catalog synced', { tools: rows.length })
+  logger.info('mcp.catalog_synced', { tools: rows.length })
   console.log(`Synced ${rows.length} MCP tools into mcp_tools.`)
 } finally {
   await db.close()

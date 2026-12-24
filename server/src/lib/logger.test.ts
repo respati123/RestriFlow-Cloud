@@ -44,6 +44,12 @@ describe('serializeError', () => {
     expect(typeof serializeError(error).stack).toBe('string')
   })
 
+  test('hides the name part of an email address in the message and the stack', () => {
+    const serialized = serializeError(new Error('550 5.1.1 <ana.b+x@example.test> unknown user', { cause: new Error('to ana@example.test') }))
+    expect(JSON.stringify(serialized)).not.toContain('ana')
+    expect(serialized.message).toBe('550 5.1.1 <***@example.test> unknown user')
+  })
+
   test('follows the cause chain', () => {
     const error = new Error('outer', { cause: new Error('inner') })
     expect(serializeError(error).cause).toMatchObject({ message: 'inner' })

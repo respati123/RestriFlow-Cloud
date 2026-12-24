@@ -12,6 +12,11 @@ describe('routeLabel', () => {
     expect(routeLabel('/api/workspaces/w1/projects/p1/sprints/s1/items/i1')).toBe('/api/workspaces/:id/projects/:id/sprints/:id/items/:id')
   })
 
+  test('replaces any segment that holds a digit, wherever it appears', () => {
+    expect(routeLabel('/api/workspaces/w1/branches/0f8c1d2e-aaaa/push')).toBe('/api/workspaces/:id/branches/:id/push')
+    expect(routeLabel('/api/workspaces/w1/branches/collections')).toBe('/api/workspaces/:id/branches/collections')
+  })
+
   test('leaves fixed routes unchanged', () => {
     expect(routeLabel('/api/auth/login')).toBe('/api/auth/login')
     expect(routeLabel('/health')).toBe('/health')

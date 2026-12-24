@@ -19,7 +19,7 @@ export function createShutdownHandler({ logger, syncSockets, server, db, exit = 
   return async function shutdown(signal: string): Promise<void> {
     if (shuttingDown) return
     shuttingDown = true
-    logger.info('API server shutting down', { signal })
+    logger.info('server.stopping', { signal })
 
     // Long-lived sync sockets keep server.stop() waiting unless closed explicitly; 1001 prompts immediate reconnect.
     for (const socket of syncSockets) {

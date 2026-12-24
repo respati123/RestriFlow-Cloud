@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
+import { identifyRequest } from '@/lib/request-context'
 import { AppError } from '@/lib/errors/app-error'
 import type { AuthUser } from '@/models/workspace'
 import type { RateLimiter } from '@/middleware/rate-limit'
@@ -54,6 +55,7 @@ export async function currentSession(db: SQL, request: Request): Promise<{ user:
   if (!token) throw new AppError('AUTH_REQUIRED')
   const session = await findSession(db, tokenHash(token))
   if (!session) throw new AppError('SESSION_EXPIRED')
+  identifyRequest({ userId: session.user.id })
   return session
 }
 

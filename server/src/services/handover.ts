@@ -1,3 +1,4 @@
+import { log } from '@/lib/logger'
 import type { SQL } from 'bun'
 import { findUserById } from '@/repositories/users.repository'
 import { listEpicAssigneeIds, listRoleHolderIds, listWorkEpics } from '@/repositories/work.repository'
@@ -30,8 +31,7 @@ async function send(db: SQL, from: Handover, kind: NotificationKind, subject: Su
       told.add(userId)
     }
   } catch (error) {
-    // shortcut: a failed notification is printed, not sent to the request logger, until services get the app context.
-    console.error('Handover notification failed', error)
+    log().error('notification.handover_failed', { error })
   }
   return told
 }

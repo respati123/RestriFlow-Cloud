@@ -1,6 +1,7 @@
 import type { AppContext } from '@/context'
 import { AppError } from '@/lib/errors/app-error'
 import { ok } from '@/lib/http'
+import { identifyRequest } from '@/lib/request-context'
 import type { SyncSocketData } from '@/models/workspace'
 import { preflightResponse } from '@/middleware/cors'
 import { currentUser } from '@/services/auth'
@@ -99,6 +100,7 @@ export async function routeRequest(ctx: AppContext, request: Request, server?: B
   const workspaceMatch = path.match(/^\/api\/workspaces\/([\w-]+)(?:\/(.*))?$/)
   if (!workspaceMatch) throw new AppError('ROUTE_NOT_FOUND')
   const workspaceId = workspaceMatch[1]
+  identifyRequest({ workspaceId })
   const action = workspaceMatch[2] || ''
   if (method !== 'GET') await refuseAdminWrite(ctx.db, workspaceId, user.id)
 

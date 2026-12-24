@@ -1,4 +1,5 @@
 import type { SQL } from 'bun'
+import { identifyRequest } from '@/lib/request-context'
 import { AppError } from '@/lib/errors/app-error'
 import { redactText } from '@/lib/redaction'
 import { isMcpRole, toolsForRoles, type McpPrincipal, type McpTool } from '@/models/mcp'
@@ -79,6 +80,7 @@ const workspaceRoles = new WeakMap<McpPrincipal, Map<string, string[]>>()
 export async function requireWorkspace(db: SQL, principal: McpPrincipal, tool: McpTool, workspaceId: unknown): Promise<string> {
   requireTool(principal, tool)
   if (typeof workspaceId !== 'string') throw new AppError('WORKSPACE_NOT_FOUND')
+  identifyRequest({ workspaceId })
   const membership = await findRole(db, workspaceId, principal.userId)
   if (!membership) throw new AppError('WORKSPACE_NOT_FOUND')
   if (!toolsForRoles(await rolesIn(db, principal, workspaceId)).includes(tool)) throw new AppError('MCP_PERMISSION_DENIED')
@@ -211,6 +213,7 @@ export async function appsForPrincipal(db: SQL, principal: McpPrincipal): Promis
 // write rule (Stitchkit: UI/UX only); a read only needs the member to be in the workspace.
 export async function requireAppWorkspace(db: SQL, principal: McpPrincipal, app: AppName, workspaceId: unknown, write: boolean): Promise<string> {
   if (typeof workspaceId !== 'string') throw new AppError('WORKSPACE_NOT_FOUND')
+  identifyRequest({ workspaceId })
   const membership = await findRole(db, workspaceId, principal.userId)
   if (!membership) throw new AppError('WORKSPACE_NOT_FOUND')
   const disciplines = await listUserDisciplines(db, workspaceId, principal.userId)

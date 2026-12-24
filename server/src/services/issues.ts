@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SQL } from 'bun'
+import { log } from '@/lib/logger'
 import { isCalendarDate } from '@/lib/calendar-date'
 import { findPlanningDocument } from '@/repositories/planning-documents.repository'
 import { AppError } from '@/lib/errors/app-error'
@@ -303,8 +304,7 @@ async function notifyIssueChange(db: SQL, scope: IssueScope, actor: Actor, befor
       await notify(db, userId, kind, `/w/${scope.workspaceId}/projects?project=${scope.projectId}&issue=${after.id}`, data)
     }
   } catch (error) {
-    // shortcut: a failed notification is printed, not sent to the request logger, until services get the app context.
-    console.error('Issue change notification failed', error)
+    log().error('notification.issue_change_failed', { error })
   }
 }
 

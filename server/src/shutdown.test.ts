@@ -27,7 +27,7 @@ describe('createShutdownHandler', () => {
       { code: 1001, reason: 'Server restarting' },
     ])
     expect(events).toEqual([
-      'log:API server shutting down:SIGTERM',
+      'log:server.stopping:SIGTERM',
       'socket1.close',
       'socket2.close',
       'server.stop',

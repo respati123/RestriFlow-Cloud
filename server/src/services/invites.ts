@@ -80,7 +80,7 @@ async function deliverInvite(ctx: AppContext, invite: { email: string; workspace
     await sendInviteEmail(ctx.config, invite.email, invite.workspaceName, invite.role, invite.inviterEmail, inviteUrl)
     return true
   } catch (error) {
-    ctx.logger.error('Workspace invitation email delivery failed', { error })
+    ctx.logger.error('email.send_failed', { email: 'workspace_invite', recipientDomain: invite.email.split('@').at(-1), error })
     return false
   }
 }

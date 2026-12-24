@@ -1,3 +1,5 @@
+import { currentRequest } from '@/lib/request-context'
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 export interface LoggerOptions {
@@ -30,7 +32,7 @@ export function createLogger(options: LoggerOptions): Logger {
   const sink = options.sink ?? ((line: string) => process.stdout.write(`${line}\n`))
   const write = (level: LogLevel, msg: string, fields: Record<string, unknown> = {}) => {
     if (levelRank[level] < levelRank[options.level]) return
-    const line = { time: new Date().toISOString(), level, service: options.service, version: options.version, msg, ...redact(fields) }
+    const line = { time: new Date().toISOString(), level, service: options.service, version: options.version, msg, ...currentRequest(), ...redact(fields) }
     sink(JSON.stringify(line))
   }
   return {
@@ -41,13 +43,16 @@ export function createLogger(options: LoggerOptions): Logger {
   }
 }
 
+// An SMTP or database error can quote an address. The domain is enough to find the cause.
+const hideEmails = (text: string) => text.replace(/[^\s<>"'(),:;=]+@(?=[\w-]+\.)/g, '***@')
+
 export function serializeError(error: Error, depth = 0): SerializedError {
   const code = (error as { code?: unknown }).code
   const serialized: SerializedError = {
     name: error.name,
-    message: error.message,
+    message: hideEmails(error.message),
     ...(typeof code === 'string' ? { code } : {}),
-    ...(error.stack ? { stack: error.stack } : {}),
+    ...(error.stack ? { stack: hideEmails(error.stack) } : {}),
   }
   if (error.cause instanceof Error && depth < maxCauseDepth) serialized.cause = serializeError(error.cause, depth + 1)
   return serialized
@@ -63,4 +68,15 @@ function redactValue(key: string, value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => redactValue('', item))
   if (value && typeof value === 'object') return redact(value as Record<string, unknown>)
   return value
+}
+
+let current: Logger = createLogger({ level: 'info', service: 'api', version: 'dev' })
+
+/** Set once at startup. Services that do not get the app context log through `log()`. */
+export function setLogger(logger: Logger): void {
+  current = logger
+}
+
+export function log(): Logger {
+  return current
 }

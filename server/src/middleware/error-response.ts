@@ -28,9 +28,9 @@ export function errorResponse(error: unknown, context: ErrorContext): Response {
 function logError(original: unknown, appError: AppError, context: ErrorContext) {
   const fields = { requestId: context.requestId, code: appError.code, locale: context.locale }
   if (appError.status < 500) {
-    context.logger?.warn(appError.message, fields)
+    context.logger?.warn('http.request_rejected', fields)
     return
   }
   const cause = original instanceof Error ? original : appError
-  context.logger?.error('request failed', { ...fields, error: serializeError(cause) })
+  context.logger?.error('http.request_failed', { ...fields, error: serializeError(cause) })
 }
