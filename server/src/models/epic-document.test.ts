@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { blockedBy, checkSections, EPIC_DOCUMENT_SECTIONS, normalizeSections, parseSections } from '@/models/epic-document'
+import { blockedBy, checkSections, EPIC_DOCUMENT_SECTIONS, joinOldSpec, normalizeSections, parseSections } from '@/models/epic-document'
 
 const full = (kind: 'spec' | 'design' | 'contract') => Object.fromEntries(EPIC_DOCUMENT_SECTIONS[kind].map((name) => [name, `  ${name} text  `]))
 
@@ -23,12 +23,31 @@ describe('normalizeSections and parseSections', () => {
     const stored = normalizeSections('contract', { breakingChanges: ' None ', errors: 'e', endpoints: 'p', summary: 's' })
     expect(Object.keys(stored)).toEqual(['summary', 'endpoints', 'errors', 'breakingChanges'])
     expect(stored.breakingChanges).toBe('None')
-    expect(parseSections(JSON.stringify(stored))).toEqual(stored)
+    expect(parseSections('contract', JSON.stringify(stored))).toEqual(stored)
   })
 
   test('content that is not a JSON object reads as no sections, such as an old Markdown document', () => {
-    expect(parseSections('# PRD')).toEqual({})
-    expect(parseSections('[1, 2]')).toEqual({})
+    expect(parseSections('contract', '# PRD')).toEqual({})
+    expect(parseSections('contract', '[1, 2]')).toEqual({})
+  })
+})
+
+describe('joinOldSpec', () => {
+  test('the named sections of an old spec become one text in their old order, without the empty ones', () => {
+    const old = { goals: ' Fewer drop-offs ', problem: 'BR1: a\nBR2: b', users: 'None', flows: '—', impact: '' }
+    const body = '## Problem\n\nBR1: a\nBR2: b\n\n## Goals\n\nFewer drop-offs'
+    expect(joinOldSpec('spec', old)).toEqual({ body })
+    expect(parseSections('spec', JSON.stringify(old))).toEqual({ body })
+  })
+
+  test('a spec with a body, and every other kind, stay as they are', () => {
+    expect(joinOldSpec('spec', { body: 'None', problem: 'x' })).toEqual({ body: 'None', problem: 'x' })
+    expect(joinOldSpec('design', { openQuestions: 'x' })).toEqual({ openQuestions: 'x' })
+  })
+
+  test('a spec with nothing written, or with an unknown section, is still caught', () => {
+    expect(checkSections('spec', joinOldSpec('spec', { problem: 'None' }))).toEqual({ missing: ['body'], unknown: [] })
+    expect(checkSections('spec', joinOldSpec('spec', { problem: 'x', extra: 'y' })).unknown).toEqual(['extra'])
   })
 })
 

@@ -394,7 +394,8 @@ async function validatedPatch(db: SQL, scope: IssueScope, issue: IssueRow, patch
     if (!isBacklogItem(issue.type)) throw invalid()
     if (issue.releaseId && patch.releaseId !== issue.releaseId) {
       const currentRel = await findReleaseRow(db, scope.projectId, issue.releaseId)
-      if (currentRel?.status === 'released') throw new AppError('RELEASE_NOT_EDITABLE')
+      // Archiving keeps releasedAt and reopening clears it, so a release that shipped stays locked in the archive.
+      if (currentRel?.releasedAt) throw new AppError('RELEASE_NOT_EDITABLE')
     }
     if (patch.releaseId !== null) {
       const nextRel = await findReleaseRow(db, scope.projectId, patch.releaseId)

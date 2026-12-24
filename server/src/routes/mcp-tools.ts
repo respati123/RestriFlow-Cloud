@@ -445,7 +445,7 @@ export const tools: Record<McpTool, ToolDefinition> = {
       epicId: text,
       kind: { type: 'string', enum: ['spec', 'design', 'contract'] },
       title: text,
-      sections: { type: 'object', additionalProperties: { type: 'string' }, description: 'Every section of the kind, as named in planning_guide. Write "None" for a section with nothing in it.' },
+      sections: { type: 'object', additionalProperties: { type: 'string' }, description: 'For a spec: { "body": "<the whole spec as Markdown>" }. For a design or contract: every section of the kind, as named in planning_guide, with "None" for a section with nothing in it.' },
       clientRequestId,
     },
     ['epicId', 'kind', 'sections'],
@@ -454,7 +454,7 @@ export const tools: Record<McpTool, ToolDefinition> = {
   ),
   epic_document_revise: inWorkspace(
     'Revise a spec, design or contract',
-    { epicId: text, documentId: text, expectedVersion: { type: 'integer', minimum: 1, description: 'The version you read. A newer one is a conflict: read again.' }, title: text, sections: { type: 'object', additionalProperties: { type: 'string' } } },
+    { epicId: text, documentId: text, expectedVersion: { type: 'integer', minimum: 1, description: 'The version you read. A newer one is a conflict: read again.' }, title: text, sections: { type: 'object', additionalProperties: { type: 'string' }, description: 'The whole document again, in the shape of epic_document_draft.' } },
     ['epicId', 'documentId', 'expectedVersion', 'sections'],
     'Save a new version of an epic document with all its sections. It goes back to draft and needs approval again. A design revised after a new spec is approved catches up with it. A new version of a published contract is published at once, so revise it only when the person you work for asked for the change.',
     (db, p, a) => reviseMcpEpicDocument(db, p, a.workspaceId, a),

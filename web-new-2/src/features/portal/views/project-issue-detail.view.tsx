@@ -597,7 +597,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
           {vm.isApprover ? (
             <Select
               value={issue.releaseId ?? 'none'}
-              disabled={vm.releaseList.find((rel) => rel.id === issue.releaseId)?.status === 'released'}
+              disabled={Boolean(vm.releaseList.find((rel) => rel.id === issue.releaseId)?.releasedAt)}
               onValueChange={(value) => patchField({ releaseId: value === 'none' ? null : value })}
             >
               <SelectTrigger className={INLINE_TRIGGER} data-testid="project-detail-release">

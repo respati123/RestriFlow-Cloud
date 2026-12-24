@@ -10,9 +10,11 @@ import {
   type EpicDocumentKind,
   type EpicDocumentSections,
   isEpicDocumentKind,
+  joinOldSpec,
   normalizeSections,
   parseSections,
   SECTION_MAX_LENGTH,
+  SPEC_MAX_LENGTH,
 } from '@/models/epic-document'
 import type { IssueRow } from '@/models/issue'
 import { listAcceptanceCriteria } from '@/repositories/acceptance-criteria.repository'
@@ -59,7 +61,7 @@ const toDocument = (row: EpicDocumentRow): EpicDocument => ({
   title: row.title,
   status: row.status,
   version: Number(row.currentVersion),
-  sections: parseSections(row.content),
+  sections: parseSections(row.kind as EpicDocumentKind, row.content),
   sourceDocumentId: row.sourceDocumentId,
   sourceVersion: row.sourceVersion === null ? null : Number(row.sourceVersion),
   stale: row.stale,
@@ -89,10 +91,11 @@ function mayWrite(kind: EpicDocumentKind, roles: ProjectRoles): boolean {
 
 function sectionsOf(kind: EpicDocumentKind, input: unknown): EpicDocumentSections {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid()
-  const raw = input as Record<string, unknown>
+  const raw = joinOldSpec(kind, input as Record<string, unknown>)
+  const maxLength = kind === 'spec' ? SPEC_MAX_LENGTH : SECTION_MAX_LENGTH
   const { missing, unknown } = checkSections(kind, raw)
   if (unknown.length > 0) throw new AppError('ISSUE_INPUT_INVALID', { details: { unknownSections: unknown } })
-  if (Object.values(raw).some((value) => typeof value === 'string' && value.length > SECTION_MAX_LENGTH)) throw invalid()
+  if (Object.values(raw).some((value) => typeof value === 'string' && value.length > maxLength)) throw invalid()
   if (missing.length > 0) throw new AppError('EPIC_DOCUMENT_INCOMPLETE', { details: { missing } })
   return normalizeSections(kind, raw)
 }
@@ -191,7 +194,7 @@ export async function reviseEpicDocument(
     await logEvent(tx, scope, actor, epic.id, 'epic_document.revised', { kind, documentId, version })
   })
   if (kind === 'contract' && current.status === 'approved') {
-    const before = parseSections(current.content)
+    const before = parseSections(kind, current.content)
     const changed = Object.keys(sections).filter((name) => sections[name] !== before[name])
     if (changed.length > 0) await tellContractChanged(db, { ...scope, actorId: actor.userId }, subjectOf(epic), changed)
   }

@@ -33,18 +33,33 @@ describe.skipIf(!databaseEnabled)('epic documents', () => {
   }
   const approve = (who: Person, epic: string, id: string) => approveEpicDocument(world.db, world.scope, world.as(who), epic, id)
 
-  test('the PM drafts the spec with every section, and the sections come back in order', async () => {
+  test('the PM drafts the spec as one text', async () => {
     const epic = await newEpic('SPEC')
     const spec = await create('pm', epic, 'spec')
     expect(spec).toMatchObject({ kind: 'spec', status: 'draft', version: 1, stale: false, sourceDocumentId: null })
-    expect(Object.keys(spec.sections)).toEqual([...EPIC_DOCUMENT_SECTIONS.spec])
+    expect(spec.sections).toEqual({ body: 'body v1' })
     expect(spec.title).toBe('SPEC-001 spec')
+  })
+
+  test('a spec sent or stored with the old named sections reads as one text and can be saved again', async () => {
+    const epic = await newEpic('OLD')
+    const spec = await create('pm', epic, 'spec', { problem: 'p'.repeat(20_000), goals: 'g'.repeat(20_000), users: 'None' })
+    const body = `## Problem\n\n${'p'.repeat(20_000)}\n\n## Goals\n\n${'g'.repeat(20_000)}`
+    expect(spec.sections).toEqual({ body })
+    await world.db`UPDATE planning_document_versions SET content = ${JSON.stringify({ problem: 'Too slow', users: 'None' })} WHERE document_id = ${spec.id}`
+    const read = await getEpicDocument(world.db, world.scope, world.as('pm'), epic, spec.id)
+    expect(read.sections).toEqual({ body: '## Problem\n\nToo slow' })
+    const saved = await reviseEpicDocument(world.db, world.scope, world.as('pm'), epic, spec.id, { expectedVersion: 1, sections: { body } })
+    expect(saved.sections).toEqual({ body })
   })
 
   test('a document with a missing section is refused, naming the sections', async () => {
     const epic = await newEpic('MISS')
-    const body = { ...sections('spec'), goals: '  ', users: undefined as unknown as string }
-    await expect(create('pm', epic, 'spec', body)).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_INCOMPLETE', details: { missing: ['goals', 'users'] } })
+    await expect(create('pm', epic, 'spec', { body: '  ' })).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_INCOMPLETE', details: { missing: ['body'] } })
+    const spec = await create('pm', epic, 'spec')
+    await approve('pm', epic, spec.id)
+    const design = { ...sections('design'), options: '  ', risks: undefined as unknown as string }
+    await expect(create('lead', epic, 'design', design)).rejects.toMatchObject({ code: 'EPIC_DOCUMENT_INCOMPLETE', details: { missing: ['options', 'risks'] } })
   })
 
   test('a design and a contract each wait for the published spec, and not for each other', async () => {

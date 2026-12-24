@@ -390,19 +390,7 @@ export const EPIC_DOCUMENT_KINDS = ['spec', 'design', 'contract'] as const
 export type EpicDocumentKind = (typeof EPIC_DOCUMENT_KINDS)[number]
 
 export const EPIC_DOCUMENT_SECTIONS: Record<EpicDocumentKind, readonly string[]> = {
-  spec: [
-    'problem',
-    'goals',
-    'users',
-    'decisions',
-    'businessRules',
-    'flows',
-    'nonFunctional',
-    'impact',
-    'dependencies',
-    'outOfScope',
-    'openQuestions',
-  ],
+  spec: ['body'],
   design: [
     'summary',
     'currentState',
@@ -419,6 +407,9 @@ export const EPIC_DOCUMENT_SECTIONS: Record<EpicDocumentKind, readonly string[]>
   ],
   contract: ['summary', 'endpoints', 'errors', 'breakingChanges'],
 }
+
+// The same limit as the server.
+export const SPEC_MAX_LENGTH = 250_000
 
 export const EPIC_DOCUMENT_OWNER: Record<EpicDocumentKind, 'pm' | 'tech_lead' | 'backend'> = {
   spec: 'pm',

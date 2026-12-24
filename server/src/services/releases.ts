@@ -160,6 +160,7 @@ export async function publishRelease(
   const parsed = parseInput(publishReleaseBody, input ?? {}, 'RELEASE_INPUT_INVALID')
   const existing = await findReleaseRow(db, scope.projectId, releaseId)
   if (!existing) throw new AppError('RELEASE_NOT_FOUND')
+  if (existing.status !== 'planned') throw new AppError('RELEASE_NOT_EDITABLE')
 
   let targetId: string | null = null
   if (parsed.incompleteAction === 'move') {
