@@ -25,6 +25,8 @@ const envSchema = z.object({
   OIDC_SIGNING_KEY_ID: z.string().optional(),
   DBDESIGN_URL: z.url().optional(),
   STITCHKIT_URL: z.url().optional(),
+  OTLP_ENDPOINT: z.url().optional(),
+  OTLP_AUTHORIZATION: z.string().optional(),
 })
 
 export interface AppConfig {
@@ -40,6 +42,13 @@ export interface AppConfig {
   oidc: OidcConfig | null
   // Where the portal reaches DBDesign and Stitchkit. An app without an address has no integration.
   apps: { dbdesign: string | null; stitchkit: string | null }
+  // Where traces and logs are sent. Null turns it off.
+  telemetry: TelemetryConfig | null
+}
+
+export interface TelemetryConfig {
+  endpoint: string
+  authorization?: string
 }
 
 export interface OidcConfig {
@@ -57,7 +66,7 @@ export class ConfigError extends Error {
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const valuesFromFiles = { ...env }
-  for (const key of ['DATABASE_URL', 'SMTP_USER', 'SMTP_PASSWORD', 'OIDC_SIGNING_KEY_B64']) {
+  for (const key of ['DATABASE_URL', 'SMTP_USER', 'SMTP_PASSWORD', 'OIDC_SIGNING_KEY_B64', 'OTLP_AUTHORIZATION']) {
     const file = env[`${key}_FILE`]
     if (!file) continue
     try {
@@ -92,6 +101,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       dbdesign: values.DBDESIGN_URL ? values.DBDESIGN_URL.replace(/\/+$/, '') : null,
       stitchkit: values.STITCHKIT_URL ? values.STITCHKIT_URL.replace(/\/+$/, '') : null,
     },
+    telemetry: values.OTLP_ENDPOINT ? { endpoint: values.OTLP_ENDPOINT.replace(/\/+$/, ''), authorization: values.OTLP_AUTHORIZATION } : null,
   }
 }
 

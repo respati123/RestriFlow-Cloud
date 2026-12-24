@@ -76,3 +76,14 @@ describe('loadConfig app addresses', () => {
     expect(() => loadConfig({ ...required, DBDESIGN_URL: 'not a url' })).toThrow('DBDESIGN_URL')
   })
 })
+
+describe('loadConfig telemetry', () => {
+  test('telemetry is off when no endpoint is set', () => {
+    expect(loadConfig(required).telemetry).toBeNull()
+  })
+
+  test('reads the endpoint without its trailing slash, and the authorization header', () => {
+    const config = loadConfig({ ...required, OTLP_ENDPOINT: 'http://localhost:5080/api/default/', OTLP_AUTHORIZATION: 'Basic abc' })
+    expect(config.telemetry).toEqual({ endpoint: 'http://localhost:5080/api/default', authorization: 'Basic abc' })
+  })
+})

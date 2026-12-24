@@ -1,3 +1,4 @@
+import { trace } from '@opentelemetry/api'
 import { currentRequest } from '@/lib/request-context'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -28,11 +29,14 @@ const levelRank: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, err
 const redactedKeys = new Set(['password', 'passwordhash', 'token', 'authorization', 'secret', 'cookie', 'databaseurl'])
 const maxCauseDepth = 5
 
+export const writeStdout = (line: string) => { process.stdout.write(`${line}\n`) }
+
 export function createLogger(options: LoggerOptions): Logger {
-  const sink = options.sink ?? ((line: string) => process.stdout.write(`${line}\n`))
+  const sink = options.sink ?? writeStdout
   const write = (level: LogLevel, msg: string, fields: Record<string, unknown> = {}) => {
     if (levelRank[level] < levelRank[options.level]) return
-    const line = { time: new Date().toISOString(), level, service: options.service, version: options.version, msg, ...currentRequest(), ...redact(fields) }
+    const traceId = trace.getActiveSpan()?.spanContext().traceId
+    const line = { time: new Date().toISOString(), level, service: options.service, version: options.version, msg, ...(traceId ? { traceId } : {}), ...currentRequest(), ...redact(fields) }
     sink(JSON.stringify(line))
   }
   return {

@@ -31,7 +31,7 @@ Every error must be traceable from the client to the log line without guessing. 
 - Read `X-Request-Id` from the client if present and it is a safe string up to 64 characters. Otherwise generate a UUID.
 - Store it on the request context and return it in the `X-Request-Id` response header.
 - Every log line for that request carries the same `requestId`.
-- Propagating a W3C `traceparent` header is a later step. Keep `requestId` as the join key until then.
+- An incoming W3C `traceparent` header is ignored. Clients are not trusted to choose trace ids.
 
 ## Request log
 
@@ -68,6 +68,15 @@ The logger redacts these keys automatically: `password`, `token`, `authorization
 - Log the startup config summary (port, log level, CORS origin count, migration count) without secret values.
 - Log migrations as they run, with the version and name.
 - Log email delivery failures at `error` with the recipient's domain only, not the full address.
+
+## Traces
+
+- `lib/telemetry.ts` sends traces and logs over OTLP/HTTP when `OTLP_ENDPOINT` is set. Without it nothing is sent, and stdout stays the same.
+- One span per request, named `METHOD route`, with one child span per tagged-template query. `/health` has no span.
+- Inside a request every log line carries `traceId`, so a log leads to its trace.
+- A query span holds the SQL text with `?` for each value. Never add values, bodies, or raw URLs to a span.
+- `db.unsafe(...)` queries, migrations, and background work have no span.
+- Request rate, error rate, and latency can be read from the request spans.
 
 ## Metrics (later)
 

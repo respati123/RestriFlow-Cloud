@@ -5,6 +5,7 @@ import { AppError } from '@/lib/errors/app-error'
 import { negotiateLocale } from '@/lib/locale'
 import { routeLabel } from '@/lib/route-label'
 import { runWithRequest } from '@/lib/request-context'
+import { traceRequest } from '@/lib/telemetry'
 import type { SyncSocketData } from '@/models/workspace'
 import { errorResponse } from '@/middleware/error-response'
 import { resolveRequestId } from '@/middleware/request-id'
@@ -53,7 +54,8 @@ export function createApp(ctx: AppContext) {
       const path = new URL(request.url).pathname
       const route = routeLabel(path)
       const requestId = resolveRequestId(request.headers.get('X-Request-Id'))
-      return runWithRequest({ requestId, method: request.method, route }, () => handle(request, path, requestId, server))
+      const run = () => runWithRequest({ requestId, method: request.method, route }, () => handle(request, path, requestId, server))
+      return path === '/health' ? run() : traceRequest(request.method, route, run)
     }
   }
 }
