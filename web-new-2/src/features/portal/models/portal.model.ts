@@ -42,6 +42,7 @@ export type NotificationKind =
   | 'ticket_unassigned'
   | 'ready_for_review'
   | 'epic_ready_for_qa'
+  | 'ticket_unblocked'
 
 export interface AppNotification {
   id: string

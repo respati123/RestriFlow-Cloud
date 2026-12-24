@@ -43,7 +43,7 @@ import { keyOwner } from '@/repositories/project-settings.repository'
 import { ensureAssigneeInProject } from '@/repositories/projects.repository'
 import { findReleaseRow } from '@/repositories/releases.repository'
 import { findSprint, insertScopeEvent } from '@/repositories/sprints.repository'
-import { tellIfReadyForQa, tellReadyForReview } from '@/services/handover'
+import { tellIfReadyForQa, tellReadyForReview, tellUnblocked } from '@/services/handover'
 import { holdsRole, mayAssign, type ProjectRoles, resolveProjectRoles } from '@/services/project-roles'
 import { assertMayStart } from '@/services/tickets'
 
@@ -263,10 +263,11 @@ function changesOf(issue: IssueRow, fields: IssuePatch): Record<string, { from: 
   return changes
 }
 
-// A ticket or bug that moves to review goes to the tech lead, and the last finished ticket of an epic to QA.
+// A ticket or bug that moves to review goes to the tech lead, a finished one to those who waited for it, and the last of an epic to QA.
 async function handOver(db: SQL, scope: IssueScope, actor: Actor, before: IssueRow, after: IssueRow): Promise<Set<string>> {
   if ((after.type !== 'task' && after.type !== 'bug') || before.status === after.status) return new Set()
   const from = { ...scope, actorId: actor.userId }
+  if (after.status === 'done') await tellUnblocked(db, from, { id: after.id, code: after.ticketCode ?? after.key })
   if (after.status === 'in_review') return tellReadyForReview(db, from, { id: after.id, code: after.ticketCode ?? after.key, title: after.title })
   if (after.status === 'done' && after.type === 'task' && after.parentId) await tellIfReadyForQa(db, from, after.parentId)
   return new Set()

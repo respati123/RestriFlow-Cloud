@@ -107,3 +107,10 @@ test('a handover notification says what happened', async ({ page }) => {
   await page.getByTestId('portal-notifications-trigger').click()
   await expect(page.getByText('Ana published the API contract of AD-1 · Sign in').first()).toBeVisible()
 })
+
+test('the assignee reads which ticket stopped blocking theirs', async ({ page }) => {
+  const notification = { id: 'n1', kind: 'ticket_unblocked', link: '/w/ws/projects', data: { actor: 'Ana', key: 'AUTH-001-FE-1', title: 'Sign in page', blocker: 'AUTH-001-BE-1' }, readAt: null, createdAt: '2026-01-01' }
+  await openAs(page, ['frontend'], 'view=issues', [notification])
+  await page.getByTestId('portal-notifications-trigger').click()
+  await expect(page.getByText('AUTH-001-BE-1 is done, so AUTH-001-FE-1 · Sign in page no longer waits for another ticket')).toBeVisible()
+})

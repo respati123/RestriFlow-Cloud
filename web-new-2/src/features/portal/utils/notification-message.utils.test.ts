@@ -37,7 +37,14 @@ describe('notificationMessage', () => {
     expect(notificationMessage(t, notification('contract_changed', data))).toBe(
       'notif.contractChanged {"actor":"Ana","key":"AD-12","title":"Badge","sections":"errors, apiSurface"}',
     )
-    const kinds = ['spec_published', 'contract_published', 'ticket_unassigned', 'ready_for_review', 'epic_ready_for_qa'] as const
+    const kinds = [
+      'spec_published',
+      'contract_published',
+      'ticket_unassigned',
+      'ready_for_review',
+      'epic_ready_for_qa',
+      'ticket_unblocked',
+    ] as const
     for (const kind of kinds) expect(notificationMessage(t, notification(kind, data))).not.toBe('notif.fallback')
   })
 })

@@ -381,6 +381,7 @@
     "contractChanged": "{{actor}} changed the API contract of {{key}} · {{title}}: {{sections}}",
     "ticketUnassigned": "{{key}} · {{title}} needs an assignee",
     "readyForReview": "{{actor}} sent {{key}} · {{title}} for review",
+    "ticketUnblocked": "{{blocker}} is done, so {{key}} · {{title}} no longer waits for another ticket",
     "epicReadyForQa": "Every ticket of {{key}} · {{title}} is done. It is ready to test.",
     "actorFallback": "Someone",
     "assigned": "{{actor}} assigned “{{title}}” to you.",

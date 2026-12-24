@@ -3,15 +3,15 @@ import type { SQL } from 'bun'
 import { AppError } from '@/lib/errors/app-error'
 import { cursorValues, encodeCursor, pageOf, type CursorKeys } from '@/lib/pagination'
 import { parseSnapshot, validateTree } from '@/lib/validation'
-import type { AuthUser, Role } from '@/models/workspace'
+import type { AuthUser, Role, TreeNode } from '@/models/workspace'
 import { commitIdUsedElsewhere, findCommitInWorkspace, insertCommit, listCommitsPage, type CommitListRow } from '@/repositories/commits.repository'
 import { countBranches, findBranch, insertBranch, listBranches, lockBranch, setBranchHead, softDeleteBranch, type BranchRecord } from '@/repositories/branches.repository'
 import { listUserDisciplines } from '@/repositories/planning-audience.repository'
 import { lockWorkspaceHead } from '@/repositories/workspaces.repository'
 import { requireRole } from '@/services/access'
-import { applyApiOperations, parseApiOperations } from '@/services/api-operations'
 import { listPendingChanges, markPendingChangeCommitted, markPendingChangeDelivered } from '@/repositories/branch-pending-changes.repository'
 import { stampSnapshot } from '@/services/tree-stamp'
+import { committedBy, replayWaiting, treeAfter } from '@/services/waiting-changes'
 
 const readerRoles: Role[] = ['owner', 'editor', 'viewer']
 const writerRoles: Role[] = ['owner', 'editor']
@@ -109,26 +109,20 @@ export async function createBranch(
 }
 
 // The API docs tree at the branch head. A desktop pull that asks for deliver also gets the tree with the waiting changes applied,
-// and those changes are marked delivered: they stay waiting until that desktop app pushes them as its own commit.
+// and those changes are marked delivered: they stay waiting until a push holds them. A viewer cannot push, so a viewer only gets the head.
 export async function pullBranch(db: SQL, workspaceId: string, branchId: string, user: AuthUser, deliver = false) {
-  await requireRole(db, workspaceId, user.id, readerRoles)
+  const role = await requireRole(db, workspaceId, user.id, readerRoles)
   return db.begin(async (tx) => {
     const branch = await findBranch(tx, workspaceId, branchId)
     if (!branch) throw new AppError('BRANCH_NOT_FOUND')
     const head = branch.headCommitId ? await findCommitInWorkspace(tx, workspaceId, branch.headCommitId) : undefined
     const tree = head ? parseSnapshot(head.snapshot).tree : []
-    const waiting = await listPendingChanges(tx, branch.id)
-    let pendingTree = tree
-    for (const change of waiting) {
-      pendingTree = applyApiOperations(pendingTree, parseApiOperations(change.operations), change.id, true)
-      if (deliver && !change.delivered) await markPendingChangeDelivered(tx, change.id)
-    }
-    return {
-      branch: { id: branch.id, name: branch.name },
-      headCommitId: branch.headCommitId,
-      tree,
-      ...(deliver ? { pendingTree, pendingIds: waiting.map((change) => change.id) } : {}),
-    }
+    const pulled = { branch: { id: branch.id, name: branch.name }, headCommitId: branch.headCommitId, tree }
+    if (!deliver || !writerRoles.includes(role)) return pulled
+    const steps = replayWaiting(tree, await listPendingChanges(tx, branch.id))
+    const fitting = steps.filter((step) => step.after).map((step) => step.change)
+    for (const change of fitting) if (!change.delivered) await markPendingChangeDelivered(tx, change.id)
+    return { ...pulled, pendingTree: treeAfter(tree, steps), pendingIds: fitting.map((change) => change.id) }
   })
 }
 
@@ -142,16 +136,17 @@ export async function branchHistoryPage(db: SQL, workspaceId: string, branchId: 
 }
 
 // Accepts commits that start from the branch head. Commits accepted before a conflict stay saved, as the workspace push does.
-// The waiting changes a desktop app pulled must all be named in absorbPendingIds. They are committed by this push.
+// A delivered change is committed by this push when the pushed tree holds it. Otherwise it keeps waiting, whatever absorbPendingIds names.
 export async function pushBranch(db: SQL, workspaceId: string, branchId: string, user: AuthUser, commits: BranchPushCommit[], absorbPendingIds: string[] = []): Promise<string | null> {
   await requireRole(db, workspaceId, user.id, writerRoles)
   const result = await db.begin(async (tx) => {
     const branch = await lockBranch(tx, workspaceId, branchId)
     if (!branch) throw new AppError('BRANCH_NOT_FOUND')
     if (branch.mergedAt) throw new AppError('BRANCH_CLOSED')
-    const delivered = (await listPendingChanges(tx, branch.id)).filter((change) => change.delivered).map((change) => change.id)
-    if (!sameIds(delivered, absorbPendingIds)) throw new AppError('PUSH_PENDING_MISMATCH')
+    const waiting = await listPendingChanges(tx, branch.id)
+    const head = waiting.length > 0 && branch.headCommitId ? await findCommitInWorkspace(tx, workspaceId, branch.headCommitId) : undefined
     let headId = branch.headCommitId
+    let pushed: TreeNode[] = []
     for (const commit of commits) {
       if (!validateTree(commit.tree)) throw new AppError('PUSH_COMMIT_INVALID')
       const parents = commit.parentIds as string[]
@@ -160,18 +155,17 @@ export async function pushBranch(db: SQL, workspaceId: string, branchId: string,
       if (await commitIdUsedElsewhere(tx, { id: commit.id, workspaceId, branchId })) throw new AppError('PUSH_COMMIT_INVALID')
       await insertCommit(tx, { id: commit.id, workspaceId, authorId: user.id, parentIds: parents, message: commit.message, snapshot: await stampSnapshot(tx, workspaceId, parents, { tree: commit.tree }), branchId })
       headId = commit.id
+      pushed = commit.tree
       await setBranchHead(tx, branchId, headId)
     }
-    if (headId !== branch.headCommitId) for (const id of delivered) await markPendingChangeCommitted(tx, id, headId ?? '')
+    if (headId && headId !== branch.headCommitId) {
+      const held = committedBy(replayWaiting(head ? parseSnapshot(head.snapshot).tree : [], waiting), pushed, absorbPendingIds)
+      for (const change of waiting) if (change.delivered && held.includes(change.id)) await markPendingChangeCommitted(tx, change.id, headId)
+    }
     return { headId }
   })
   if ('conflict' in result) throw new AppError('SYNC_REMOTE_ADVANCED', { details: { remote: result.conflict } })
   return result.headId
-}
-
-function sameIds(left: string[], right: string[]): boolean {
-  const set = new Set(left)
-  return set.size === new Set(right).size && right.every((id) => set.has(id))
 }
 
 async function remoteConflict(tx: SQL, workspaceId: string, headId: string) {

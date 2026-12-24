@@ -6,6 +6,7 @@ import { created, ok } from '@/lib/http'
 import { decodeCursor, readLimit } from '@/lib/pagination'
 import { branchHistoryPage, createBranch, enableBranches, listBranchesFor, pullBranch, pushBranch, type BranchPushCommit } from '@/services/branches'
 import { broadcastWorkspaceChange } from '@/services/events'
+import { listWaitingChanges, rejectWaitingChange } from '@/services/branch-changes'
 import { applyBranchMerge, branchDiff, previewBranchMerge } from '@/services/branch-merge'
 
 const maxPushCommits = 100
@@ -53,6 +54,16 @@ export async function handleBranches(
     const merged = await applyBranchMerge(db, workspaceId, user, { branchId: mergeMatch[1], mainHeadCommitId: body.mainHeadCommitId, branchHeadCommitId: body.branchHeadCommitId })
     await broadcastWorkspaceChange(ctx, workspaceId, 'settings')
     return ok(merged)
+  }
+
+  const pendingMatch = action.match(/^branches\/([\w-]+)\/pending(?:\/([\w-]+)\/reject)?$/)
+  if (method === 'GET' && pendingMatch && !pendingMatch[2]) return ok({ pending: await listWaitingChanges(db, workspaceId, pendingMatch[1], user) })
+  if (method === 'POST' && pendingMatch?.[2]) {
+    const { headCommitId } = await bodyOf(request)
+    if (!isHeadId(headCommitId)) throw new AppError('BRANCH_HEAD_INVALID')
+    const rejected = await rejectWaitingChange(db, workspaceId, pendingMatch[1], user, { pendingId: pendingMatch[2], expectedHeadCommitId: headCommitId })
+    await broadcastWorkspaceChange(ctx, workspaceId, 'settings')
+    return ok(rejected)
   }
 
   const match = action.match(/^branches\/([\w-]+)\/(pull|push|history)$/)
