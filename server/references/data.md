@@ -32,7 +32,7 @@ Read this when you write SQL, change the schema, add a transaction, or add a lis
 - **Index every foreign key and every column used in `WHERE`, `JOIN`, or `ORDER BY`.** Check with `EXPLAIN` before adding an index.
 - **Avoid N+1.** Load related rows with one query and a join or `ANY($1)`, not one query per row.
 - **Large JSON.** Workspace snapshots are stored as JSONB. Read the snapshot only on routes that need it. Listing routes must not read snapshots.
-- **Timeouts.** Set `statement_timeout` on the connection (`DB_STATEMENT_TIMEOUT_MS`, default 5000). A slow query fails fast with a clear error instead of holding a connection.
+- **Timeouts.** Set `statement_timeout` on the connection (`DB_STATEMENT_TIMEOUT_MS`, default 5000). A slow query fails fast with a clear error instead of holding a connection. Migrations run on their own connection without this limit.
 - **Pool.** Set the pool size with `DB_POOL_MAX`. Log pool wait time when metrics exist.
 - **Body limits.** Set the request body limit per route. Sync push is the only route allowed a large body.
 - **Caching.** Do not cache user-specific data in memory. Any future cache must be keyed by user and invalidated on write.
