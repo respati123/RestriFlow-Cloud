@@ -1,7 +1,9 @@
 import { log } from '@/lib/logger'
 import type { SQL } from 'bun'
+import { findIssue } from '@/repositories/issues.repository'
+import { listWorkspaceTeam } from '@/repositories/memberships.repository'
 import { findUserById } from '@/repositories/users.repository'
-import { listEpicAssigneeIds, listRoleHolderIds, listWorkEpics } from '@/repositories/work.repository'
+import { listEpicAssigneeIds, listRoleHolderIds, listUnblockedIssueIds, listWorkEpics } from '@/repositories/work.repository'
 import { notify, type NotificationKind } from '@/services/notifications'
 
 interface Handover {
@@ -36,7 +38,13 @@ async function send(db: SQL, from: Handover, kind: NotificationKind, subject: Su
   return told
 }
 
-const holders = (db: SQL, from: Handover, discipline: string | null) => () => listRoleHolderIds(db, from.workspaceId, from.projectId, discipline)
+// Who holds the role, or any role when it is null. The owner holds every role without being listed, so the owner hears
+// it when the role is empty, or when the person who acted is the only one with a role.
+const holders = (db: SQL, from: Handover, discipline: string | null) => async () => {
+  const ids = await listRoleHolderIds(db, from.workspaceId, from.projectId, discipline)
+  if (ids.some((id) => discipline !== null || id !== from.actorId)) return ids
+  return (await listWorkspaceTeam(db, from.workspaceId)).filter((member) => member.role === 'owner').map((member) => member.id)
+}
 
 export const tellPublished = (db: SQL, from: Handover, kind: 'spec' | 'contract', epic: Subject) => send(db, from, kind === 'spec' ? 'spec_published' : 'contract_published', epic, holders(db, from, null))
 
@@ -51,4 +59,14 @@ export async function tellIfReadyForQa(db: SQL, from: Handover, epicId: string):
   const epic = (await listWorkEpics(db, from.projectId)).find((row) => row.id === epicId)
   if (!epic || epic.buildTickets === 0 || epic.openBuildTickets > 0) return new Set()
   return send(db, from, 'epic_ready_for_qa', epic, holders(db, from, 'qa'))
+}
+
+// The assignee of a ticket that waited for this one, once it waits for nothing else.
+export async function tellUnblocked(db: SQL, from: Handover, done: { id: string; code: string }): Promise<void> {
+  for (const id of await listUnblockedIssueIds(db, done.id)) {
+    const issue = await findIssue(db, from.projectId, id)
+    if (!issue?.assigneeId || !issue.publishedAt) continue
+    const { assigneeId } = issue
+    await send(db, from, 'ticket_unblocked', { id, code: issue.ticketCode ?? issue.key, title: issue.title }, async () => [assigneeId], { blocker: done.code })
+  }
 }

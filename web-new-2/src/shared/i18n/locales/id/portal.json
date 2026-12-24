@@ -381,6 +381,7 @@
     "contractChanged": "{{actor}} mengubah kontrak API {{key}} · {{title}}: {{sections}}",
     "ticketUnassigned": "{{key}} · {{title}} belum punya assignee",
     "readyForReview": "{{actor}} mengirim {{key}} · {{title}} untuk direview",
+    "ticketUnblocked": "{{blocker}} sudah selesai, jadi {{key}} · {{title}} tidak menunggu tiket lain lagi",
     "epicReadyForQa": "Semua tiket {{key}} · {{title}} sudah selesai. Siap dites.",
     "actorFallback": "Seseorang",
     "assigned": "{{actor}} menugaskan “{{title}}” kepada Anda.",

@@ -2,7 +2,7 @@ import type { McpKeyRole } from '@/models/mcp'
 
 // The playbook every agent must read through planning_guide before it writes project data.
 // Bump GUIDE_VERSION whenever a guide changes, so agents that read an older version have to read it again.
-export const GUIDE_VERSION = '2026-12-21.2'
+export const GUIDE_VERSION = '2026-12-24.1'
 
 // Database documentation lives in the workspace DBDesign, which any member with edit rights can write.
 const databaseDocs = `## Database documentation
@@ -23,7 +23,7 @@ const shared = `## Rules for every agent
 - Write in the language the BRD is written in.
 - Documents and tickets you write are drafts until their owner publishes them; a bug is visible as soon as it is filed. Publish or discard only when the person you work for tells you to in this session, and only what their role owns. Never claim something is published before the tool says so.
 - Pass workspaceId on every call. Use workspaces_list to find it.
-- Start every session with my_work: what waits for your person, with the action for each item. An item with blocked cannot be started; say why. In scrum, outsideSprint counts their tickets outside the running sprint. Then check notifications_list, and mark what you handled with notifications_mark_read. Show the list and let the person choose.
+- Start every session with my_work: what waits for your person, with the action for each item. An item with blocked is not ready to go: say what it waits for. When that is another ticket, the person may build against mocks in the shape of the contract, or pick another item. In scrum, outsideSprint counts their tickets outside the running sprint. Then check notifications_list, and mark what you handled with notifications_mark_read. Show the list and let the person choose.
 - Give every write that adds something a clientRequestId. If a call times out, send it again with the same clientRequestId, so nothing is created twice.
 - Keep secrets out of every document and comment.
 - A document a person discarded is no longer worked on. Do not draft from it or quote it.

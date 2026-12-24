@@ -44,6 +44,8 @@ export function notificationMessage(t: TFunction, notification: AppNotification)
       return t('notif.ticketUnassigned', { actor, key: value(notification, 'key'), title })
     case 'ready_for_review':
       return t('notif.readyForReview', { actor, key: value(notification, 'key'), title })
+    case 'ticket_unblocked':
+      return t('notif.ticketUnblocked', { key: value(notification, 'key'), title, blocker: value(notification, 'blocker') })
     case 'epic_ready_for_qa':
       return t('notif.epicReadyForQa', { key: value(notification, 'key'), title })
     default:

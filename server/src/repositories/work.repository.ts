@@ -40,6 +40,15 @@ export async function listRoleHolderIds(db: SQL, workspaceId: string, projectId:
   return rows.map((row) => row.id)
 }
 
+// The tickets and bugs that waited for this one, have an assignee, and wait for nothing else.
+export async function listUnblockedIssueIds(db: SQL, blockerId: string): Promise<string[]> {
+  const rows: Array<{ id: string }> = await db`SELECT i.id FROM issue_links l JOIN issues i ON i.id = l.to_id
+    WHERE l.from_id = ${blockerId} AND l.kind = 'blocks' AND i.type IN ('task', 'bug') AND i.status <> 'done' AND i.assignee_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM issue_links o JOIN issues b ON b.id = o.from_id WHERE o.to_id = i.id AND o.kind = 'blocks' AND b.status IS DISTINCT FROM 'done')
+    ORDER BY i.number`
+  return rows.map((row) => row.id)
+}
+
 export async function listEpicAssigneeIds(db: SQL, epicId: string): Promise<string[]> {
   const rows: Array<{ id: string }> = await db`SELECT DISTINCT assignee_id AS id FROM issues WHERE parent_id = ${epicId} AND type = 'task' AND status <> 'done' AND assignee_id IS NOT NULL`
   return rows.map((row) => row.id)
