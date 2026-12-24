@@ -3,10 +3,10 @@ import type { SQL } from 'bun'
 import { insertStatusEvent } from '@/repositories/issues.repository'
 import { insertPlanningEvent, listPlanningEventRows } from '@/repositories/planning-events.repository'
 import { AppError } from '@/lib/errors/app-error'
-import { findRole } from '@/repositories/memberships.repository'
 import { resolveAccess } from '@/services/access'
 import { findUserById } from '@/repositories/users.repository'
 import { notify } from '@/services/notifications'
+import { commentTarget, planningAudience } from '@/services/planning-audience'
 import { ensureAssigneeInWorkspace, ensureWorkspaceProject } from '@/repositories/projects.repository'
 import { findTaskVisibility, listUserDisciplines } from '@/repositories/planning-audience.repository'
 import {
@@ -457,7 +457,8 @@ export async function addPlanningComment(db: SQL, workspaceId: string, actorId: 
 }
 
 // Who hears about a new comment: people it mentions, the author of the comment it answers, and the assignee of the
-// task it is on. Each person gets one notification, the most specific one. The author and non-members get none.
+// task it is on. Each person gets one notification, the most specific one. The author gets none, and neither does
+// anyone who may not read the target, because the notification quotes the comment.
 async function notifyCommentAudience(db: SQL, workspaceId: string, actorId: string, comment: { targetKind: TargetKind; targetId: string; parentId: string | null; body: string; mentionIds: string[] }) {
   const audience = new Map<string, 'comment_mention' | 'comment_reply' | 'task_comment'>()
   for (const id of comment.mentionIds) audience.set(id, 'comment_mention')
@@ -471,10 +472,11 @@ async function notifyCommentAudience(db: SQL, workspaceId: string, actorId: stri
   }
   audience.delete(actorId)
   if (audience.size === 0) return
+  const readers = new Set(await planningAudience(db, workspaceId, commentTarget(comment.targetKind, comment.targetId)))
   const actor = await findUserById(db, actorId)
   const link = await commentLink(db, workspaceId, comment.targetKind, comment.targetId)
   for (const [userId, kind] of audience) {
-    if (!(await findRole(db, workspaceId, userId))) continue
+    if (!readers.has(userId)) continue
     await notify(db, userId, kind, link, { actor: actor?.email.split('@')[0] ?? '', targetKind: comment.targetKind, preview: comment.body.slice(0, 140) })
   }
 }

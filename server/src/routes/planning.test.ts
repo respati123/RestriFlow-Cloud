@@ -112,4 +112,45 @@ describe.skipIf(!databaseEnabled)('planning approvals', () => {
     expect(leadInbox.notifications[0]).toMatchObject({ kind: 'comment_mention', link: `/w/${workspaceId}/projects` })
     expect(outsiderInbox.notifications).toHaveLength(0)
   })
+
+  // What each member's inbox says about the comments of a workspace.
+  async function previews(member: TestAccount): Promise<string[]> {
+    const inbox = (await http.call('GET', '/api/me/notifications', { token: member.token })).json.data as { notifications: Array<{ data: { preview?: string } }> }
+    return inbox.notifications.flatMap((row) => row.data.preview ?? [])
+  }
+
+  test('a comment on a document is not sent to a mentioned member who may not read it', async () => {
+    const owner = await http.signUp('leak-doc-owner')
+    const workspaceId = await http.createWorkspace(owner, 'Draft document')
+    const lead = await withRole(owner, workspaceId, 'leak-doc-lead', 'tech_lead')
+    const backend = await withRole(owner, workspaceId, 'leak-doc-backend', 'backend')
+    const prdId = await prdInTeamReview(owner, workspaceId)
+    const comments = `/api/workspaces/${workspaceId}/planning/document/${prdId}/comments`
+    expect((await http.call('GET', comments, { token: backend.token })).status).toBe(404)
+
+    const posted = await http.call('POST', comments, { token: owner.token, body: { body: 'Price is not public yet', mentionIds: [lead.user.id, backend.user.id] } })
+
+    expect(posted.status).toBe(201)
+    expect(await previews(lead)).toEqual(['Price is not public yet'])
+    expect(await previews(backend)).toEqual([])
+  })
+
+  test('a comment on a draft issue reaches a member only once the issue is published', async () => {
+    const owner = await http.signUp('leak-bug-owner')
+    const workspaceId = await http.createWorkspace(owner, 'Draft issue')
+    const backend = await withRole(owner, workspaceId, 'leak-bug-backend', 'backend')
+    const projects = await http.call('GET', `/api/workspaces/${workspaceId}/projects`, { token: owner.token })
+    const issues = `/api/workspaces/${workspaceId}/projects/${(projects.json.data as { projects: Array<{ id: string }> }).projects[0].id}/issues`
+    const bug = (await http.call('POST', issues, { token: owner.token, body: { type: 'bug', title: 'Leak' } })).json.data as { issue: { id: string } }
+    await db`UPDATE issues SET published_at = NULL WHERE id = ${bug.issue.id}`
+    const comment = (body: string) =>
+      http.call('POST', `/api/workspaces/${workspaceId}/planning/task/${bug.issue.id}/comments`, { token: owner.token, body: { body, mentionIds: [backend.user.id] } })
+
+    expect((await comment('Still a draft')).status).toBe(201)
+    expect(await previews(backend)).toEqual([])
+
+    expect((await http.call('POST', `${issues}/${bug.issue.id}/publish`, { token: owner.token })).status).toBe(200)
+    expect((await comment('Open to all')).status).toBe(201)
+    expect(await previews(backend)).toEqual(['Open to all'])
+  })
 })
