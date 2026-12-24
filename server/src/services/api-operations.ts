@@ -81,6 +81,7 @@ function idsFor(seed: string): NewId {
 // A folder created with a ref can be the parentId of a later operation in the same list: the ref names it before the server gives it an id.
 // seed is the id of the change, for one that may be applied again. Without it the new ids are random.
 // accepted is set for a waiting change: its literals were checked when it came in, and a rule added since must not strand its branch.
+// An item it creates that is in the tree already, from a commit that took a part of the change, is left as it is.
 export function applyApiOperations(tree: TreeNode[], operations: ApiOperation[], seed?: string, accepted = false): TreeNode[] {
   const newId: NewId = seed ? idsFor(seed) : randomUUID
   let next = structuredClone(tree)
@@ -108,14 +109,17 @@ function applyOne(tree: TreeNode[], operation: ApiOperation, newId: NewId, accep
   switch (operation.action) {
     case 'create_folder': {
       const folder: TreeNode = { id: folderId ?? newId(), kind: 'folder', name: operation.name.trim(), children: [] }
+      if (accepted && findNode(tree, folder.id)) return tree
       if (operation.parentId === null) return [...tree, folder]
       requireFolder(tree, operation.parentId)
       return insertNode(tree, operation.parentId, folder)
     }
     case 'create_request': {
       if (operation.parentId === null) throw invalid()
+      const request = writeRequest(undefined, operation.request, newId, accepted)
+      if (accepted && findNode(tree, request.id)) return tree
       requireFolder(tree, operation.parentId)
-      return insertNode(tree, operation.parentId, writeRequest(undefined, operation.request, newId, accepted))
+      return insertNode(tree, operation.parentId, request)
     }
     case 'update_request': {
       const before = findNode(tree, operation.requestId)

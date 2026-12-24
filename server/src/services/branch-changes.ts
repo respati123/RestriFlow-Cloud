@@ -4,7 +4,7 @@ import { AppError } from '@/lib/errors/app-error'
 import { parseJson, parseSnapshot } from '@/lib/validation'
 import type { AuthUser, Role, TreeNode } from '@/models/workspace'
 import { findBranch, lockBranch, setBranchHead, type BranchRecord } from '@/repositories/branches.repository'
-import { insertPendingChange, listPendingChanges, markPendingChangeCommitted } from '@/repositories/branch-pending-changes.repository'
+import { insertPendingChange, listPendingChanges, markPendingChangeCommitted, markPendingChangeRejected } from '@/repositories/branch-pending-changes.repository'
 import { findHeadSnapshot } from '@/repositories/stories.repository'
 import { findCommitInWorkspace, insertCommit } from '@/repositories/commits.repository'
 import { requireRole } from '@/services/access'
@@ -12,8 +12,10 @@ import { applyApiOperations, parseApiOperations } from '@/services/api-operation
 import { requireApiWriter } from '@/services/branches'
 import { summarizeChanges, type ChangeSummary } from '@/services/change-summary'
 import { stampSnapshot } from '@/services/tree-stamp'
+import { replayWaiting, treeAfter } from '@/services/waiting-changes'
 
 const readerRoles: Role[] = ['owner', 'editor', 'viewer']
+const writerRoles: Role[] = ['owner', 'editor']
 
 // The API docs tree at a commit. A null commit is an empty tree.
 export async function treeAt(db: SQL, workspaceId: string, commitId: string | null): Promise<TreeNode[]> {
@@ -52,11 +54,38 @@ function checkExpectedHead(branch: BranchRecord, expectedHeadCommitId: string | 
   }
 }
 
-// The branch head with every waiting change applied in order. A change that no longer fits fails here, not at commit.
+// The branch head with every waiting change that fits applied in order. The new change is checked against it, so it fails here, not at commit.
 async function treeWithWaiting(db: SQL, workspaceId: string, branch: BranchRecord): Promise<TreeNode[]> {
-  let tree = await treeAt(db, workspaceId, branch.headCommitId)
-  for (const change of await listPendingChanges(db, branch.id)) tree = applyApiOperations(tree, parseApiOperations(change.operations), change.id, true)
-  return tree
+  const head = await treeAt(db, workspaceId, branch.headCommitId)
+  return treeAfter(head, replayWaiting(head, await listPendingChanges(db, branch.id)))
+}
+
+// What waits on a branch, and what each change does. fits is false for one the branch has moved past: it can only be rejected.
+export async function listWaitingChanges(db: SQL, workspaceId: string, branchId: string, user: AuthUser) {
+  await requireRole(db, workspaceId, user.id, readerRoles)
+  const branch = await openBranch(db, workspaceId, branchId)
+  const steps = replayWaiting(await treeAt(db, workspaceId, branch.headCommitId), await listPendingChanges(db, branch.id))
+  return steps.map(({ change, before, after }) => ({ id: change.id, createdAt: change.createdAt.toISOString(), fits: after !== null, changes: after ? summarizeChanges(before, after) : [] }))
+}
+
+// Drops a waiting change for everyone. The trees before and after let the desktop app take it out of its working copy.
+export async function rejectWaitingChange(db: SQL, workspaceId: string, branchId: string, user: AuthUser, input: { pendingId: string; expectedHeadCommitId: string | null }) {
+  await requireRole(db, workspaceId, user.id, writerRoles)
+  return db.begin(async (tx) => {
+    const branch = await lockBranch(tx, workspaceId, branchId)
+    if (!branch) throw new AppError('BRANCH_NOT_FOUND')
+    if (branch.mergedAt) throw new AppError('BRANCH_CLOSED')
+    checkExpectedHead(branch, input.expectedHeadCommitId)
+    const waiting = await listPendingChanges(tx, branch.id)
+    if (!waiting.some((change) => change.id === input.pendingId)) throw new AppError('PENDING_CHANGE_NOT_FOUND')
+    const head = await treeAt(tx, workspaceId, branch.headCommitId)
+    const before = replayWaiting(head, waiting)
+    const after = replayWaiting(head, waiting.filter((change) => change.id !== input.pendingId))
+    const fitted = new Set(before.filter((step) => step.after).map((step) => step.change.id))
+    if (after.some((step) => !step.after && fitted.has(step.change.id))) throw new AppError('PENDING_CHANGE_NEEDED')
+    await markPendingChangeRejected(tx, input.pendingId, user.id)
+    return { before: treeAfter(head, before), after: treeAfter(head, after) }
+  })
 }
 
 // Keeps the operations as one waiting bundle on the branch. Nothing is committed. Checked against the head and the bundles already waiting.
