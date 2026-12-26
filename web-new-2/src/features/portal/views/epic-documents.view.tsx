@@ -7,11 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { MarkdownPreview } from '@/components/ui/markdown-preview'
+import { MarkdownField, MarkdownReader } from '@/components/ui/markdown-field'
 import { ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import type { EpicWorkspaceViewModel } from '../hooks/use-epic-workspace.viewmodel'
 import {
@@ -124,55 +123,54 @@ export function EpicPipelineStrip({
   )
 }
 
-// A line break in the text stays a line break, so rules written one per line do not run together.
-function SpecPreview({ text }: { text: string }) {
-  const { t } = useTranslation()
-  return (
-    <ProjectStack className="max-w-3xl" data-testid="epic-spec-preview">
-      <MarkdownPreview
-        text={text}
-        className="whitespace-pre-line break-words"
-        copyLabel={t('common.copy')}
-        copiedLabel={t('common.copied')}
-      />
-    </ProjectStack>
-  )
-}
-
 function SpecEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useTranslation()
+  const tooLong = value.length > SPEC_MAX_LENGTH
+  const tool = (key: string) => t(`projects.richText.${key}`)
   return (
-    <Tabs defaultValue="write" className="max-w-3xl">
-      <TabsList className="h-8">
-        <TabsTrigger value="write" className="cursor-pointer px-2.5 text-xs" data-testid="epic-spec-write-tab">
-          {t('projects.docEditor.write')}
-        </TabsTrigger>
-        <TabsTrigger value="preview" className="cursor-pointer px-2.5 text-xs" data-testid="epic-spec-preview-tab">
-          {t('projects.docEditor.preview')}
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="write">
-        <Field>
-          <Textarea
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            maxLength={SPEC_MAX_LENGTH}
-            className="min-h-96 font-mono"
-            aria-label={t('projects.docKind.spec')}
-            aria-describedby="epic-spec-hint"
-            data-testid="epic-doc-section-body"
-          />
-          <FieldDescription id="epic-spec-hint">{t('projects.docEditor.specHint')}</FieldDescription>
-        </Field>
-      </TabsContent>
-      <TabsContent value="preview" className="min-h-96">
-        {value.trim() ? (
-          <SpecPreview text={value} />
-        ) : (
-          <ProjectText className="text-sm text-muted-foreground">{t('projects.docEditor.allSectionsEmpty')}</ProjectText>
-        )}
-      </TabsContent>
-    </Tabs>
+    <Field className="max-w-3xl" data-invalid={tooLong}>
+      <MarkdownField
+        value={value}
+        onChange={onChange}
+        fallback={<RowsSkeleton rows={8} />}
+        labels={{
+          text: t('projects.docKind.spec'),
+          placeholder: t('projects.docEditor.specPlaceholder'),
+          toolbar: tool('toolbar'),
+          heading: tool('heading'),
+          subheading: tool('subheading'),
+          bold: tool('bold'),
+          italic: tool('italic'),
+          code: tool('code'),
+          bulletList: tool('bulletList'),
+          orderedList: tool('orderedList'),
+          taskList: tool('taskList'),
+          codeBlock: tool('codeBlock'),
+          link: tool('link'),
+          image: tool('image'),
+          table: tool('table'),
+          addRow: tool('addRow'),
+          addColumn: tool('addColumn'),
+          deleteRow: tool('deleteRow'),
+          deleteColumn: tool('deleteColumn'),
+          deleteTable: tool('deleteTable'),
+          undo: tool('undo'),
+          redo: tool('redo'),
+          url: tool('url'),
+          urlInvalid: tool('urlInvalid'),
+          alt: tool('alt'),
+          apply: tool('apply'),
+          remove: t('common.remove'),
+        }}
+        describedBy={tooLong ? 'epic-spec-error' : 'epic-spec-hint'}
+        data-testid="epic-doc-section-body"
+      />
+      {tooLong ? (
+        <FieldError id="epic-spec-error">{t('projects.docEditor.specTooLong', { max: SPEC_MAX_LENGTH.toLocaleString() })}</FieldError>
+      ) : (
+        <FieldDescription id="epic-spec-hint">{t('projects.docEditor.specHint')}</FieldDescription>
+      )}
+    </Field>
   )
 }
 
@@ -198,7 +196,9 @@ export function EpicDocumentsView({
   const sectionKeys = EPIC_DOCUMENT_SECTIONS[activeKind]
   const isSpec = activeKind === 'spec'
   const currentDocKey = `${activeKind}:${doc?.id ?? 'new'}`
-  const editing = editingKey === currentDocKey
+  const unsaved = isSpec ? vm.unsavedSpec : null
+  // The PM writes in a spec draft right away. A published spec opens for writing with Revise only.
+  const editing = editingKey === currentDocKey || (isSpec && canAuthor && (Boolean(unsaved) || !doc || doc.status === 'draft'))
 
   // The header and its actions depend on the document, so this region waits as a whole; the pipeline above stays.
   if (vm.documents.isPending) return <RowsSkeleton rows={5} />
@@ -239,11 +239,41 @@ export function EpicDocumentsView({
 
   const cancelEdit = () => {
     setEditingKey(null)
+    if (isSpec) vm.setUnsavedSpec(() => null)
     vm.createDocument.reset()
     vm.reviseDocument.reset()
   }
 
+  const specTitle = doc?.title ?? t('projects.docKind.spec')
+  const specBody = isPopulatedSection(doc?.sections.body) ? String(doc?.sections.body) : ''
+  const editSpec = (patch: { title?: string; body?: string }) =>
+    vm.setUnsavedSpec((current) => {
+      const next = { ...(current ?? { base: doc, title: specTitle, body: specBody }), ...patch }
+      return next.title === specTitle && next.body === specBody ? null : next
+    })
+
+  const saveSpec = () => {
+    if (!unsaved) return
+    const { base, title: newTitle, body } = unsaved
+    const payload = { title: newTitle.trim() || undefined, sections: { body: body.trim() } }
+    // What was typed while the save ran is still unsaved, on top of the version just saved.
+    const onSuccess = (saved: EpicDocument) => {
+      setEditingKey(null)
+      vm.setUnsavedSpec((current) =>
+        current && (current.title !== newTitle || current.body !== body) ? { ...current, base: saved } : null,
+      )
+    }
+    // A refused save often means a newer version exists, so the page shows it.
+    const onError = () => void vm.documents.refetch()
+    if (base) vm.reviseDocument.mutate({ documentId: base.id, expectedVersion: base.version, ...payload }, { onSuccess, onError })
+    else vm.createDocument.mutate({ kind: 'spec', ...payload }, { onSuccess, onError })
+  }
+
   const saveDocument = () => {
+    if (isSpec) {
+      saveSpec()
+      return
+    }
     const payloadSections: Record<string, string> = {}
     for (const key of sectionKeys) {
       const val = (sections[key] ?? '').trim()
@@ -264,13 +294,15 @@ export function EpicDocumentsView({
 
   const hiddenEditKeys = sectionKeys.filter((key) => !visibleKeys.includes(key))
   const saving = vm.createDocument.isPending || vm.reviseDocument.isPending
-  const cannotSave = saving || (isSpec && !isPopulatedSection(sections.body))
+  const cannotSave = saving || (isSpec && (!unsaved || !isPopulatedSection(unsaved.body) || unsaved.body.length > SPEC_MAX_LENGTH))
+  const canCancel = !isSpec || Boolean(unsaved) || doc?.status === 'approved'
+  const outdated = Boolean(unsaved && doc && unsaved.base?.version !== doc.version && !saving)
   const editorError = vm.createDocument.error ?? vm.reviseDocument.error
 
   return (
-    <ProjectStack className="overflow-hidden rounded-lg border border-border bg-card" data-testid="epic-documents-view">
+    <ProjectStack className="overflow-clip rounded-lg border border-border bg-card" data-testid="epic-documents-view">
       <ProjectRow className="flex-wrap justify-between gap-3 border-b border-border/70 px-6 py-4">
-        <ProjectStack className="min-w-0 flex-1 gap-1">
+        <ProjectStack className="min-w-40 flex-1 gap-1">
           <ProjectRow className="flex-wrap gap-2">
             <ProjectText className="text-base font-medium text-foreground">{doc?.title ?? t(`projects.docKind.${activeKind}`)}</ProjectText>
             <Badge variant="outline" className={docBadgeClass(doc?.status ?? (blocked ? 'blocked' : 'empty'), Boolean(doc?.stale))}>
@@ -284,7 +316,7 @@ export function EpicDocumentsView({
           </ProjectText>
         </ProjectStack>
 
-        {canAuthor && !editing && (
+        {canAuthor && (!editing || (isSpec && doc?.status === 'draft' && !unsaved)) && (
           <ProjectRow className="shrink-0 flex-wrap gap-2">
             {!doc && !blocked && (
               <Button className="cursor-pointer gap-1.5" size="sm" onClick={() => openInlineEditor()} data-testid="epic-doc-draft-button">
@@ -292,7 +324,7 @@ export function EpicDocumentsView({
                 <ProjectText className="text-xs text-primary-foreground">{t('projects.draftDocument')}</ProjectText>
               </Button>
             )}
-            {doc && (
+            {doc && !editing && (
               <Button
                 variant="outline"
                 size="sm"
@@ -339,9 +371,11 @@ export function EpicDocumentsView({
 
         {editing && (
           <ProjectRow className="shrink-0 gap-2">
-            <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
-              {t('common.cancel')}
-            </Button>
+            {canCancel && (
+              <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit} data-testid="epic-doc-cancel-button">
+                {t(isSpec && unsaved ? 'projects.docEditor.dropChanges' : 'common.cancel')}
+              </Button>
+            )}
             <Button size="sm" className="cursor-pointer" disabled={cannotSave} onClick={saveDocument} data-testid="epic-doc-save-button">
               {saving ? t('common.saving') : t('projects.saveChanges')}
             </Button>
@@ -360,18 +394,28 @@ export function EpicDocumentsView({
             </Alert>
           )}
 
+          {outdated && (
+            <Alert variant="destructive" data-testid="epic-spec-outdated">
+              <AlertTitle>{t('projects.docEditor.outdatedTitle')}</AlertTitle>
+              <AlertDescription>{t('projects.docEditor.outdatedHint', { version: doc?.version })}</AlertDescription>
+            </Alert>
+          )}
+
           <Field>
-            <FieldLabel className="text-xs">{t('projects.issueTitleLabel')}</FieldLabel>
+            <FieldLabel htmlFor="epic-doc-title" className="text-xs">
+              {t('projects.issueTitleLabel')}
+            </FieldLabel>
             <Input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              id="epic-doc-title"
+              value={isSpec ? (unsaved?.title ?? specTitle) : title}
+              onChange={(event) => (isSpec ? editSpec({ title: event.target.value }) : setTitle(event.target.value))}
               className="max-w-xl"
               data-testid="epic-doc-title-input"
             />
           </Field>
 
           {isSpec ? (
-            <SpecEditor value={sections.body ?? ''} onChange={(body) => setSections({ body })} />
+            <SpecEditor value={unsaved?.body ?? specBody} onChange={(body) => editSpec({ body })} />
           ) : (
             <ProjectStack className="max-w-3xl gap-4">
               {visibleKeys.map((key) => (
@@ -406,7 +450,7 @@ export function EpicDocumentsView({
             </ProjectStack>
           )}
 
-          {hiddenEditKeys.length > 0 && (
+          {!isSpec && hiddenEditKeys.length > 0 && (
             <ProjectRow className="flex-wrap gap-2 pt-1">
               <Select
                 value={addSectionPicker}
@@ -434,9 +478,11 @@ export function EpicDocumentsView({
           {editorError && <FieldError>{editorError.message}</FieldError>}
 
           <ProjectRow className="justify-end gap-2 border-t border-border/60 pt-4">
-            <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
-              {t('common.cancel')}
-            </Button>
+            {canCancel && (
+              <Button variant="outline" size="sm" className="cursor-pointer" onClick={cancelEdit}>
+                {t(isSpec && unsaved ? 'projects.docEditor.dropChanges' : 'common.cancel')}
+              </Button>
+            )}
             <Button size="sm" className="cursor-pointer" disabled={cannotSave} onClick={saveDocument}>
               {saving ? t('common.saving') : t('projects.saveChanges')}
             </Button>
@@ -483,7 +529,9 @@ export function EpicDocumentsView({
               {populatedKeys.length === 0 ? (
                 <ProjectText className="py-4 text-sm text-muted-foreground">{t('projects.docEditor.allSectionsEmpty')}</ProjectText>
               ) : isSpec ? (
-                <SpecPreview text={doc.sections.body} />
+                <ProjectStack className="max-w-3xl">
+                  <MarkdownReader value={doc.sections.body} fallback={<RowsSkeleton rows={8} />} data-testid="epic-spec-preview" />
+                </ProjectStack>
               ) : (
                 <ProjectStack className="max-w-3xl gap-5">
                   {populatedKeys.map((key, idx) => (

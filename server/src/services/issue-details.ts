@@ -32,7 +32,7 @@ function mayWork(issue: IssueRow, roles: ProjectRoles, actor: Actor): boolean {
   return roles.isApprover || issue.assigneeId === actor.userId || matching || (issue.type === 'bug' && issue.createdBy === actor.userId)
 }
 
-async function loadForWork(db: SQL, scope: IssueScope, actor: Actor, ref: string, agentMayWork: boolean) {
+export async function loadForWork(db: SQL, scope: IssueScope, actor: Actor, ref: string, agentMayWork: boolean) {
   const roles = await resolveProjectRoles(db, scope.workspaceId, scope.projectId, actor.userId)
   const issue = await loadVisible(db, scope, actor, roles, ref)
   if (isAgent(actor) && roles.workspaceRole !== 'owner' && !(agentMayWork && issue.assigneeId === actor.userId)) throw new AppError('ISSUE_AGENT_FORBIDDEN')

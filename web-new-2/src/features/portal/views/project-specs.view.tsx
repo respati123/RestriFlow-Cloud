@@ -357,7 +357,12 @@ export function ProjectSpecsView({ vm, members }: { vm: ProjectsViewModel; membe
           </ScrollArea>
 
           {vm.epicDetailTab === 'spec' && (
-            <EpicDocumentsView vm={vm.epicWorkspace} activeKind="spec" canAuthor={vm.rules.canAuthorDocument('spec')} />
+            <EpicDocumentsView
+              key={selectedEpic.id}
+              vm={vm.epicWorkspace}
+              activeKind="spec"
+              canAuthor={vm.rules.canAuthorDocument('spec')}
+            />
           )}
 
           {vm.epicDetailTab === 'criteria' && <EpicCriteriaView vm={vm.epicWorkspace} isPm={vm.isPm} isTechLead={vm.isTechLead} />}

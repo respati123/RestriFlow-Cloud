@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CriterionInput, DesignMappingEntry, EpicDocumentKind, TicketDetails, TicketRole } from '../models/portal.model'
 import { projectService } from '../services/project.service'
 import { portalKeys } from './portal.keys'
+import { useUnsavedSpec } from './use-unsaved-spec'
 
 export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectId: string; epicId: string; enabled: boolean }) {
   const client = useQueryClient()
@@ -42,6 +43,8 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     enabled: active,
     staleTime: 10000,
   })
+
+  const { unsaved: unsavedSpec, setUnsaved: setUnsavedSpec } = useUnsavedSpec(epicId)
 
   const invalidateEpic = async () => {
     await Promise.all([
@@ -183,6 +186,8 @@ export function useEpicWorkspaceViewModel(input: { workspaceId: string; projectI
     tickets,
     uiDesigns,
     comments,
+    unsavedSpec,
+    setUnsavedSpec,
     createDocument,
     reviseDocument,
     approveDocument,

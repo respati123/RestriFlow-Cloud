@@ -182,6 +182,7 @@ async function open(page: Page, disciplines: string[], assigneeId = 'me', releas
     else if (tail === '/issues/task/delivers') data = { criteria: [criterion] }
     else if (tail === '/issues/task/flows') data = { flows: [{ id: 'flow', name: 'Sign-in flow', version: 1 }] }
     else if (tail === '/issues/task/links') data = { links: [link] }
+    else if (tail === '/issues/task/attachments') data = { enabled: true, attachments: [] }
     else if (tail === '/issues/epic/documents') data = { documents: [contract], blocked: { spec: null, design: null, contract: null } }
     else if (tail === '/issues/epic/ui-designs')
       data = {
@@ -237,18 +238,22 @@ test('a ticket shows its goal, definition of done, sub-tasks, related work and a
 
 test('the assignee adds a sub-task and links another ticket', async ({ page }) => {
   const posts = await open(page, ['backend'])
-  await page.getByTestId('project-detail-add-subtask').click()
+  // Add triggers live inside their own sections, not under the title.
+  await page.getByTestId('project-detail-subtasks').getByTestId('project-detail-add-subtask').click()
   await page.getByTestId('project-detail-subtask-input').fill('Write the tests')
   await page.getByTestId('project-detail-subtask-input').press('Enter')
   await expect
     .poll(() => posts.find((post) => post.path === '/issues')?.body)
     .toEqual({ type: 'subtask', parentId: 'task', title: 'Write the tests', role: 'backend' })
 
-  await page.getByTestId('project-detail-add-link').click()
-  expect((await page.getByTestId('project-detail-link-input').boundingBox())?.width).toBeGreaterThan(150)
-  await page.getByTestId('project-detail-link-input').fill('AD-4')
+  await page.getByTestId('project-detail-related').getByTestId('project-detail-add-link').click()
+  const linkPicker = page.getByTestId('project-detail-link-input')
+  expect((await linkPicker.boundingBox())?.width).toBeGreaterThan(150)
+  await linkPicker.click()
+  await expect(page.getByRole('option', { name: /Sign in$/ })).toHaveCount(0)
+  await page.getByRole('option', { name: /AD-4.*Sign-in form/ }).click()
   await page.getByTestId('project-detail-link-save').click()
-  await expect.poll(() => posts.find((post) => post.path === '/issues/task/links')?.body).toEqual({ toId: 'AD-4', kind: 'relates' })
+  await expect.poll(() => posts.find((post) => post.path === '/issues/task/links')?.body).toEqual({ toId: 'form', kind: 'relates' })
 })
 
 test('someone else’s ticket offers no sub-task or link', async ({ page }, info) => {
@@ -265,7 +270,18 @@ for (const [name, releasedAt] of [
 ] as const) {
   test(`an archived release ${name}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'The rules do not depend on the viewport')
-    const release = { id: 'r1', projectId: 'p1', name: 'v1', description: '', status: 'archived', targetDate: null, releasedAt, checklist: [], createdAt: stamp, updatedAt: stamp }
+    const release = {
+      id: 'r1',
+      projectId: 'p1',
+      name: 'v1',
+      description: '',
+      status: 'archived',
+      targetDate: null,
+      releasedAt,
+      checklist: [],
+      createdAt: stamp,
+      updatedAt: stamp,
+    }
     await open(page, ['pm'], 'me', [release])
     const select = page.getByTestId('project-detail-release')
     await expect(select).toContainText('v1')
@@ -273,3 +289,87 @@ for (const [name, releasedAt] of [
     else await expect(select).toBeEnabled()
   })
 }
+
+test('uploads an attachment via presigned URL, completes it, and deletes it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Attachment API flow does not depend on viewport')
+  let stored: Array<{
+    id: string
+    fileName: string
+    contentType: string
+    sizeBytes: number
+    uploadedBy: string
+    createdAt: string
+    downloadUrl: string
+  }> = []
+  let presignedPayload: unknown = null
+  let putContentType: string | null = null
+  let completedId: string | null = null
+  let deletedId: string | null = null
+
+  await open(page, ['backend'])
+
+  await page.route('https://storage.example.test/**', async (route) => {
+    putContentType = route.request().headers()['content-type'] ?? null
+    await route.fulfill({ status: 200, body: '' })
+  })
+
+  await page.route('**/issues/task/attachments**', async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (req.method() === 'GET' && path.endsWith('/attachments')) {
+      return route.fulfill({ json: { data: { enabled: true, attachments: stored } } })
+    }
+    if (req.method() === 'POST' && path.endsWith('/attachments/presign')) {
+      presignedPayload = req.postDataJSON()
+      return route.fulfill({
+        status: 201,
+        json: {
+          data: {
+            attachment: { id: 'att-1', fileName: 'diagram.png', contentType: 'image/png', sizeBytes: 12, status: 'pending' },
+            uploadUrl: 'https://storage.example.test/upload/att-1',
+            headers: { 'Content-Type': 'image/png' },
+          },
+        },
+      })
+    }
+    if (req.method() === 'POST' && path.endsWith('/attachments/att-1/complete')) {
+      completedId = 'att-1'
+      const uploaded = {
+        id: 'att-1',
+        fileName: 'diagram.png',
+        contentType: 'image/png',
+        sizeBytes: 12,
+        uploadedBy: 'me',
+        createdAt: stamp,
+        downloadUrl: 'https://storage.example.test/download/att-1',
+      }
+      stored = [uploaded]
+      return route.fulfill({ json: { data: { attachment: uploaded } } })
+    }
+    if (req.method() === 'DELETE' && path.endsWith('/attachments/att-1')) {
+      deletedId = 'att-1'
+      stored = []
+      return route.fulfill({ status: 204, body: '' })
+    }
+    return route.continue()
+  })
+
+  await page.getByTestId('project-detail-attachment-input').setInputFiles({
+    name: 'diagram.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('fake-png-123'),
+  })
+
+  const tile = page.getByTestId('project-detail-attachment-att-1')
+  await expect(tile).toBeVisible()
+  await expect(tile).toContainText('diagram.png')
+  await expect(tile.getByRole('link', { name: 'Download' })).toHaveAttribute('href', 'https://storage.example.test/download/att-1')
+  expect(presignedPayload).toEqual({ fileName: 'diagram.png', contentType: 'image/png', sizeBytes: 12 })
+  expect(putContentType).toBe('image/png')
+  expect(completedId).toBe('att-1')
+
+  await tile.hover()
+  await tile.getByRole('button', { name: 'Remove attachment' }).click()
+  await expect(tile).toHaveCount(0)
+  expect(deletedId).toBe('att-1')
+})

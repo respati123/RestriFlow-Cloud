@@ -211,7 +211,7 @@ export function EpicContextRail({
                         {t(`projects.docOwner.${EPIC_DOCUMENT_OWNER[step.kind]}`)}
                         {doc ? ` · v${doc.version}` : blocked ? ` · ${t('projects.waitingUpstream')}` : ''}
                       </ProjectText>
-                      {doc && doc.status === 'draft' && !blocked && canAuthor && (
+                      {doc && doc.status === 'draft' && !blocked && canAuthor && !(step.kind === 'spec' && ep.unsavedSpec) && (
                         <Button
                           size="sm"
                           variant="outline"

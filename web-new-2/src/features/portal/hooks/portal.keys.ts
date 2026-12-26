@@ -27,10 +27,14 @@ export const portalKeys = {
   issueCriteria: (id: string, projectId: string, issueId: string) =>
     ['portal', id, 'projects', projectId, 'issue-criteria', issueId] as const,
   issueLinks: (id: string, projectId: string, issueId: string) => ['portal', id, 'projects', projectId, 'links', issueId] as const,
+  issueAttachments: (id: string, projectId: string, issueId: string) =>
+    ['portal', id, 'projects', projectId, 'attachments', issueId] as const,
   ticketFlows: (id: string, projectId: string, issueId: string) => ['portal', id, 'projects', projectId, 'ticket-flows', issueId] as const,
   issueChecklist: (id: string, projectId: string, issueId: string) => ['portal', id, 'projects', projectId, 'checklist', issueId] as const,
   epicDocuments: (id: string, projectId: string, epicId: string) =>
     ['portal', id, 'projects', projectId, 'epic-documents', epicId] as const,
+  unsavedSpecs: ['unsaved-spec'] as const,
+  unsavedSpec: (epicId: string) => ['unsaved-spec', epicId] as const,
   epicCriteria: (id: string, projectId: string, epicId: string) => ['portal', id, 'projects', projectId, 'epic-criteria', epicId] as const,
   epicUiDesigns: (id: string, projectId: string, epicId: string) =>
     ['portal', id, 'projects', projectId, 'epic-ui-designs', epicId] as const,

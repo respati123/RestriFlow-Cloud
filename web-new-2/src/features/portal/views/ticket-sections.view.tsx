@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, Link2, ListTodo, Plus, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar } from '@/components/ui/avatar'
@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FieldDescription, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { ProgressRing } from '@/components/ui/issue-indicators'
+import { IssueTypeIcon, ProgressRing } from '@/components/ui/issue-indicators'
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { statusTone, toneChip } from '@/components/ui/tone'
 import type { ProjectsViewModel } from '../hooks/use-projects.viewmodel'
@@ -34,19 +34,6 @@ function Trigger({ children, className }: { children: ReactNode; className?: str
         {children}
       </Button>
     </CollapsibleTrigger>
-  )
-}
-
-export function PanelCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Collapsible defaultOpen className="rounded-lg border border-border bg-card">
-      <Trigger className="rounded-lg">
-        <ProjectText className={HEADING}>{title}</ProjectText>
-      </Trigger>
-      <CollapsibleContent>
-        <ProjectPane className="px-3 pt-1 pb-3">{children}</ProjectPane>
-      </CollapsibleContent>
-    </Collapsible>
   )
 }
 
@@ -140,20 +127,9 @@ export function DoneSection({ vm, ticket }: { vm: ProjectsViewModel; ticket: Tic
   )
 }
 
-export function SubtasksSection({
-  vm,
-  issue,
-  members,
-  adding,
-  onClose,
-}: {
-  vm: ProjectsViewModel
-  issue: Issue
-  members: MemberOption[]
-  adding: boolean
-  onClose: () => void
-}) {
+export function SubtasksSection({ vm, issue, members }: { vm: ProjectsViewModel; issue: Issue; members: MemberOption[] }) {
   const { t } = useTranslation()
+  const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState('')
   const items = (vm.allIssues.data ?? []).filter((item) => item.type === 'subtask' && item.parentId === issue.id)
   if (items.length === 0 && !vm.canAddSubtask) return null
@@ -167,15 +143,45 @@ export function SubtasksSection({
   return (
     <ProjectStack className="gap-2" data-testid="project-detail-subtasks">
       <ProjectRow className="justify-between gap-2">
-        <ProjectText className={HEADING}>{t('projects.detail.subtasks')}</ProjectText>
-        {items.length > 0 && (
-          <ProjectRow className="gap-1.5">
-            <ProgressRing value={Math.round((done / items.length) * 100)} />
-            <ProjectText className="font-mono text-xs/4 text-muted-foreground">{`${done}/${items.length}`}</ProjectText>
-          </ProjectRow>
+        <ProjectRow className="gap-2">
+          <ListTodo className="size-3.5 text-muted-foreground" />
+          <ProjectText className={HEADING}>{t('projects.detail.subtasks')}</ProjectText>
+          {items.length > 0 && (
+            <ProjectRow className="gap-1.5">
+              <ProgressRing value={Math.round((done / items.length) * 100)} />
+              <ProjectText className="font-mono text-xs/4 text-muted-foreground">{`${done}/${items.length}`}</ProjectText>
+            </ProjectRow>
+          )}
+        </ProjectRow>
+        {vm.canAddSubtask && !adding && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 cursor-pointer gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => setAdding(true)}
+            data-testid="project-detail-add-subtask"
+          >
+            <Plus className="size-3.5" />
+            {t('projects.detail.addSubtask')}
+          </Button>
         )}
       </ProjectRow>
-      {items.length === 0 && !adding && <FieldDescription>{t('projects.detail.subtasksEmpty')}</FieldDescription>}
+      {items.length === 0 &&
+        !adding &&
+        (vm.canAddSubtask ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-9 w-full cursor-pointer justify-start gap-2 rounded-lg border border-dashed border-border px-3 text-xs font-normal text-muted-foreground hover:border-ring/50 hover:bg-card hover:text-foreground"
+            onClick={() => setAdding(true)}
+          >
+            <Plus className="size-3.5" />
+            {t('projects.detail.subtasksEmpty')}
+          </Button>
+        ) : (
+          <FieldDescription>{t('projects.detail.subtasksEmpty')}</FieldDescription>
+        ))}
       {items.length > 0 && (
         <ProjectStack className={LIST}>
           {items.map((item) => {
@@ -202,7 +208,7 @@ export function SubtasksSection({
         </ProjectStack>
       )}
       {adding && (
-        <ProjectRow className="gap-2">
+        <ProjectRow className="gap-2 rounded-lg border border-ring/50 bg-card p-1.5">
           <Input
             autoFocus
             value={draft}
@@ -211,16 +217,19 @@ export function SubtasksSection({
               if (event.key === 'Enter') {
                 event.preventDefault()
                 submit()
+              } else if (event.key === 'Escape') {
+                setAdding(false)
               }
             }}
             placeholder={t('projects.detail.subtaskPlaceholder')}
             aria-label={t('projects.detail.addSubtask')}
+            className="h-7 border-0 bg-transparent px-2 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
             data-testid="project-detail-subtask-input"
           />
-          <Button size="sm" className="cursor-pointer" disabled={!draft.trim() || vm.addSubtask.isPending} onClick={submit}>
+          <Button size="sm" className="h-7 cursor-pointer text-xs" disabled={!draft.trim() || vm.addSubtask.isPending} onClick={submit}>
             {t('projects.detail.add')}
           </Button>
-          <Button size="sm" variant="ghost" className="cursor-pointer" onClick={onClose}>
+          <Button size="sm" variant="ghost" className="h-7 cursor-pointer px-2 text-xs" onClick={() => setAdding(false)}>
             {t('common.cancel')}
           </Button>
         </ProjectRow>
@@ -252,21 +261,12 @@ function RelatedLink({ onClick, children }: { onClick: () => void; children: Rea
   )
 }
 
+const LINKABLE_TYPES = ['task', 'subtask', 'bug'] as const
+
 // Everything the work depends on or touches, in one list.
-export function RelatedSection({
-  vm,
-  issue,
-  parentEpic,
-  adding,
-  onClose,
-}: {
-  vm: ProjectsViewModel
-  issue: Issue
-  parentEpic: Issue | null
-  adding: boolean
-  onClose: () => void
-}) {
+export function RelatedSection({ vm, issue, parentEpic }: { vm: ProjectsViewModel; issue: Issue; parentEpic: Issue | null }) {
   const { t } = useTranslation()
+  const [adding, setAdding] = useState(false)
   const [target, setTarget] = useState('')
   const [kind, setKind] = useState<LinkKind>('relates')
   const contract = parentEpic ? vm.parentEpicDocuments.data?.documents.find((item) => item.kind === 'contract') : undefined
@@ -276,16 +276,24 @@ export function RelatedSection({
   const rows = (contract ? 1 : 0) + designs.length + flows.length + links.length
   if (rows === 0 && !vm.canLinkSelected) return null
 
+  const candidates = (vm.allIssues.data ?? []).filter(
+    (item) =>
+      item.id !== issue.id &&
+      (item.type === 'task' || item.type === 'subtask' || item.type === 'bug') &&
+      !(kind === 'blocks' && item.type === 'task' && !vm.isPm) &&
+      !links.some((link) => link.issueId === item.id && link.kind === kind && link.direction === 'out'),
+  )
+  const selectedTarget = candidates.some((item) => item.id === target) ? target : ''
+
   const close = () => vm.setSelectedIssueId(null)
   const submit = () => {
-    const toId = target.trim()
-    if (!toId || vm.addIssueLink.isPending) return
+    if (!selectedTarget || vm.addIssueLink.isPending) return
     vm.addIssueLink.mutate(
-      { ref: issue.id, toId, kind },
+      { ref: issue.id, toId: selectedTarget, kind },
       {
         onSuccess: () => {
           setTarget('')
-          onClose()
+          setAdding(false)
         },
       },
     )
@@ -296,7 +304,30 @@ export function RelatedSection({
 
   return (
     <ProjectStack className="gap-2" data-testid="project-detail-related">
-      <ProjectText className={HEADING}>{t('projects.detail.related')}</ProjectText>
+      <ProjectRow className="justify-between gap-2">
+        <ProjectRow className="gap-2">
+          <Link2 className="size-3.5 text-muted-foreground" />
+          <ProjectText className={HEADING}>{t('projects.detail.related')}</ProjectText>
+          {rows > 0 && (
+            <Badge variant="secondary" className="font-mono text-xs font-normal">
+              {rows}
+            </Badge>
+          )}
+        </ProjectRow>
+        {vm.canLinkSelected && !adding && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 cursor-pointer gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => setAdding(true)}
+            data-testid="project-detail-add-link"
+          >
+            <Plus className="size-3.5" />
+            {t('projects.detail.addLink')}
+          </Button>
+        )}
+      </ProjectRow>
       {rows === 0 && !adding && <FieldDescription>{t('projects.detail.relatedEmpty')}</FieldDescription>}
       {rows > 0 && (
         <ProjectStack className={LIST}>
@@ -360,7 +391,7 @@ export function RelatedSection({
         </ProjectStack>
       )}
       {adding && (
-        <ProjectRow className="flex-wrap gap-2">
+        <ProjectRow className="flex-wrap gap-2 rounded-lg border border-ring/50 bg-card p-2">
           <Select value={kind} onValueChange={(value) => setKind(value as LinkKind)}>
             <SelectTrigger className="w-36" aria-label={t('projects.detail.relationLabel')} data-testid="project-detail-link-kind">
               <SelectValue />
@@ -370,31 +401,49 @@ export function RelatedSection({
               <SelectItem value="blocks">{t('projects.detail.relation.blocks_out')}</SelectItem>
             </SelectContent>
           </Select>
-          <Input
-            autoFocus
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                submit()
-              }
-            }}
-            placeholder={t('projects.detail.linkPlaceholder')}
-            aria-label={t('projects.detail.linkTarget')}
-            className="min-w-0 basis-full sm:flex-1 sm:basis-0"
-            data-testid="project-detail-link-input"
-          />
+          <Select value={selectedTarget} onValueChange={setTarget} disabled={candidates.length === 0}>
+            <SelectTrigger
+              aria-label={t('projects.detail.linkTarget')}
+              className="min-w-0 basis-full sm:flex-1 sm:basis-0"
+              data-testid="project-detail-link-input"
+            >
+              <SelectValue
+                placeholder={candidates.length === 0 ? t('projects.detail.noLinkCandidates') : t('projects.detail.linkPlaceholder')}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {LINKABLE_TYPES.map((type) => {
+                const items = candidates.filter((item) => item.type === type)
+                if (items.length === 0) return null
+                return (
+                  <SelectGroup key={type}>
+                    <SelectLabel>{t(`projects.type.${type}`)}</SelectLabel>
+                    {items.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        <ProjectRow className="min-w-0 gap-2">
+                          <IssueTypeIcon type={item.type} />
+                          <ProjectText className="shrink-0 font-mono text-xs text-muted-foreground">
+                            {item.ticketCode ?? item.key}
+                          </ProjectText>
+                          <ProjectText className="truncate">{item.title}</ProjectText>
+                        </ProjectRow>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )
+              })}
+            </SelectContent>
+          </Select>
           <Button
             size="sm"
             className="cursor-pointer"
-            disabled={!target.trim() || vm.addIssueLink.isPending}
+            disabled={!selectedTarget || vm.addIssueLink.isPending}
             onClick={submit}
             data-testid="project-detail-link-save"
           >
             {t('projects.detail.add')}
           </Button>
-          <Button size="sm" variant="ghost" className="cursor-pointer" onClick={onClose}>
+          <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => setAdding(false)}>
             {t('common.cancel')}
           </Button>
         </ProjectRow>

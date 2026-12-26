@@ -1,4 +1,4 @@
-const identifierParents = new Set(['workspaces', 'members', 'invites', 'history', 'restore', 'projects', 'issues', 'sprints', 'checklist', 'links', 'items'])
+const identifierParents = new Set(['workspaces', 'members', 'invites', 'history', 'restore', 'projects', 'issues', 'sprints', 'checklist', 'links', 'attachments', 'items'])
 
 // Ids are UUIDs, hashes, or issue keys, so a segment with a digit is one. Fixed route words have none.
 export function routeLabel(path: string): string {

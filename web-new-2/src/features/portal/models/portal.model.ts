@@ -566,6 +566,27 @@ export interface IssueLink {
   issueTitle: string
 }
 
+export interface IssueAttachment {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedBy: string | null
+  createdAt: string
+  downloadUrl: string
+}
+
+export interface IssueAttachmentsResponse {
+  enabled: boolean
+  attachments: IssueAttachment[]
+}
+
+export interface PresignAttachmentResponse {
+  attachment: { id: string; fileName: string; contentType: string; sizeBytes: number; status: 'pending' }
+  uploadUrl: string
+  headers: Record<string, string>
+}
+
 export interface TicketFlow {
   id: string
   name: string
@@ -770,6 +791,7 @@ export interface IssueActivityEvent {
     numbers?: number[]
     kind?: string
     to?: string
+    fileName?: string
   }
   createdAt: string
   actor: { id: string; email: string | null; name: string | null }

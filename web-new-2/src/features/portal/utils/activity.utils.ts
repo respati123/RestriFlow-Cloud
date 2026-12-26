@@ -135,6 +135,10 @@ export function describeActivity(event: IssueActivityEvent, look: ActivityLookup
       return [{ key: 'projects.activity.checklistAdded' }]
     case 'issue.link_added':
       return [{ key: 'projects.activity.linkAdded', values: { to: text(details.to) } }]
+    case 'issue.attachment_added':
+      return [{ key: 'projects.activity.attachmentAdded', values: { fileName: text(details.fileName) } }]
+    case 'issue.attachment_deleted':
+      return [{ key: 'projects.activity.attachmentDeleted', values: { fileName: text(details.fileName) } }]
     case 'issue.ranked':
       return [{ key: 'projects.activity.ranked' }]
     case 'issue.source_reviewed':

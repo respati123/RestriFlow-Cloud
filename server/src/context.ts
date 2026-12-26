@@ -1,6 +1,7 @@
 import type { SQL } from 'bun'
 import type { AppConfig } from '@/config'
 import type { Logger } from '@/lib/logger'
+import { createS3ObjectStorage, type ObjectStorage } from '@/lib/object-storage'
 import { RateLimiter } from '@/middleware/rate-limit'
 import { createOidcKeys, type OidcKeys } from '@/services/oidc-keys'
 import { createAppsClient, type AppsClient } from '@/services/apps-client'
@@ -17,10 +18,12 @@ export interface AppContext {
   desktopLoginCodes: Map<string, { userId: string; expiresAt: number }>
   oidcKeys: OidcKeys | null
   apps: AppsClient
+  storage: ObjectStorage | null
 }
 
-export function createAppContext(parts: Pick<AppContext, 'db' | 'config' | 'logger'>): AppContext {
+export function createAppContext(parts: Pick<AppContext, 'db' | 'config' | 'logger'> & { storage?: ObjectStorage | null }): AppContext {
   const oidcKeys = parts.config.oidc ? createOidcKeys(parts.config.oidc) : null
+  const storage = parts.storage !== undefined ? parts.storage : parts.config.storage ? createS3ObjectStorage(parts.config.storage) : null
   return {
     ...parts,
     limiter: new RateLimiter(),
@@ -29,5 +32,6 @@ export function createAppContext(parts: Pick<AppContext, 'db' | 'config' | 'logg
     desktopLoginCodes: new Map(),
     oidcKeys,
     apps: createAppsClient({ apps: parts.config.apps, keys: oidcKeys, portalUrl: parts.config.publicWebUrl.replace(/\/+$/, '') }),
+    storage,
   }
 }

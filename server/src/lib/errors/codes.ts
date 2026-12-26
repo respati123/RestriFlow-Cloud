@@ -146,6 +146,11 @@ export const errorDefinitions = {
   BRANCH_CONFLICTS_UNRESOLVED: { status: 409 },
   BRANCH_MERGE_INVALID: { status: 409 },
   API_REQUEST_NOT_FOUND: { status: 404 },
+  ATTACHMENT_STORAGE_NOT_CONFIGURED: { status: 503 },
+  ATTACHMENT_NOT_FOUND: { status: 404 },
+  ATTACHMENT_INPUT_INVALID: { status: 400 },
+  ATTACHMENT_UPLOAD_INCOMPLETE: { status: 409 },
+  ATTACHMENT_LIMIT_REACHED: { status: 409 },
   INTERNAL_ERROR: { status: 500 },
 } satisfies Record<string, { status: number }>
 

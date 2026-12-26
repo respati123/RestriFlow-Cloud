@@ -6,6 +6,7 @@ import { bodyOf } from '@/lib/http-body'
 import { decodeCursor, readLimit } from '@/lib/pagination'
 import { parseInput } from '@/lib/parse-input'
 import {
+  attachmentPresignBody,
   checklistAddBody,
   checklistDoneBody,
   criterionBody,
@@ -28,6 +29,7 @@ import {
   updateIssueBody,
 } from '@/models/issue-input'
 import type { AuthUser } from '@/models/workspace'
+import { completeAttachment, deleteAttachment, listAttachments, presignAttachment } from '@/services/issue-attachments'
 import { publishIssue, rankIssue, readBacklog } from '@/services/issue-backlog'
 import {
   addChecklistItem,
@@ -158,6 +160,26 @@ export async function handleIssueRoutes(
     const actor = { userId: user.id }
     if (method === 'GET') return ok({ criteria: await listCriteriaOfIssue(ctx.db, scope, actor, delivered[2]) })
     if (method === 'PUT') return ok({ criteria: await setIssueCriteria(ctx.db, scope, actor, delivered[2], (await bodyAs(request, issueCriteriaBody)).numbers) })
+    throw new AppError('ROUTE_NOT_FOUND')
+  }
+
+  const attachments = action.match(/^projects\/([\w-]+)\/issues\/([\w-]+)\/attachments(?:\/(presign|[\w-]+)(?:\/(complete))?)?$/)
+  if (attachments) {
+    const scope = { workspaceId, projectId: attachments[1] }
+    const actor = { userId: user.id }
+    const [, , ref, part, step] = attachments
+    if (!part && method === 'GET') return ok(await listAttachments(ctx.db, ctx.storage, scope, actor, ref))
+    if (part === 'presign' && !step && method === 'POST') {
+      const body = await parseInput(attachmentPresignBody, await bodyOf(request), 'ATTACHMENT_INPUT_INVALID')
+      return created(await presignAttachment(ctx.db, ctx.storage, scope, actor, ref, body))
+    }
+    if (part && part !== 'presign' && step === 'complete' && method === 'POST') {
+      return ok({ attachment: await completeAttachment(ctx.db, ctx.storage, scope, actor, ref, part) })
+    }
+    if (part && part !== 'presign' && !step && method === 'DELETE') {
+      await deleteAttachment(ctx.db, ctx.storage, scope, actor, ref, part)
+      return noContent()
+    }
     throw new AppError('ROUTE_NOT_FOUND')
   }
 

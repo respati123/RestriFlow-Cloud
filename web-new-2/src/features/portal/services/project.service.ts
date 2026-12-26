@@ -20,12 +20,15 @@ import type {
   EpicUiDesigns,
   Issue,
   IssueActivityEvent,
+  IssueAttachment,
+  IssueAttachmentsResponse,
   IssueLink,
   IssueType,
   KanbanFlowMetrics,
   LinkKind,
   Page,
   PlanningComment,
+  PresignAttachmentResponse,
   ProductFlow,
   ProductFlowSummary,
   Project,
@@ -277,6 +280,38 @@ export const projectService = {
 
   removeIssueLink: (workspaceId: string, projectId: string, ref: string, linkId: string) =>
     request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/links/${encodeURIComponent(linkId)}`, 'DELETE'),
+
+  issueAttachments: async (workspaceId: string, projectId: string, ref: string) =>
+    data<IssueAttachmentsResponse>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/attachments`)),
+
+  presignAttachment: async (
+    workspaceId: string,
+    projectId: string,
+    ref: string,
+    input: { fileName: string; contentType?: string; sizeBytes: number },
+  ) =>
+    data<PresignAttachmentResponse>(
+      await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/attachments/presign`, 'POST', input),
+    ),
+
+  uploadAttachmentFile: async (uploadUrl: string, file: File, headers: Record<string, string>) => {
+    const response = await fetch(uploadUrl, { method: 'PUT', headers, body: file })
+    if (!response.ok) throw new Error(`Upload failed (${response.status})`)
+  },
+
+  completeAttachment: async (workspaceId: string, projectId: string, ref: string, attachmentId: string) =>
+    data<{ attachment: IssueAttachment }>(
+      await request(
+        `${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/attachments/${encodeURIComponent(attachmentId)}/complete`,
+        'POST',
+      ),
+    ).attachment,
+
+  deleteAttachment: (workspaceId: string, projectId: string, ref: string, attachmentId: string) =>
+    request(
+      `${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/attachments/${encodeURIComponent(attachmentId)}`,
+      'DELETE',
+    ),
 
   ticketFlows: async (workspaceId: string, projectId: string, ref: string) =>
     data<{ flows: TicketFlow[] }>(await request(`${projectBase(workspaceId, projectId)}/issues/${encodeURIComponent(ref)}/flows`)).flows,

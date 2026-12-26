@@ -26,6 +26,14 @@ export function splitFrontmatter(text: string): { meta: Array<[string, string]>;
   return { meta, body: lines.slice(end + 1).join('\n') }
 }
 
+// The addresses a person may link to or show an image from.
+export const SAFE_URL = /^(?:https?:\/\/|mailto:|\/(?!\/))/i
+
+// Plain text that was written as Markdown, as an agent or another editor hands it over.
+export function looksLikeMarkdown(text: string): boolean {
+  return /^(?:#{1,6}\s|\s*[-*+]\s|\s*\d+\.\s|>\s|```|\|.+\|)/m.test(text) || /\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\)/.test(text)
+}
+
 const SAFE_HREF = /^(?:https?:\/\/|\/)/i
 const INLINE_TOKEN = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\n]+\)|(?<!\*)\*[^*]+\*(?!\*))/
 

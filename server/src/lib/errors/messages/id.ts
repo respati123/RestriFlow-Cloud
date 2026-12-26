@@ -149,5 +149,10 @@ export const id = {
   BRANCH_CONFLICTS_UNRESOLVED: 'Ada request yang berubah di branch dan di main. Pilih versi branch atau main untuk tiap request, lalu merge.',
   BRANCH_MERGE_INVALID: 'Branch ini belum bisa di-merge ke main. Main menghapus folder yang di-tambahi request oleh branch ini.',
   API_REQUEST_NOT_FOUND: 'Request tidak ditemukan di dokumentasi API. Cari id-nya dengan api_requests_search.',
+  ATTACHMENT_STORAGE_NOT_CONFIGURED: 'Penyimpanan file lampiran belum dikonfigurasi di server ini.',
+  ATTACHMENT_NOT_FOUND: 'Lampiran tidak ditemukan.',
+  ATTACHMENT_INPUT_INVALID: 'Nama, tipe, atau ukuran lampiran tidak valid. Ukuran maksimal file adalah 25 MB.',
+  ATTACHMENT_UPLOAD_INCOMPLETE: 'File belum ditemukan di penyimpanan. Unggah file terlebih dahulu lalu coba lagi.',
+  ATTACHMENT_LIMIT_REACHED: 'Jumlah lampiran pada issue ini sudah mencapai batas. Hapus salah satu dulu.',
   INTERNAL_ERROR: 'Terjadi kesalahan. Coba lagi.',
 } satisfies Record<ErrorCode, MessageEntry>
