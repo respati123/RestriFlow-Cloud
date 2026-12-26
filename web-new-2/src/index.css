@@ -351,3 +351,132 @@
     translate: 0 12px;
   }
 }
+
+/* Text written in the rich text editor. It looks the same while it is written and when it is read. */
+.rich-text .tiptap {
+  outline: none;
+  overflow-wrap: anywhere;
+  @apply text-sm/6 text-foreground;
+
+  > * + * {
+    @apply mt-3;
+  }
+
+  h1,
+  h2 {
+    @apply text-base/6 font-medium;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply text-sm/6 font-medium;
+  }
+
+  > * + :is(h1, h2, h3, h4, h5, h6) {
+    @apply mt-6;
+  }
+
+  strong {
+    @apply font-medium;
+  }
+
+  a {
+    @apply text-primary underline underline-offset-4;
+  }
+
+  ul,
+  ol {
+    @apply flex flex-col gap-1 pl-5;
+  }
+
+  ul {
+    @apply list-disc;
+  }
+
+  ol {
+    @apply list-decimal;
+  }
+
+  li > * + * {
+    @apply mt-1;
+  }
+
+  ul[data-type="taskList"] {
+    @apply list-none pl-0;
+  }
+
+  ul[data-type="taskList"] li {
+    @apply flex items-start gap-2;
+  }
+
+  ul[data-type="taskList"] li > label {
+    @apply mt-1 flex size-4 shrink-0;
+  }
+
+  ul[data-type="taskList"] li > div {
+    @apply mt-0 min-w-0 flex-1;
+  }
+
+  input[type="checkbox"] {
+    @apply size-4 accent-primary;
+  }
+
+  blockquote {
+    @apply rounded-md bg-muted px-3 py-2 text-muted-foreground;
+  }
+
+  code {
+    @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-xs/4;
+  }
+
+  pre {
+    @apply overflow-x-auto rounded-md border border-border bg-muted p-3;
+  }
+
+  pre code {
+    @apply bg-transparent p-0 text-xs/5;
+  }
+
+  hr {
+    @apply border-border;
+  }
+
+  img {
+    @apply inline-block h-auto max-w-full rounded-md;
+  }
+
+  .tableWrapper {
+    @apply overflow-x-auto;
+  }
+
+  table {
+    @apply w-full border-collapse;
+  }
+
+  th,
+  td {
+    @apply relative min-w-24 border border-border px-3 py-2 text-left align-top;
+  }
+
+  th {
+    @apply font-medium;
+  }
+
+  .selectedCell {
+    @apply bg-selected;
+  }
+
+  .is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    @apply text-muted-foreground;
+  }
+}
+
+.rich-text-editable .tiptap {
+  @apply min-h-96 rounded-b-md px-4 py-3 text-base/6 md:text-sm/6;
+}

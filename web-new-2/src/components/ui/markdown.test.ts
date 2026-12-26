@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseInline, parseMarkdown, splitFrontmatter } from './markdown'
+import { looksLikeMarkdown, parseInline, parseMarkdown, SAFE_URL, splitFrontmatter } from './markdown'
 
 describe('frontmatter', () => {
   test('splits key value lines from the body', () => {
@@ -85,5 +85,27 @@ describe('blocks', () => {
   test('always finishes on a long mixed document', () => {
     const text = Array.from({ length: 200 }, (_, index) => `line ${index}\n- item\n# head\n\`\`\`\ncode\n\`\`\``).join('\n')
     expect(parseMarkdown(text).length).toBeGreaterThan(0)
+  })
+})
+
+describe('text handed to the editor', () => {
+  test('tells Markdown from ordinary text', () => {
+    for (const text of [
+      '## Goals\ntext',
+      'intro\n- one\n- two',
+      '1. first',
+      '> quote',
+      '| A | B |\n|---|---|',
+      '**bold** word',
+      '[a](https://x.test)',
+    ])
+      expect(looksLikeMarkdown(text), text).toBe(true)
+    for (const text of ['plain words', 'snake_case and 2*3*4', '#tag', 'a - b', 'R&D <id>'])
+      expect(looksLikeMarkdown(text), text).toBe(false)
+  })
+
+  test('accepts web, mail and in-app addresses only', () => {
+    for (const url of ['https://x.test', 'http://x.test', 'mailto:a@x.test', '/w/ws']) expect(SAFE_URL.test(url), url).toBe(true)
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', '//x.test', 'x.test', '']) expect(SAFE_URL.test(url), url).toBe(false)
   })
 })

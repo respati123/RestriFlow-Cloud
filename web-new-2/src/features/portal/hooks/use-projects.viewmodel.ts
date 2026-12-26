@@ -630,24 +630,28 @@ export function useProjectsViewModel(input: {
     selectedTicket,
     selectedIssueCriteria,
     selectedIssueLinks,
+    selectedIssueAttachments,
     selectedTicketFlows,
     parentEpicDocuments,
     parentEpicUiDesigns,
     addIssueLink,
     removeIssueLink,
+    uploadAttachment,
+    deleteAttachment,
   } = useOpenIssueViewModel({ workspaceId, projectId, enabled: projectEnabled, selectedIssueId, selectedIssue, epicList })
 
   // The server's rules for who works on an issue, so the panel only offers what it will accept.
   const isMine = !!currentUserId && selectedIssue?.assigneeId === currentUserId
   const inRole = !!selectedIssue?.role && (myDisciplines as string[]).includes(selectedIssue.role)
-  const canLinkSelected =
+  const canWorkSelected =
     !isViewer &&
     !!selectedIssue &&
-    selectedIssue.type !== 'epic' &&
     (isApprover ||
       isMine ||
       (selectedIssue.type === 'subtask' && inRole) ||
       (selectedIssue.type === 'bug' && selectedIssue.createdBy === currentUserId))
+  const canLinkSelected = canWorkSelected && selectedIssue?.type !== 'epic'
+  const canManageAttachments = canEdit && !!selectedIssue
   const canAddSubtask =
     !isViewer && ((selectedIssue?.type === 'task' && (isApprover || isMine || inRole)) || (selectedIssue?.type === 'bug' && isTechLead))
 
@@ -776,14 +780,18 @@ export function useProjectsViewModel(input: {
     canEdit,
     selectedIssueCriteria,
     selectedIssueLinks,
+    selectedIssueAttachments,
     selectedTicketFlows,
     parentEpicDocuments,
     parentEpicUiDesigns,
     canLinkSelected,
+    canManageAttachments,
     canAddSubtask,
     addSubtask,
     addIssueLink,
     removeIssueLink,
+    uploadAttachment,
+    deleteAttachment,
     isOwner,
     isPm,
     isTechLead,

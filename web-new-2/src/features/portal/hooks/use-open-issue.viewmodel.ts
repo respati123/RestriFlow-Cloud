@@ -82,6 +82,13 @@ export function useOpenIssueViewModel(input: {
     staleTime: 10000,
   })
 
+  const selectedIssueAttachments = useQuery({
+    queryKey: portalKeys.issueAttachments(workspaceId, projectId, openIssueId),
+    queryFn: () => projectService.issueAttachments(workspaceId, projectId, openIssueId),
+    enabled: enabled && !!selectedIssue,
+    staleTime: 10000,
+  })
+
   const selectedTicketFlows = useQuery({
     queryKey: portalKeys.ticketFlows(workspaceId, projectId, openIssueId),
     queryFn: () => projectService.ticketFlows(workspaceId, projectId, openIssueId),
@@ -114,6 +121,39 @@ export function useOpenIssueViewModel(input: {
     onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: portalKeys.issueLinks(workspaceId, projectId, variables.ref) }),
   })
 
+  const uploadAttachment = useMutation({
+    mutationFn: async ({ ref, file }: { ref: string; file: File }) => {
+      const contentType = file.type || 'application/octet-stream'
+      const presigned = await projectService.presignAttachment(workspaceId, projectId, ref, {
+        fileName: file.name,
+        contentType,
+        sizeBytes: file.size,
+      })
+      try {
+        await projectService.uploadAttachmentFile(presigned.uploadUrl, file, presigned.headers)
+      } catch (error) {
+        await projectService.deleteAttachment(workspaceId, projectId, ref, presigned.attachment.id).catch(() => undefined)
+        throw error
+      }
+      return projectService.completeAttachment(workspaceId, projectId, ref, presigned.attachment.id)
+    },
+    onSuccess: (_data, variables) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: portalKeys.issueAttachments(workspaceId, projectId, variables.ref) }),
+        client.invalidateQueries({ queryKey: portalKeys.issueActivity(workspaceId, projectId, variables.ref) }),
+      ]),
+  })
+
+  const deleteAttachment = useMutation({
+    mutationFn: ({ ref, attachmentId }: { ref: string; attachmentId: string }) =>
+      projectService.deleteAttachment(workspaceId, projectId, ref, attachmentId),
+    onSuccess: (_data, variables) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: portalKeys.issueAttachments(workspaceId, projectId, variables.ref) }),
+        client.invalidateQueries({ queryKey: portalKeys.issueActivity(workspaceId, projectId, variables.ref) }),
+      ]),
+  })
+
   return {
     selectedCommentKind,
     selectedIssueActivity,
@@ -123,10 +163,13 @@ export function useOpenIssueViewModel(input: {
     selectedTicket,
     selectedIssueCriteria,
     selectedIssueLinks,
+    selectedIssueAttachments,
     selectedTicketFlows,
     parentEpicDocuments,
     parentEpicUiDesigns,
     addIssueLink,
     removeIssueLink,
+    uploadAttachment,
+    deleteAttachment,
   }
 }

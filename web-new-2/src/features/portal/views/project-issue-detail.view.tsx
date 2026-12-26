@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { Download, Paperclip, Plus, Trash2 } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, FileCode2, ListChecks, Paperclip, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -15,6 +16,7 @@ import { IssueTypeIcon, PriorityIcon, ProgressRing, StatusIcon } from '@/compone
 import { ProjectPane, ProjectRow, ProjectStack, ProjectText } from '@/components/ui/project-layout'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { issueTypeTone, priorityTone, roleTone, statusTone, type Tone, toneChip, toneText } from '@/components/ui/tone'
@@ -27,7 +29,7 @@ import { formatRelativeTime } from '../utils/comments.utils'
 import { ReadinessBadge } from './epic-tickets.view'
 import { IssueActivityView } from './issue-activity.view'
 import { IssueCommentsSection } from './issue-comments.view'
-import { DoneSection, PanelCard, RelatedSection, SubtasksSection } from './ticket-sections.view'
+import { DoneSection, RelatedSection, SubtasksSection } from './ticket-sections.view'
 
 const PRIORITIES: IssuePriority[] = ['urgent', 'high', 'medium', 'low']
 
@@ -246,84 +248,100 @@ function TicketPlanSection({ ticket, vm }: { ticket: Ticket; vm: ProjectsViewMod
   )
 }
 
-function AttachmentsSection({ canEdit }: { canEdit: boolean }) {
+function AttachmentsSection({ vm, issueId, canManage }: { vm: ProjectsViewModel; issueId: string; canManage: boolean }) {
   const { t } = useTranslation()
   const pickerRef = useRef<HTMLInputElement>(null)
-  const [files, setFiles] = useState<Array<{ id: string; name: string; size: number }>>([])
-  const addFiles = (list: FileList | null) => {
-    if (!list) return
-    const picked = Array.from(list).map((file) => ({
-      id: `${file.name}-${file.size}-${file.lastModified}`,
-      name: file.name,
-      size: file.size,
-    }))
-    setFiles((current) => [...current, ...picked.filter((file) => !current.some((item) => item.id === file.id))])
+  const [uploading, setUploading] = useState<Array<{ key: string; name: string; size: number }>>([])
+  const query = vm.selectedIssueAttachments
+  const attachments = query.data?.attachments ?? []
+  const enabled = query.data?.enabled ?? true
+  const totalCount = attachments.length + uploading.length
+
+  const uploadFiles = (list: FileList | null) => {
+    if (!list || list.length === 0) return
+    const picked = Array.from(list)
+    for (const file of picked) {
+      const key = `${file.name}-${file.size}-${file.lastModified}-${crypto.randomUUID()}`
+      setUploading((current) => [...current, { key, name: file.name, size: file.size }])
+      void vm.uploadAttachment
+        .mutateAsync({ ref: issueId, file })
+        .catch(() => undefined)
+        .finally(() => {
+          setUploading((current) => current.filter((item) => item.key !== key))
+        })
+    }
   }
+
+  const error = query.error ?? vm.uploadAttachment.error ?? vm.deleteAttachment.error
+
   return (
     <ProjectStack className="gap-2.5" data-testid="project-detail-attachments">
       <ProjectRow className="justify-between gap-2">
         <ProjectRow className="gap-2 text-sm/5 font-medium text-foreground">
           <Paperclip className="size-4 text-muted-foreground" />
-          <ProjectText>{t('projects.detail.attachments', { count: files.length })}</ProjectText>
+          <ProjectText>{t('projects.detail.attachments', { count: totalCount })}</ProjectText>
         </ProjectRow>
-        <ProjectRow className="gap-1.5">
-          {files.length > 0 && (
+        {canManage && (
+          <ProjectRow className="gap-1.5">
             <Button
+              type="button"
               variant="ghost"
               size="sm"
-              className="h-7 cursor-pointer gap-1.5 text-xs text-muted-foreground"
-              disabled
-              title={t('projects.detail.attachmentsSoon')}
+              disabled={!enabled}
+              title={enabled ? undefined : t('projects.detail.attachmentsUnavailable')}
+              className="h-7 cursor-pointer gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => pickerRef.current?.click()}
+              aria-label={t('projects.detail.addAttachment')}
+              data-testid="project-detail-add-attachment"
             >
-              <Download className="size-3.5" />
-              {t('projects.detail.downloadAll')}
+              <Plus className="size-3.5" />
+              {t('projects.detail.addAttachment')}
             </Button>
-          )}
-          {canEdit && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 cursor-pointer gap-1 text-xs"
-                onClick={() => pickerRef.current?.click()}
-                aria-label={t('projects.detail.addAttachment')}
-                data-testid="project-detail-add-attachment"
-              >
-                <Plus className="size-3.5" />
-                {t('projects.detail.addAttachment')}
-              </Button>
-              <Input
-                ref={pickerRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={(event) => {
-                  addFiles(event.target.files)
-                  event.target.value = ''
-                }}
-              />
-            </>
-          )}
-        </ProjectRow>
+            <Input
+              ref={pickerRef}
+              type="file"
+              multiple
+              className="hidden"
+              data-testid="project-detail-attachment-input"
+              onChange={(event) => {
+                uploadFiles(event.target.files)
+                event.target.value = ''
+              }}
+            />
+          </ProjectRow>
+        )}
       </ProjectRow>
-      {files.length > 0 && (
-        <>
-          <ProjectRow className="flex-wrap gap-2">
-            {files.map((file) => (
+      {!enabled && <FieldDescription className="text-xs/4">{t('projects.detail.attachmentsUnavailable')}</FieldDescription>}
+      {(attachments.length > 0 || uploading.length > 0) && (
+        <ProjectRow className="flex-wrap gap-2">
+          {attachments.map((file) => {
+            const canDelete =
+              canManage && (vm.isApprover || vm.selectedIssue?.assigneeId === vm.currentUserId || file.uploadedBy === vm.currentUserId)
+            return (
               <AttachmentTile
                 key={file.id}
-                name={file.name}
-                size={file.size}
-                meta={<ProjectText className={cn('text-xs', toneText.amber)}>{t('projects.detail.notUploaded')}</ProjectText>}
-                onRemove={() => setFiles((current) => current.filter((item) => item.id !== file.id))}
+                name={file.fileName}
+                size={file.sizeBytes}
+                downloadHref={file.downloadUrl}
+                downloadLabel={t('projects.detail.download')}
+                onRemove={canDelete ? () => vm.deleteAttachment.mutate({ ref: issueId, attachmentId: file.id }) : undefined}
+                removing={vm.deleteAttachment.isPending && vm.deleteAttachment.variables?.attachmentId === file.id}
                 removeLabel={t('projects.detail.removeAttachment')}
+                data-testid={`project-detail-attachment-${file.id}`}
               />
-            ))}
-          </ProjectRow>
-          <FieldDescription className="text-xs/4">{t('projects.detail.attachmentsSoon')}</FieldDescription>
-        </>
+            )
+          })}
+          {uploading.map((file) => (
+            <AttachmentTile
+              key={file.key}
+              name={file.name}
+              size={file.size}
+              meta={<ProjectText className={cn('text-xs', toneText.blue)}>{t('projects.detail.uploading')}</ProjectText>}
+            />
+          ))}
+        </ProjectRow>
       )}
+      {error && <FieldError>{error.message}</FieldError>}
     </ProjectStack>
   )
 }
@@ -337,7 +355,6 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   const currentSprintId = vm.sprints.find((s) => s.issues.some((item) => item.id === issue.id))?.id ?? issue.sprintId ?? null
 
   const [briefCopied, setBriefCopied] = useState(false)
-  const [adding, setAdding] = useState<'subtask' | 'link' | null>(null)
   const [humanNotReadyWarning, setHumanNotReadyWarning] = useState(false)
   const [startDateDraft, setStartDateDraft] = useState<string | null>(null)
   const [dueDateDraft, setDueDateDraft] = useState<string | null>(null)
@@ -439,9 +456,10 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
             </FieldDescription>
           )}
           {ticket.readiness.failing.map((miss) => (
-            <FieldDescription key={miss.item} className="text-xs/4 text-destructive">
-              {`${miss.item}. ${miss.reason}`}
-            </FieldDescription>
+            <ProjectRow key={miss.item} className="gap-1.5 text-xs/4 text-destructive">
+              <AlertCircle className="size-3.5 shrink-0" />
+              <FieldDescription className="text-xs/4 text-destructive">{`${miss.item}. ${miss.reason}`}</FieldDescription>
+            </ProjectRow>
           ))}
         </ProjectStack>
       )}
@@ -501,44 +519,6 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
             ))}
           </SelectContent>
         </Select>
-      </PropertyRow>
-
-      <PropertyRow label={t('projects.detail.dates')}>
-        <ProjectStack className="w-full min-w-0 gap-1">
-          <Input
-            id="project-detail-start-date"
-            type="date"
-            value={startDate}
-            max={dueDate || undefined}
-            disabled={!canEditContent}
-            aria-label={t('projects.startDateLabel')}
-            onChange={(event) => {
-              setStartDateDraft(event.target.value)
-              saveDates(event.target.value, dueDate)
-            }}
-            className={INLINE_INPUT}
-            data-testid="project-detail-start-date"
-          />
-          <Input
-            id="project-detail-due-date"
-            type="date"
-            value={dueDate}
-            min={startDate || undefined}
-            disabled={!canEditContent}
-            aria-label={t('projects.dueDateLabel')}
-            onChange={(event) => {
-              setDueDateDraft(event.target.value)
-              saveDates(startDate, event.target.value)
-            }}
-            className={INLINE_INPUT}
-            data-testid="project-detail-due-date"
-          />
-          {dateOrderError && (
-            <FieldError className="w-full px-2" data-testid="project-detail-date-error">
-              {t('projects.dateOrderError')}
-            </FieldError>
-          )}
-        </ProjectStack>
       </PropertyRow>
 
       {project?.mode === 'scrum' && issue.type !== 'epic' && (
@@ -661,17 +641,76 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
   )
 
   const sidePanels = (
-    <ProjectStack className="gap-3">
-      <PanelCard title={t('projects.detail.detailsCard')}>{propertiesGrid}</PanelCard>
-      {ticket && (
-        <PanelCard title={t('projects.ticketPlan.title')}>
-          <TicketPlanSection
-            key={`${ticket.issue.id}:${ticket.details.repo}:${ticket.details.codeFollow}:${ticket.details.codeTouch}`}
-            ticket={ticket}
-            vm={vm}
+    <ProjectStack className="gap-4">
+      {propertiesGrid}
+
+      <ProjectStack className="gap-1.5">
+        <ProjectText className="text-xs/4 text-muted-foreground">{t('projects.detail.dates')}</ProjectText>
+        <ProjectPane className="grid grid-cols-2 gap-1.5">
+          <Input
+            id="project-detail-start-date"
+            type="date"
+            value={startDate}
+            max={dueDate || undefined}
+            disabled={!canEditContent}
+            aria-label={t('projects.startDateLabel')}
+            onChange={(event) => {
+              setStartDateDraft(event.target.value)
+              saveDates(event.target.value, dueDate)
+            }}
+            className={cn(INLINE_INPUT, 'h-7 border-border bg-background px-2 text-xs dark:bg-background')}
+            data-testid="project-detail-start-date"
           />
-        </PanelCard>
+          <Input
+            id="project-detail-due-date"
+            type="date"
+            value={dueDate}
+            min={startDate || undefined}
+            disabled={!canEditContent}
+            aria-label={t('projects.dueDateLabel')}
+            onChange={(event) => {
+              setDueDateDraft(event.target.value)
+              saveDates(startDate, event.target.value)
+            }}
+            className={cn(INLINE_INPUT, 'h-7 border-border bg-background px-2 text-xs dark:bg-background')}
+            data-testid="project-detail-due-date"
+          />
+        </ProjectPane>
+        {dateOrderError && (
+          <FieldError className="w-full" data-testid="project-detail-date-error">
+            {t('projects.dateOrderError')}
+          </FieldError>
+        )}
+      </ProjectStack>
+
+      {ticket && (
+        <>
+          <Separator />
+          <Collapsible defaultOpen>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="group h-7 w-full cursor-pointer justify-start gap-1.5 px-0 text-xs font-medium text-foreground hover:bg-transparent"
+              >
+                <ChevronRight className="size-3.5 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-90" />
+                <FileCode2 className="size-3.5 text-muted-foreground" />
+                {t('projects.ticketPlan.title')}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ProjectPane className="pt-2">
+                <TicketPlanSection
+                  key={`${ticket.issue.id}:${ticket.details.repo}:${ticket.details.codeFollow}:${ticket.details.codeTouch}`}
+                  ticket={ticket}
+                  vm={vm}
+                />
+              </ProjectPane>
+            </CollapsibleContent>
+          </Collapsible>
+        </>
       )}
+
       <ProjectText className="text-xs/4 text-muted-foreground">
         {`${t('projects.detail.created', { date: new Date(issue.createdAt).toLocaleDateString(locale) })} · ${t('projects.detail.updated', { when: formatRelativeTime(issue.updatedAt, locale) })}`}
       </ProjectText>
@@ -693,7 +732,7 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
       {isMobile && statusBlock}
 
-      <ProjectStack className="gap-3">
+      <ProjectStack className="gap-2.5">
         <IssueTitleInput
           value={issue.title}
           canEdit={canEditContent}
@@ -701,48 +740,17 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
             vm.updateIssue.mutate({ ref: issue.id, patch: { title: nextTitle } }, { onSettled: clearDraft })
           }
         />
-        <ProjectRow className="flex-wrap gap-2">
-          {vm.canAddSubtask && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="cursor-pointer"
-              onClick={() => setAdding('subtask')}
-              data-testid="project-detail-add-subtask"
-            >
-              {t('projects.detail.addSubtask')}
-            </Button>
-          )}
-          {vm.canLinkSelected && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="cursor-pointer"
-              onClick={() => setAdding('link')}
-              data-testid="project-detail-add-link"
-            >
-              {t('projects.detail.addLink')}
-            </Button>
-          )}
-          {ticket && (
-            <Button size="sm" variant="outline" className="cursor-pointer" onClick={copyAgentBrief} data-testid="project-detail-copy-brief">
-              {briefCopied ? t('common.copied') : t('projects.copyAgentBrief')}
-            </Button>
-          )}
-        </ProjectRow>
+        {ticket?.details.goal && (
+          <ProjectStack className="gap-1.5 border-l-2 border-primary/50 pl-3.5">
+            <ProjectText className="text-sm/6 text-foreground/90">{ticket.details.goal}</ProjectText>
+            {ticket.details.outOfScope && (
+              <ProjectText className="text-xs/5 text-muted-foreground">
+                {`${t('projects.outOfScopeLabel')}: ${ticket.details.outOfScope}`}
+              </ProjectText>
+            )}
+          </ProjectStack>
+        )}
       </ProjectStack>
-
-      {ticket?.details.goal && (
-        <ProjectStack className="gap-1">
-          <ProjectText className="text-sm/5 font-medium text-foreground">{t('projects.goalLabel')}</ProjectText>
-          <ProjectText className="text-sm/6">{ticket.details.goal}</ProjectText>
-          {ticket.details.outOfScope && (
-            <ProjectText className="text-xs/4 text-muted-foreground">
-              {`${t('projects.outOfScopeLabel')}: ${ticket.details.outOfScope}`}
-            </ProjectText>
-          )}
-        </ProjectStack>
-      )}
 
       {(canEditContent || issue.description) && (
         <IssueTextareaField
@@ -771,13 +779,14 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
 
       {issue.type !== 'epic' && <DoneSection vm={vm} ticket={ticket} />}
 
-      {issue.type !== 'epic' && issue.type !== 'subtask' && (
-        <SubtasksSection vm={vm} issue={issue} members={members} adding={adding === 'subtask'} onClose={() => setAdding(null)} />
-      )}
+      {issue.type !== 'epic' && issue.type !== 'subtask' && <SubtasksSection vm={vm} issue={issue} members={members} />}
 
       <ProjectStack className="gap-2.5">
         <ProjectRow className="justify-between gap-2">
-          <ProjectText className="text-sm/5 font-medium text-foreground">{t('projects.checklistTitle')}</ProjectText>
+          <ProjectRow className="gap-2">
+            <ListChecks className="size-3.5 text-muted-foreground" />
+            <ProjectText className="text-sm/5 font-medium text-foreground">{t('projects.checklistTitle')}</ProjectText>
+          </ProjectRow>
           {checklistItems.length > 0 && (
             <ProjectRow className="gap-1.5">
               <ProgressRing value={checklistPercent} />
@@ -816,11 +825,11 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
         {vm.canEdit && <ChecklistAddRow issueId={issue.id} vm={vm} />}
       </ProjectStack>
 
-      {issue.type !== 'epic' && (
-        <RelatedSection vm={vm} issue={issue} parentEpic={parentEpic} adding={adding === 'link'} onClose={() => setAdding(null)} />
-      )}
+      {issue.type !== 'epic' && <RelatedSection vm={vm} issue={issue} parentEpic={parentEpic} />}
 
-      <AttachmentsSection canEdit={vm.canEdit} />
+      <AttachmentsSection vm={vm} issueId={issue.id} canManage={vm.canManageAttachments} />
+
+      <Separator />
 
       {(vm.updateIssue.error || vm.publishIssue.error) && (
         <FieldError>{(vm.updateIssue.error ?? vm.publishIssue.error)?.message}</FieldError>
@@ -920,7 +929,20 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
               </Badge>
             )}
           </ProjectRow>
-          <ProjectRow className="gap-1.5">
+          <ProjectRow className="gap-2">
+            {ticket && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 cursor-pointer gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                onClick={copyAgentBrief}
+                data-testid="project-detail-copy-brief"
+              >
+                {briefCopied ? <Check className="size-3.5 text-success" /> : <Sparkles className="size-3.5" />}
+                {briefCopied ? t('common.copied') : t('projects.copyAgentBrief')}
+              </Button>
+            )}
             <ProjectText className="text-xs text-muted-foreground">
               {vm.updateIssue.isPending ? t('common.saving') : t('projects.savedIndicator')}
             </ProjectText>
@@ -946,13 +968,14 @@ function ProjectIssueDetailContent({ vm, members, issue }: { vm: ProjectsViewMod
             <ProjectPane className="px-4 py-4">{mainDetailContent}</ProjectPane>
           </ScrollArea>
         ) : (
-          <ProjectPane className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_340px]">
+          <ProjectPane className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px]">
             <ScrollArea className="min-h-0 h-full" viewportClassName="h-full [&>div]:!block">
-              <ProjectPane className="px-6 py-5">{mainDetailContent}</ProjectPane>
+              <ProjectPane className="px-7 py-6">{mainDetailContent}</ProjectPane>
             </ScrollArea>
-            <ScrollArea className="min-h-0 h-full" viewportClassName="h-full [&>div]:!block">
-              <ProjectStack className="gap-3 py-5 pr-6">
+            <ScrollArea className="min-h-0 h-full border-l border-border bg-card/40" viewportClassName="h-full [&>div]:!block">
+              <ProjectStack className="gap-4 p-5">
                 {statusBlock}
+                <Separator />
                 {sidePanels}
               </ProjectStack>
             </ScrollArea>
