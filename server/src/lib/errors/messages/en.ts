@@ -149,5 +149,10 @@ export const en = {
   BRANCH_CONFLICTS_UNRESOLVED: 'Some requests changed on both the branch and main. Choose the branch or main version for each one, then merge.',
   BRANCH_MERGE_INVALID: 'This branch cannot be merged into main as it is. Main deleted a folder that this branch added requests to.',
   API_REQUEST_NOT_FOUND: 'Request not found in the API docs. Find its id with api_requests_search.',
+  ATTACHMENT_STORAGE_NOT_CONFIGURED: 'File attachment storage is not configured on this server.',
+  ATTACHMENT_NOT_FOUND: 'Attachment not found.',
+  ATTACHMENT_INPUT_INVALID: 'The attachment name, type, or size is not valid. Files may be up to 25 MB.',
+  ATTACHMENT_UPLOAD_INCOMPLETE: 'The file was not found in storage yet. Upload it first, then try again.',
+  ATTACHMENT_LIMIT_REACHED: 'This issue already has the maximum number of attachments. Delete one first.',
   INTERNAL_ERROR: 'Something went wrong. Try again.',
 } satisfies Record<ErrorCode, MessageEntry>

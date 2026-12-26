@@ -4,6 +4,7 @@ import { createApp } from '@/app'
 import { loadConfig } from '@/config'
 import { createAppContext } from '@/context'
 import { createLogger } from '@/lib/logger'
+import type { ObjectStorage } from '@/lib/object-storage'
 import { insertUser } from '@/repositories/users.repository'
 import { createSession } from '@/services/auth'
 import { seedAdmin } from '@/services/admin'
@@ -13,11 +14,11 @@ export const testPassword = 'correct-horse-1'
 export type TestAccount = { token: string; user: { id: string; email: string } }
 
 // Builds the real app over the test database, with mail off, and the HTTP helpers route tests share.
-export function createTestHttp(db: SQL, databaseUrl: string) {
+export function createTestHttp(db: SQL, databaseUrl: string, options: { storage?: ObjectStorage | null } = {}) {
   const base = loadConfig({ ...process.env, DATABASE_URL: databaseUrl })
   const config = { ...base, smtp: { ...base.smtp, host: undefined } }
   const logger = createLogger({ level: 'error', service: 'api', version: 'test', sink: () => undefined })
-  const app = createApp(createAppContext({ db, config, logger }))
+  const app = createApp(createAppContext({ db, config, logger, storage: options.storage }))
   let passwordHash: Promise<string> | undefined
 
   // A form option sends application/x-www-form-urlencoded, the encoding OAuth token requests use.

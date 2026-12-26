@@ -94,6 +94,11 @@ export const rankBody = z.strictObject({ afterId: nullableId, beforeId: nullable
 export const checklistAddBody = z.strictObject({ title: z.string().max(1000) })
 export const checklistDoneBody = z.strictObject({ done: z.boolean() })
 export const linkAddBody = z.strictObject({ toId: id, kind: z.enum(['blocks', 'relates', 'found_in']) })
+export const attachmentPresignBody = z.strictObject({
+  fileName: z.string().min(1).max(300),
+  contentType: z.string().max(200).optional(),
+  sizeBytes: z.number().int().min(1),
+})
 
 export const sprintBody = z.strictObject({
   name: z.string().max(1000),

@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 
 const logLevels = ['debug', 'info', 'warn', 'error'] as const
+const emptyToUndefined = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value)
+const optionalText = z.preprocess(emptyToUndefined, z.string().min(1).optional())
+const optionalUrl = z.preprocess(emptyToUndefined, z.url().optional())
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -27,6 +30,12 @@ const envSchema = z.object({
   STITCHKIT_URL: z.url().optional(),
   OTLP_ENDPOINT: z.url().optional(),
   OTLP_AUTHORIZATION: z.string().optional(),
+  S3_BUCKET: optionalText,
+  S3_REGION: z.preprocess(emptyToUndefined, z.string().min(1).default('auto')),
+  S3_ENDPOINT: optionalUrl,
+  S3_PUBLIC_ENDPOINT: optionalUrl,
+  S3_ACCESS_KEY_ID: optionalText,
+  S3_SECRET_ACCESS_KEY: optionalText,
 })
 
 export interface AppConfig {
@@ -44,6 +53,17 @@ export interface AppConfig {
   apps: { dbdesign: string | null; stitchkit: string | null }
   // Where traces and logs are sent. Null turns it off.
   telemetry: TelemetryConfig | null
+  // S3-compatible object storage for issue attachments. Null disables attachment uploads.
+  storage: StorageConfig | null
+}
+
+export interface StorageConfig {
+  bucket: string
+  region: string
+  endpoint?: string
+  publicEndpoint?: string
+  accessKeyId: string
+  secretAccessKey: string
 }
 
 export interface TelemetryConfig {
@@ -66,7 +86,15 @@ export class ConfigError extends Error {
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const valuesFromFiles = { ...env }
-  for (const key of ['DATABASE_URL', 'SMTP_USER', 'SMTP_PASSWORD', 'OIDC_SIGNING_KEY_B64', 'OTLP_AUTHORIZATION']) {
+  for (const key of [
+    'DATABASE_URL',
+    'SMTP_USER',
+    'SMTP_PASSWORD',
+    'OIDC_SIGNING_KEY_B64',
+    'OTLP_AUTHORIZATION',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+  ]) {
     const file = env[`${key}_FILE`]
     if (!file) continue
     try {
@@ -79,6 +107,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (!parsed.success) throw new ConfigError([...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))])
   const values = parsed.data
   const oidc = readOidc(values)
+  const storage = readStorage(values)
   return {
     databaseUrl: values.DATABASE_URL,
     publicWebUrl: values.PUBLIC_WEB_URL,
@@ -102,6 +131,33 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       stitchkit: values.STITCHKIT_URL ? values.STITCHKIT_URL.replace(/\/+$/, '') : null,
     },
     telemetry: values.OTLP_ENDPOINT ? { endpoint: values.OTLP_ENDPOINT.replace(/\/+$/, ''), authorization: values.OTLP_AUTHORIZATION } : null,
+    storage,
+  }
+}
+
+// Object storage is optional. When configured, bucket, access key, and secret key must all be present.
+function readStorage(values: {
+  S3_BUCKET?: string
+  S3_REGION: string
+  S3_ENDPOINT?: string
+  S3_PUBLIC_ENDPOINT?: string
+  S3_ACCESS_KEY_ID?: string
+  S3_SECRET_ACCESS_KEY?: string
+}): StorageConfig | null {
+  const hasAny = Boolean(values.S3_BUCKET || values.S3_ACCESS_KEY_ID || values.S3_SECRET_ACCESS_KEY || values.S3_ENDPOINT || values.S3_PUBLIC_ENDPOINT)
+  if (!hasAny) return null
+  const missing: string[] = []
+  if (!values.S3_BUCKET) missing.push('S3_BUCKET')
+  if (!values.S3_ACCESS_KEY_ID) missing.push('S3_ACCESS_KEY_ID')
+  if (!values.S3_SECRET_ACCESS_KEY) missing.push('S3_SECRET_ACCESS_KEY')
+  if (missing.length > 0) throw new ConfigError(missing)
+  return {
+    bucket: values.S3_BUCKET!,
+    region: values.S3_REGION,
+    endpoint: values.S3_ENDPOINT?.replace(/\/+$/, ''),
+    publicEndpoint: values.S3_PUBLIC_ENDPOINT?.replace(/\/+$/, ''),
+    accessKeyId: values.S3_ACCESS_KEY_ID!,
+    secretAccessKey: values.S3_SECRET_ACCESS_KEY!,
   }
 }
 
